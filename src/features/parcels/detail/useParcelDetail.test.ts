@@ -121,8 +121,8 @@ describe("useParcelDetail", () => {
     const scope = effectScope();
     view = scope.run(() => useParcelDetail(1, deps))!;
 
-    await view.actions.refresh();
-    await view.actions.toggleTracksComplete(11);
+    await view.send({ type: "refresh" });
+    await view.send({ type: "toggleTracksComplete", itemId: 11 });
 
     expect(deps.updateItem).toHaveBeenCalledWith(11, {
       tracksCompletedAt: expect.any(String),
@@ -140,14 +140,14 @@ describe("useParcelDetail", () => {
       throw new Error("сеть недоступна");
     });
     const { view, stop } = mount(deps);
-    await view.actions.refresh();
-    const paidBefore = view.facts.value!.settlement.paidItems.has(11);
+    await view.send({ type: "refresh" });
+    const paidBefore = view.screen.facts!.settlement.paidItems.has(11);
 
-    await view.actions.toggleGoods(2, true);
+    await view.send({ type: "toggleGoods", customerId: 2, checked: true });
 
     expect(deps.payment.writes.setGoods).toHaveBeenCalledWith(1, 2, [11], true);
-    expect(view.feedback.value.message).toBe("Не удалось изменить оплату");
-    expect(view.facts.value!.settlement.paidItems.has(11)).toBe(paidBefore);
+    expect(view.screen.feedback.message).toBe("Не удалось изменить оплату");
+    expect(view.screen.facts!.settlement.paidItems.has(11)).toBe(paidBefore);
     expect(deps.notify).not.toHaveBeenCalled();
     stop();
   });
@@ -156,14 +156,14 @@ describe("useParcelDetail", () => {
     const deps = makeDeps();
     deps.loadStatement = vi.fn<ParcelDetailDeps["loadStatement"]>(async () => statement("[]"));
     const { view, stop } = mount(deps);
-    await view.actions.refresh();
+    await view.send({ type: "refresh" });
 
-    expect(view.facts.value?.finishHint).toBe("Взвесьте все треки или отметьте товар потерянным");
-    await view.actions.markDone();
+    expect(view.screen.facts?.finishHint).toBe("Взвесьте все треки или отметьте товар потерянным");
+    await view.send({ type: "markDone" });
 
     expect(deps.markAsDoneParcel).not.toHaveBeenCalled();
-    expect(view.feedback.value.message).toContain("Нельзя завершить");
-    expect(view.feedback.value.message).toContain("Товар Кати");
+    expect(view.screen.feedback.message).toContain("Нельзя завершить");
+    expect(view.screen.feedback.message).toContain("Товар Кати");
     stop();
   });
 
@@ -174,18 +174,18 @@ describe("useParcelDetail", () => {
       }),
     });
     const { view, stop } = mount(deps);
-    await view.actions.refresh();
+    await view.send({ type: "refresh" });
 
-    view.actions.openDelete(10);
-    expect(view.ui.deleteTarget).toBe(10);
-    await view.actions.confirmDelete();
-    expect(view.ui.deleteTarget).toBeNull();
-    expect(view.feedback.value.retry).toBeTypeOf("function");
+    view.send({ type: "openDelete", itemId: 10 });
+    expect(view.screen.drawer.deleteTarget).toBe(10);
+    await view.send({ type: "confirmDelete" });
+    expect(view.screen.drawer.deleteTarget).toBeNull();
+    expect(view.screen.feedback.retry).toBeTypeOf("function");
 
-    view.actions.retryFeedback();
+    view.send({ type: "retryFeedback" });
 
-    expect(view.ui.deleteTarget).toBe(10);
-    expect(view.feedback.value.message).toBe("");
+    expect(view.screen.drawer.deleteTarget).toBe(10);
+    expect(view.screen.feedback.message).toBe("");
     stop();
   });
 });
