@@ -56,6 +56,61 @@ test("marks a customer's goods paid", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("keeps the focused edit field above the iPhone keyboard", async ({ page }) => {
+  await seedSmokeData(page);
+  await page.goto("/#/parcel/2");
+  await page.locator("#editParcel").click();
+  await expect(page.locator("#parcelName")).toBeFocused();
+  await page
+    .locator(".app-drawer-content[data-state='open']")
+    .evaluate((element) =>
+      Promise.all(
+        element.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
+      ),
+    );
+
+  const scrollYBefore = await page.evaluate(() => window.scrollY);
+
+  // Headless WebKit has no software keyboard, so emulate the visual viewport
+  // shrinking while the layout viewport stays put (iOS overlay keyboard).
+  await page.evaluate(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error("missing visual viewport");
+    Object.defineProperty(viewport, "height", {
+      configurable: true,
+      value: window.innerHeight - 300,
+    });
+    viewport.dispatchEvent(new Event("resize"));
+  });
+
+  const openDrawerGeometry = () =>
+    page.evaluate(() => {
+      const content = document.querySelector<HTMLElement>(".app-drawer-content[data-state='open']");
+      const viewport = content?.closest<HTMLElement>("[data-drawer-viewport]");
+      const input = document.getElementById("parcelName");
+      if (!content || !viewport || !input || !window.visualViewport) return null;
+      const inputRect = input.getBoundingClientRect();
+      return {
+        inset: getComputedStyle(viewport).getPropertyValue("--drawer-keyboard-inset").trim(),
+        visibleBottom: window.visualViewport.offsetTop + window.visualViewport.height,
+        sheetBottom: content.getBoundingClientRect().bottom,
+        inputTop: inputRect.top,
+        inputBottom: inputRect.bottom,
+        scrollY: window.scrollY,
+      };
+    });
+
+  await expect.poll(() => openDrawerGeometry()).toMatchObject({ inset: "300px" });
+
+  const geometry = await openDrawerGeometry();
+  expect(geometry).not.toBeNull();
+  if (!geometry) return;
+  expect(geometry.sheetBottom).toBeLessThanOrEqual(geometry.visibleBottom + 1);
+  expect(geometry.inputTop).toBeGreaterThanOrEqual(0);
+  expect(geometry.inputBottom).toBeLessThanOrEqual(geometry.visibleBottom);
+  expect(geometry.scrollY).toBe(scrollYBefore);
+});
+
 test("exports a finished parcel without a CDN", async ({ page }) => {
   const cdnRequests: string[] = [];
   page.on("request", (request) => {

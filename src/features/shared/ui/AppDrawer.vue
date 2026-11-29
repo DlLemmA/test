@@ -10,6 +10,8 @@ import {
   DrawerPortal,
   DrawerRoot,
   DrawerTitle,
+  DrawerViewport,
+  DrawerVirtualKeyboardProvider,
 } from "reka-ui";
 import AppIcon from "./AppIcon.vue";
 
@@ -32,27 +34,33 @@ function onOpenAutoFocus(event: Event): void {
   const target = content.value?.querySelector<HTMLElement>(props.initialFocus);
   if (!target) return;
   event.preventDefault();
-  target.focus();
+  // WebKit scrolls the document toward a focused field even while the sheet is
+  // sliding in off-screen; preventScroll keeps that reveal from displacing it.
+  target.focus({ preventScroll: true });
 }
 </script>
 
 <template>
   <DrawerRoot :open="open" @update:open="emit('update:open', $event)">
-    <DrawerPortal>
-      <DrawerOverlay class="app-drawer-overlay" />
-      <DrawerContent class="app-drawer-content" :role="role" @open-auto-focus="onOpenAutoFocus">
-        <DrawerHandle class="drawer-handle" />
-        <div class="drawer-header">
-          <DrawerTitle>{{ title }}</DrawerTitle>
-          <DrawerClose class="drawer-close" aria-label="Закрыть">
-            <AppIcon name="x" />
-          </DrawerClose>
-        </div>
-        <div ref="content" class="drawer-content">
-          <slot />
-        </div>
-      </DrawerContent>
-    </DrawerPortal>
+    <DrawerVirtualKeyboardProvider>
+      <DrawerPortal>
+        <DrawerOverlay class="app-drawer-overlay" />
+        <DrawerViewport class="app-drawer-viewport">
+          <DrawerContent class="app-drawer-content" :role="role" @open-auto-focus="onOpenAutoFocus">
+            <DrawerHandle class="drawer-handle" />
+            <div class="drawer-header">
+              <DrawerTitle>{{ title }}</DrawerTitle>
+              <DrawerClose class="drawer-close" aria-label="Закрыть">
+                <AppIcon name="x" />
+              </DrawerClose>
+            </div>
+            <div ref="content" class="drawer-content">
+              <slot />
+            </div>
+          </DrawerContent>
+        </DrawerViewport>
+      </DrawerPortal>
+    </DrawerVirtualKeyboardProvider>
   </DrawerRoot>
 </template>
 
@@ -78,11 +86,12 @@ function onOpenAutoFocus(event: Event): void {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  /* The provider publishes the software keyboard height while a field is focused. */
+  bottom: var(--drawer-keyboard-inset, 0px);
   z-index: 50;
   width: 100%;
   max-width: 620px;
-  max-height: 92dvh;
+  max-height: calc(92dvh - var(--drawer-keyboard-inset, 0px));
   margin: 0 auto;
   padding-inline: 1rem;
   padding-bottom: env(safe-area-inset-bottom);
