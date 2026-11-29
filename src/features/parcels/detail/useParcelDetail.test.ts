@@ -91,7 +91,11 @@ function makeDeps(overrides: Partial<ParcelDetailDeps> = {}): ParcelDetailDeps {
       },
       notify: vi.fn<ParcelDetailDeps["payment"]["notify"]>(),
     },
-    exportState: { parcelId: null, phase: "idle", error: "" },
+    exportView: vi.fn<ParcelDetailDeps["exportView"]>(() => ({
+      busy: false,
+      label: "Экспорт в Excel",
+      error: "",
+    })),
     exportParcel: vi.fn<ParcelDetailDeps["exportParcel"]>(),
     openReceiveFlow: vi.fn<ParcelDetailDeps["openReceiveFlow"]>(),
     notify: vi.fn<ParcelDetailDeps["notify"]>(),
@@ -300,6 +304,24 @@ describe("useParcelDetail", () => {
     expect(result).toEqual({ ok: false, message: "нельзя переместить" });
     expect(view.screen.drawer.moveOpen).toBe(true);
     expect(deps.notify).toHaveBeenCalledWith("нельзя переместить", "error");
+    stop();
+  });
+
+  it("reads export status from the seam instead of owning phase copy", async () => {
+    const deps = makeDeps();
+    deps.exportView = vi.fn<ParcelDetailDeps["exportView"]>((parcelId) => ({
+      busy: parcelId === 1,
+      label: "Готовим Excel…",
+      error: "",
+    }));
+    const { view, stop } = mount(deps);
+    await view.refresh();
+
+    expect(view.screen.export).toEqual({ busy: true, label: "Готовим Excel…", error: "" });
+    expect(deps.exportView).toHaveBeenCalledWith(1);
+
+    view.exportStatement();
+    expect(deps.exportParcel).toHaveBeenCalledWith(view.screen.facts!.parcel);
     stop();
   });
 });

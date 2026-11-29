@@ -19,7 +19,7 @@ import type {
   ParcelUpdateInput,
 } from "@/features/parcels/kernel/domain";
 import { buildParcelDetailFacts, type ParcelDetailFacts } from "./model/ParcelDetailFacts";
-import type { ParcelExportPhase } from "../export/exportParcel";
+import type { ParcelExportView } from "../export/ParcelExport";
 
 export type ItemFormStep = "main" | "tracks" | "weights";
 
@@ -48,11 +48,7 @@ export type ParcelDetailDeps = {
   moveItem(itemId: number, targetParcelId: number): Promise<ParcelItem>;
   deleteItem(itemId: number): Promise<void>;
   payment: PaymentDeps;
-  exportState: {
-    readonly parcelId: number | null;
-    readonly phase: ParcelExportPhase;
-    readonly error: string;
-  };
+  exportView(parcelId: number | null): ParcelExportView;
   exportParcel(parcel: Parcel): void;
   openReceiveFlow(parcel: Parcel, onComplete: () => void): void;
   notify(message: string, type: ToastType): void;
@@ -77,7 +73,7 @@ export type ParcelDetailScreen = {
   readonly facts: ParcelDetailFacts | null;
   readonly feedback: ParcelDetailFeedback;
   readonly drawer: ParcelDetailUi;
-  readonly export: { readonly busy: boolean; readonly label: string; readonly error: string };
+  readonly export: ParcelExportView;
 };
 
 export type ParcelDetailController = {
@@ -189,25 +185,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
       ? buildParcelDetailFacts(asyncView.data.value, payment.pendingPayment.value)
       : null,
   );
-  const exportBusy = computed(
-    () => deps.exportState.parcelId === facts.value?.parcel.id && deps.exportState.phase !== "idle",
-  );
-  const exportLabel = computed(() => {
-    if (deps.exportState.parcelId !== facts.value?.parcel.id) return "Экспорт в Excel";
-    switch (deps.exportState.phase) {
-      case "preparing":
-        return "Готовим Excel…";
-      case "sharing":
-        return "Отправляем файл…";
-      case "downloading":
-        return "Скачиваем…";
-      default:
-        return "Экспорт в Excel";
-    }
-  });
-  const exportError = computed(() =>
-    deps.exportState.parcelId === facts.value?.parcel.id ? deps.exportState.error : "",
-  );
+  const exportView = computed(() => deps.exportView(facts.value?.parcel.id ?? null));
 
   function fail(message: string, retry?: () => void): void {
     feedback.value = { message, retry: retry ?? null };
@@ -499,11 +477,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     },
     drawer: ui,
     get export() {
-      return {
-        busy: exportBusy.value,
-        label: exportLabel.value,
-        error: exportError.value,
-      };
+      return exportView.value;
     },
   });
 

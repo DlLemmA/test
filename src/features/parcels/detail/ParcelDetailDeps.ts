@@ -10,7 +10,7 @@ import { getParcelStatement } from "@/features/statements/service";
 import { parcelCommands } from "@/features/shared/wiring";
 import { openReceiveFlow } from "../receiving/ReceiveFlow";
 import type { ParcelDetailDeps } from "./useParcelDetail";
-import { exportParcel, parcelExportState } from "../export/exportParcel";
+import { exportParcel, parcelExport } from "../export/exportParcel";
 
 /** Navigation is the one adapter that belongs to the routed view. */
 export function parcelDetailDeps(navigateToParcels: () => void): ParcelDetailDeps {
@@ -27,7 +27,7 @@ export function parcelDetailDeps(navigateToParcels: () => void): ParcelDetailDep
     moveItem: (itemId, targetParcelId) => parcelCommands.moveItem(itemId, targetParcelId),
     deleteItem: (itemId) => parcelCommands.deleteItem(itemId),
     payment: paymentDeps(),
-    exportState: parcelExportState,
+    exportView: (parcelId) => parcelExport.viewFor(parcelId),
     exportParcel: (parcel) => void exportParcel(parcel),
     openReceiveFlow: (parcel, onComplete) => void openReceiveFlow(parcel, onComplete),
     notify: (message, type) => toastState.add({ message, type }),

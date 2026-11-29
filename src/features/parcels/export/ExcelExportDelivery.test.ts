@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isShareDismissed, parcelExportFileName } from "./exportParcel";
+import { isShareDismissed, parcelExportFileName } from "./ExcelExportDelivery";
 
-describe("parcel export adapter", () => {
+describe("excel export delivery", () => {
   it("builds a stable .xlsx name from the parcel and export dates", () => {
     const name = parcelExportFileName(
       "2026-01-01T00:00:00.000Z",
