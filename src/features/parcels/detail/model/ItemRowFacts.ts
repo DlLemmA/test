@@ -1,6 +1,7 @@
 // Which facts earn space in an item row depends on the parcel's stage.
 // Draft and shipped are about tracks, receiving is about weight, done is about money.
 import type { ParcelItemStatus, ParcelStatus } from "@/core/dbSchema";
+import { itemWeightG } from "@/features/parcels/kernel/domain";
 import {
   parcelItemStatusInfo,
   type StatusInfo,
@@ -24,22 +25,19 @@ export interface ItemRowFacts {
   showLost: boolean;
 }
 
-function compactWeightLabel(weightsG: readonly number[]): string {
-  const total = weightsG.reduce((sum, weight) => sum + weight, 0);
-  return total > 0 ? `вес ${total} г` : "вес не задан";
-}
-
 export function itemRowFacts(
   parcelStatus: ParcelStatus,
   item: ItemFactsInput,
   isSelf: boolean,
 ): ItemRowFacts {
   const lost = item.status === "lost";
+  const weightG = itemWeightG(item);
   return {
     badge: lost ? parcelItemStatusInfo("lost") : null,
     showTracks: parcelStatus !== "done",
     showTrackWeights: parcelStatus === "received" && !lost,
-    compactWeight: parcelStatus === "done" && !lost ? compactWeightLabel(item.weightsG) : null,
+    compactWeight:
+      parcelStatus === "done" && !lost ? (weightG > 0 ? `вес ${weightG} г` : "вес не задан") : null,
     canPay: !isSelf,
     showTracksComplete: parcelStatus === "draft" || parcelStatus === "shipped",
     showLost: parcelStatus === "shipped" || parcelStatus === "received",

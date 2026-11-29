@@ -12,7 +12,7 @@ import {
   PARCEL_IN_FORMS,
   parcelDate,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
-import type { ParcelItem } from "@/features/parcels/kernel/domain";
+import { itemWeightG, itemsWeightG, type ParcelItem } from "@/features/parcels/kernel/domain";
 import { nextStepLabel } from "@/features/parcels/kernel/presentation/ParcelNextStatus";
 import {
   parcelDebtClass,
@@ -62,14 +62,6 @@ function share(entry: CustomerParcelStatement, customerId: number) {
 
 function deliveryShare(item: ParcelItem, entry: CustomerParcelStatement): number {
   return entry.balance.deliveryByItem.get(item.id) ?? 0;
-}
-
-function itemWeightG(item: ParcelItem): number {
-  return item.weightsG.reduce((sum, weight) => sum + weight, 0);
-}
-
-function itemsWeightG(entry: CustomerParcelStatement): number {
-  return entry.items.reduce((sum, item) => sum + itemWeightG(item), 0);
 }
 
 function entryFacts(entry: CustomerParcelStatement) {
@@ -324,7 +316,7 @@ function toggleShipping(event: Event, entry: CustomerParcelStatement): void {
             <AppIcon name="chevronRight" />
             <span>{{ t(ITEM_FORMS, entry.items.length) }}</span>
             <span class="customer-items-fold__meta">
-              {{ itemsWeightG(entry) > 0 ? `${itemsWeightG(entry)} г` : "вес —" }} ·
+              {{ itemsWeightG(entry.items) > 0 ? `${itemsWeightG(entry.items)} г` : "вес —" }} ·
               {{ byn(share(entry, statement.customer.id).goods.owed) }}
             </span>
           </summary>

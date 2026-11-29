@@ -6,3 +6,4 @@ export * from "./ParcelReadiness";
 export * from "./Payment";
 export * from "./ports";
 export * from "./SettlementPolicy";
+export * from "./WeightFacts";

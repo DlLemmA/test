@@ -4,7 +4,12 @@
 // ============================================
 
 import type { Customer } from "@/features/customers/kernel/domain";
-import { itemWeightState, type Parcel, type ParcelItem } from "@/features/parcels/kernel/domain";
+import {
+  itemWeightState,
+  sumWeightG,
+  type Parcel,
+  type ParcelItem,
+} from "@/features/parcels/kernel/domain";
 
 export type ReceivingMode = "camera" | "manual";
 export type ReceivingStep =
@@ -179,15 +184,13 @@ export interface ReceivingFacts {
 
 /** Counts come from ParcelReadiness, not from a second hand-written definition. */
 export function receivingFacts(state: ReceivingState): ReceivingFacts {
-  const weighed = currentItems(state).reduce(
-    (total, item) => total + itemWeightState(item).filled,
-    0,
-  );
+  const current = currentItems(state);
+  const weighed = current.reduce((total, item) => total + itemWeightState(item).filled, 0);
   return {
     units: state.units.length,
     weighed,
     remaining: remainingUnits(state).length,
-    totalWeightG: Array.from(state.weights.values()).reduce((sum, weight) => sum + weight, 0),
+    totalWeightG: sumWeightG(state.weights.values()),
     isRescan: state.parcel.status === "received",
   };
 }

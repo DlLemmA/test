@@ -152,6 +152,16 @@ describe("receiving reducer", () => {
     expect(receivingFacts(done).totalWeightG).toBe(120);
   });
 
+  it("keeps weighed grams in the total after an item is marked lost", () => {
+    const state = apply(flow([item(10, ["A-1"])]), {
+      type: "weight",
+      key: "10:0",
+      grams: 80,
+    });
+
+    expect(receivingFacts(apply(state, { type: "lost", itemId: 10 })).totalWeightG).toBe(80);
+  });
+
   it("ignores empty track placeholders when deciding which items to finish", () => {
     const state = flow([item(10, ["", "A-2"])]);
     const next = apply(state, { type: "weight", key: "10:1", grams: 90 });

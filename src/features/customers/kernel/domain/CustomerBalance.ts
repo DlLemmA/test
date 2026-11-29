@@ -1,7 +1,7 @@
 import type { Parcel } from "@/features/parcels/kernel/domain/Parcel";
 import type { ParcelItem } from "@/features/parcels/kernel/domain/ParcelItem";
 import type { PaymentState } from "@/features/parcels/kernel/domain/Payment";
-import { deliveryInvoiced, effectivePaid } from "@/features/parcels/kernel/domain";
+import { deliveryShares, effectivePaid } from "@/features/parcels/kernel/domain";
 
 export interface Amounts {
   owed: number;
@@ -49,10 +49,6 @@ export function sumCustomerBalances(balances: CustomerBalance[]): CustomerBalanc
   return total;
 }
 
-function weightOf(item: ParcelItem): number {
-  return item.weightsG.reduce((sum, weight) => sum + weight, 0);
-}
-
 function addAmounts(target: Amounts, source: Amounts): void {
   target.owed += source.owed;
   target.paid += source.paid;
@@ -74,7 +70,6 @@ export function customerBalances({
   selfCustomerId,
 }: CustomerBalanceInput): CustomerBalanceResult {
   const byCustomer = new Map<number, CustomerBalance>();
-  const deliveryByItem = new Map<number, number>();
   const itemsByCustomer = new Map<number, ParcelItem[]>();
 
   for (const item of items) {
@@ -83,23 +78,7 @@ export function customerBalances({
     itemsByCustomer.set(item.customerId, group);
   }
 
-  const enabled = deliveryInvoiced(parcel);
-  const totalWeight = enabled ? items.reduce((sum, item) => sum + weightOf(item), 0) : 0;
-  const shippingCost = parcel.shippingCostBYN || 0;
-
-  const deliveryByCustomer = new Map<number, number>();
-  if (totalWeight > 0) {
-    for (const item of items) {
-      deliveryByItem.set(item.id, (weightOf(item) / totalWeight) * shippingCost);
-    }
-    for (const [customerId, customerItems] of itemsByCustomer) {
-      const share = customerItems.reduce(
-        (sum, item) => sum + (deliveryByItem.get(item.id) || 0),
-        0,
-      );
-      deliveryByCustomer.set(customerId, share);
-    }
-  }
+  const deliveryByItem = deliveryShares(parcel, items);
 
   const totals = {
     ...emptyAmounts(),
@@ -117,7 +96,10 @@ export function customerBalances({
     }
 
     const delivery = emptyAmounts();
-    delivery.owed = deliveryByCustomer.get(customerId) || 0;
+    delivery.owed = customerItems.reduce(
+      (sum, item) => sum + (deliveryByItem.get(item.id) || 0),
+      0,
+    );
     if (
       effectivePaid(customerId, selfCustomerId, paymentState.shippingPaid.get(customerId) ?? false)
     ) {

@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { byn, t } from "@/core/utils";
 import type { CustomerBalance } from "@/features/customers/kernel/domain";
-import type { SettlementFacts } from "@/features/parcels/kernel/domain";
+import { itemsWeightG, type SettlementFacts } from "@/features/parcels/kernel/domain";
 import { paymentFacts } from "@/features/payment/paymentFacts";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
@@ -28,9 +28,7 @@ const emit = defineEmits<{
   toggleShipping: [customerId: number];
 }>();
 
-function groupWeight(group: ItemGroupView): number {
-  return group.rows.reduce((sum, row) => sum + row.item.weightsG.reduce((a, b) => a + b, 0), 0);
-}
+const groupWeightG = computed(() => itemsWeightG(props.group.rows.map((row) => row.item)));
 
 function groupTotal(group: ItemGroupView): number {
   return group.rows.reduce((sum, row) => sum + row.item.totalPriceBYN, 0);
@@ -177,7 +175,7 @@ function onFoldToggle(event: Event): void {
         <AppIcon name="chevronRight" />
         <span>{{ t(ITEM_FORMS, props.group.visibleRows.length) }}</span>
         <span class="customer-items-fold__meta">
-          {{ groupWeight(props.group) > 0 ? `${groupWeight(props.group)} г` : "вес —" }} ·
+          {{ groupWeightG > 0 ? `${groupWeightG} г` : "вес —" }} ·
           {{ byn(groupTotal(props.group)) }}
         </span>
       </summary>
