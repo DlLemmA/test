@@ -47,7 +47,6 @@ const {
   saveComment,
   shipParcel,
   moveItem,
-  noMoveTargets,
   saveItem,
 } = useParcelDetail(
   parcelId,
@@ -250,14 +249,17 @@ watch(
       <ParcelMoveForm
         v-model:open="screen.drawer.moveOpen"
         :item-id="screen.drawer.moveItemId"
+        :targets="screen.drawer.moveTargets"
         :save="moveItem"
-        :no-targets="noMoveTargets"
       />
       <ParcelItemWizard
         v-model:open="screen.drawer.wizardOpen"
         :item-id="screen.drawer.wizardItemId"
         :parcel-status="screen.facts.parcel.status"
         :initial-step="screen.drawer.wizardStep"
+        :loading="screen.drawer.wizardLoading"
+        :item="screen.drawer.wizardItem"
+        :customers="screen.drawer.wizardCustomers"
         :save="saveItem"
       />
       <ConfirmDrawer

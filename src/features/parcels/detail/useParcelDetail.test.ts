@@ -83,6 +83,19 @@ function makeDeps(overrides: Partial<ParcelDetailDeps> = {}): ParcelDetailDeps {
     createItems: vi.fn<ParcelDetailDeps["createItems"]>(async () => statement().items),
     moveItem: vi.fn<ParcelDetailDeps["moveItem"]>(async () => statement().items[0]!),
     deleteItem: vi.fn<ParcelDetailDeps["deleteItem"]>(async () => undefined),
+    loadItem: vi.fn<ParcelDetailDeps["loadItem"]>(
+      async (itemId) => data().items.find((item) => item.id === itemId) ?? null,
+    ),
+    loadCustomers: vi.fn<ParcelDetailDeps["loadCustomers"]>(async () => data().customers),
+    loadDraftParcels: vi.fn<ParcelDetailDeps["loadDraftParcels"]>(async () => [
+      Parcel.fromPersistence({
+        id: 2,
+        status: "draft",
+        boxWeightG: 0,
+        shippingCostBYN: 0,
+        createdAt: CREATED_AT,
+      }),
+    ]),
     payment: {
       writes: {
         setGoods: vi.fn<PaymentWrites["setGoods"]>(async () => []),
@@ -361,6 +374,48 @@ describe("useParcelDetail", () => {
       tracksCompletedAt: expect.any(String),
     });
     expect(view.screen.drawer.wizardOpen).toBe(false);
+    stop();
+  });
+
+  it("puts wizard options on the screen through the loader seam", async () => {
+    const { view, deps, stop } = mount();
+    await view.refresh();
+
+    view.openWizard(10, "tracks");
+    await vi.waitFor(() => expect(view.screen.drawer.wizardLoading).toBe(false));
+
+    expect(deps.loadItem).toHaveBeenCalledWith(10);
+    expect(deps.loadCustomers).toHaveBeenCalledOnce();
+    expect(view.screen.drawer.wizardItem?.id).toBe(10);
+    expect(view.screen.drawer.wizardCustomers.map((customer) => customer.id)).toEqual([1, 2]);
+    stop();
+  });
+
+  it("derives move targets through the seam and closes when there are none", async () => {
+    const { view, deps, stop } = mount();
+    await view.refresh();
+
+    view.openMove(10);
+    await vi.waitFor(() => expect(view.screen.drawer.moveLoading).toBe(false));
+
+    expect(deps.loadItem).toHaveBeenCalledWith(10);
+    expect(view.screen.drawer.moveTargets.map((parcel) => parcel.id)).toEqual([2]);
+
+    const emptyDeps = makeDeps({
+      loadDraftParcels: vi.fn<ParcelDetailDeps["loadDraftParcels"]>(async () => []),
+    });
+    const other = mount(emptyDeps);
+    await other.view.refresh();
+    other.view.openMove(10);
+
+    await vi.waitFor(() =>
+      expect(other.deps.notify).toHaveBeenCalledWith(
+        "Нет других черновиков для перемещения",
+        "warn",
+      ),
+    );
+    expect(other.view.screen.drawer.moveOpen).toBe(false);
+    other.stop();
     stop();
   });
 

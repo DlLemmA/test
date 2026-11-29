@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
-import { customerRepository } from "@/features/customers/kernel/infrastructure";
 import type { Customer } from "@/features/customers/kernel/domain";
 import { customerLabel } from "@/features/customers/kernel/presentation/CustomerPresentation";
 import AppDrawer from "@/features/shared/ui/AppDrawer.vue";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import WizardSteps from "@/features/shared/ui/WizardSteps.vue";
 import type { WizardStep } from "@/features/shared/ui/wizardSteps";
-import { parcelItemRepository } from "@/features/parcels/kernel/infrastructure";
 import type { Parcel, ParcelItem } from "@/features/parcels/kernel/domain";
 import {
   UNIT_OPTIONS,
@@ -23,6 +21,10 @@ const props = defineProps<{
   itemId: number | null;
   parcelStatus: Parcel["status"];
   initialStep: ItemFormStep;
+  /** Item and customer options arrive ready from the detail controller. */
+  loading: boolean;
+  item: ParcelItem | null;
+  customers: readonly Customer[];
   save(input: ItemFormSaveInput): Promise<FormSaveResult>;
 }>();
 const emit = defineEmits<{ "update:open": [value: boolean] }>();
@@ -31,10 +33,9 @@ const form = useTemplateRef<HTMLFormElement>("form");
 const trackInputs = useTemplateRef<HTMLInputElement[]>("trackInputs");
 const errorEl = useTemplateRef<HTMLDivElement>("errorEl");
 
-const item = ref<ParcelItem | null>(null);
-const customers = ref<Customer[]>([]);
-const isNew = ref(true);
-const loading = ref(false);
+const item = computed(() => props.item);
+const customers = computed(() => props.customers);
+const isNew = computed(() => props.item === null);
 const step = ref<ItemFormStep>("main");
 const name = ref("");
 const customerId = ref(0);
@@ -97,39 +98,27 @@ function defaultStep(): ItemFormStep {
 }
 
 watch(
-  () => [props.open, props.itemId] as const,
-  async ([open, itemId]) => {
-    if (!open) return;
-    loading.value = true;
-    try {
-      const [loadedItem, allCustomers] = await Promise.all([
-        itemId ? parcelItemRepository.findById(itemId) : Promise.resolve(null),
-        customerRepository.findAll(),
-      ]);
-      customers.value = allCustomers;
-      item.value = loadedItem ?? null;
-      isNew.value = !loadedItem;
-      name.value = loadedItem?.name ?? "";
-      customerId.value = loadedItem?.customerId ?? allCustomers[0]?.id ?? 0;
-      priceCNY.value = loadedItem ? String(loadedItem.priceCNY) : "";
-      priceBYN.value = loadedItem ? String(loadedItem.priceBYN) : "";
-      quantity.value = String(loadedItem?.quantity ?? 1);
-      unit.value = loadedItem?.unit ?? "pcs";
-      tracks.value = loadedItem?.trackNumbers.length ? [...loadedItem.trackNumbers] : [""];
-      weights.value = Object.fromEntries(
-        (loadedItem?.trackNumbers ?? []).map((track, idx) => [
-          track,
-          String(loadedItem?.weightsG[idx] ?? ""),
-        ]),
-      );
-      tracksCompleted.value = loadedItem?.tracksCompleted ?? false;
-      step.value = defaultStep();
-      error.value = "";
-      await nextTick();
-      focusStepPanel();
-    } finally {
-      loading.value = false;
-    }
+  () => [props.open, props.loading] as const,
+  ([open, loading]) => {
+    if (!open || loading) return;
+    const loaded = props.item;
+    name.value = loaded?.name ?? "";
+    customerId.value = loaded?.customerId ?? props.customers[0]?.id ?? 0;
+    priceCNY.value = loaded ? String(loaded.priceCNY) : "";
+    priceBYN.value = loaded ? String(loaded.priceBYN) : "";
+    quantity.value = String(loaded?.quantity ?? 1);
+    unit.value = loaded?.unit ?? "pcs";
+    tracks.value = loaded?.trackNumbers.length ? [...loaded.trackNumbers] : [""];
+    weights.value = Object.fromEntries(
+      (loaded?.trackNumbers ?? []).map((track, idx) => [
+        track,
+        String(loaded?.weightsG[idx] ?? ""),
+      ]),
+    );
+    tracksCompleted.value = loaded?.tracksCompleted ?? false;
+    step.value = defaultStep();
+    error.value = "";
+    void nextTick(focusStepPanel);
   },
   { immediate: true },
 );
@@ -215,7 +204,7 @@ function onCompleteChange(): void {
 }
 
 async function submit(): Promise<void> {
-  if (saving.value || loading.value || !validate()) return;
+  if (saving.value || props.loading || !validate()) return;
 
   const input: ItemFormSaveInput = {
     itemId: isNew.value ? null : item.value!.id,

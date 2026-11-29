@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onScopeDispose, ref, useTemplateRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { customerRepository } from "@/features/customers/kernel/infrastructure";
 import type { Customer } from "@/features/customers/kernel/domain";
 import { customerLabel } from "@/features/customers/kernel/presentation/CustomerPresentation";
 import { toastState } from "@/core/state";
 import { cny, byn, t } from "@/core/utils";
 import { reconcileBatch, type BatchItemInput, type Parcel } from "@/features/parcels/kernel/domain";
-import { parcelRepository } from "@/features/parcels/kernel/infrastructure";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import WizardSteps from "@/features/shared/ui/WizardSteps.vue";
@@ -20,7 +18,9 @@ import {
   unitLabel,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { parcelStatusInfo } from "@/features/parcels/kernel/presentation/ParcelStatusInfo";
+import { parcelAddDeps } from "../ParcelAddDeps";
 
+const deps = parcelAddDeps();
 const route = useRoute();
 const router = useRouter();
 
@@ -135,13 +135,10 @@ onScopeDispose(() => loadScope.abort());
 async function load(): Promise<void> {
   phase.value = "loading";
   try {
-    const [foundParcels, foundCustomers] = await Promise.all([
-      parcelRepository.findAll(),
-      customerRepository.findAll(),
-    ]);
+    const { drafts: foundDrafts, customers: foundCustomers } = await deps.loadOptions();
     if (loadScope.signal.aborted) return;
 
-    drafts.value = foundParcels.filter((parcel) => parcel.status === "draft");
+    drafts.value = foundDrafts;
     const latestDraftId = drafts.value[0]?.id ?? 0;
     if (!initialized) {
       const preset = Number(route.params.parcelId);

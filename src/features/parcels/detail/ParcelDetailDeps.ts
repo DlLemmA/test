@@ -5,6 +5,8 @@
 // ============================================
 
 import { toastState, uiState } from "@/core/state";
+import { customerRepository } from "@/features/customers/kernel/infrastructure";
+import { parcelItemRepository, parcelRepository } from "@/features/parcels/kernel/infrastructure";
 import { paymentDeps } from "@/features/payment/PaymentDeps";
 import { getParcelStatement } from "@/features/statements/service";
 import { parcelCommands } from "@/features/shared/wiring";
@@ -26,6 +28,9 @@ export function parcelDetailDeps(navigateToParcels: () => void): ParcelDetailDep
     createItems: (parcelId, items) => parcelCommands.commitBatch(parcelId, [...items]),
     moveItem: (itemId, targetParcelId) => parcelCommands.moveItem(itemId, targetParcelId),
     deleteItem: (itemId) => parcelCommands.deleteItem(itemId),
+    loadItem: (itemId) => parcelItemRepository.findById(itemId),
+    loadCustomers: () => customerRepository.findAll(),
+    loadDraftParcels: () => parcelRepository.findAll(),
     payment: paymentDeps(),
     exportView: (parcelId) => parcelExport.viewFor(parcelId),
     exportParcel: (parcel) => void exportParcel(parcel),

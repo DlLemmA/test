@@ -7,6 +7,7 @@
 import { computed, reactive, shallowRef, type ShallowRef } from "vue";
 import type { ParcelItemStatus } from "@/core/dbSchema";
 import type { ToastType } from "@/core/state";
+import type { Customer } from "@/features/customers/kernel/domain";
 import type { PaymentDeps } from "@/features/payment/PaymentDeps";
 import { usePayment } from "@/features/payment/usePayment";
 import type { ParcelStatement } from "@/features/statements/service";
@@ -48,6 +49,9 @@ export type ParcelDetailDeps = {
   ): Promise<ParcelItem[]>;
   moveItem(itemId: number, targetParcelId: number): Promise<ParcelItem>;
   deleteItem(itemId: number): Promise<void>;
+  loadItem(itemId: number): Promise<ParcelItem | null>;
+  loadCustomers(): Promise<Customer[]>;
+  loadDraftParcels(): Promise<Parcel[]>;
   payment: PaymentDeps;
   exportView(parcelId: number | null): ParcelExportView;
   exportParcel(parcel: Parcel): void;
@@ -67,6 +71,11 @@ export type ParcelDetailUi = {
   wizardOpen: boolean;
   wizardItemId: number | null;
   wizardStep: ItemFormStep;
+  wizardLoading: boolean;
+  wizardItem: ParcelItem | null;
+  wizardCustomers: readonly Customer[];
+  moveLoading: boolean;
+  moveTargets: readonly Parcel[];
   deleteTarget: number | null;
 };
 
@@ -164,6 +173,11 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     wizardOpen: false,
     wizardItemId: null,
     wizardStep: "main",
+    wizardLoading: false,
+    wizardItem: null,
+    wizardCustomers: [],
+    moveLoading: false,
+    moveTargets: [],
     deleteTarget: null,
   });
 
@@ -391,15 +405,49 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     });
   };
 
+  let wizardLoad = 0;
   function openWizard(itemId: number | null, step: ItemFormStep): void {
+    const load = ++wizardLoad;
     ui.wizardItemId = itemId;
     ui.wizardStep = step;
     ui.wizardOpen = true;
+    ui.wizardLoading = true;
+    ui.wizardItem = null;
+    ui.wizardCustomers = [];
+    void Promise.all([
+      itemId === null ? Promise.resolve(null) : deps.loadItem(itemId),
+      deps.loadCustomers(),
+    ])
+      .then(([item, customers]) => {
+        if (load !== wizardLoad) return;
+        ui.wizardItem = item;
+        ui.wizardCustomers = customers;
+      })
+      .catch((error) => console.error(error))
+      .finally(() => {
+        if (load === wizardLoad) ui.wizardLoading = false;
+      });
   }
 
+  let moveLoad = 0;
   function openMove(itemId: number): void {
+    const load = ++moveLoad;
     ui.moveItemId = itemId;
     ui.moveOpen = true;
+    ui.moveLoading = true;
+    ui.moveTargets = [];
+    void Promise.all([deps.loadItem(itemId), deps.loadDraftParcels()])
+      .then(([item, parcels]) => {
+        if (load !== moveLoad) return;
+        ui.moveTargets = parcels.filter(
+          (parcel) => parcel.id !== item?.parcelId && parcel.status === "draft",
+        );
+        if (ui.moveTargets.length === 0) noMoveTargets();
+      })
+      .catch((error) => console.error(error))
+      .finally(() => {
+        if (load === moveLoad) ui.moveLoading = false;
+      });
   }
 
   function openDelete(itemId: number): void {
