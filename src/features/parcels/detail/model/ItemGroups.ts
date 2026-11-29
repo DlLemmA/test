@@ -13,6 +13,7 @@ import {
   FOUND_FORMS,
   ITEM_BARE_FORMS,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
+import { itemRowFacts } from "./ItemRowFacts";
 
 /** Which "missing facts" pill is active; null means only the text query applies. */
 export type MissingFilter = "tracks" | "weights" | null;
@@ -92,13 +93,16 @@ export function buildItemGroups(
         .filter(Boolean)
         .join(" ")
         .toLocaleLowerCase("ru-RU");
+      const facts = itemRowFacts(parcelStatus, item, false, {
+        unconfirmed: readiness.unconfirmedItemIds.has(item.id),
+        missingWeight: readiness.missingWeightItemIds.has(item.id),
+      });
       return {
         item,
         position: position++,
         searchText,
-        needsTrackConfirmation:
-          parcelStatus === "draft" && readiness.unconfirmedItemIds.has(item.id),
-        needsWeight: parcelStatus === "received" && readiness.missingWeightItemIds.has(item.id),
+        needsTrackConfirmation: facts.needsTrackConfirmation,
+        needsWeight: facts.needsWeight,
       };
     });
     const visibleRows = rows.filter((row) => {

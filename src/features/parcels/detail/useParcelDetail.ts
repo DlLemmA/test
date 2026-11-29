@@ -20,10 +20,11 @@ import type {
   ParcelUpdateInput,
 } from "@/features/parcels/kernel/domain";
 import { buildParcelDetailFacts, type ParcelDetailFacts } from "./model/ParcelDetailFacts";
+import type { ItemFormStep } from "./model/ItemRowFacts";
 import { useParcelComment, type ParcelCommentUseCase } from "./useParcelComment";
 import type { ParcelExportView } from "../export/ParcelExport";
 
-export type ItemFormStep = "main" | "tracks" | "weights";
+export type { ItemFormStep } from "./model/ItemRowFacts";
 
 /** The form sends a typed draft; the controller decides which command it means. */
 export type ItemFormSaveInput = {

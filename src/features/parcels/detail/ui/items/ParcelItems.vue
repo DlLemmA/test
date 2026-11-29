@@ -6,10 +6,9 @@ import type { SettlementFacts } from "@/features/parcels/kernel/domain";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import type { Parcel, ParcelItem } from "@/features/parcels/kernel/domain";
 import { buildItemGroups, itemSearchCountText, type MissingFilter } from "../../model/ItemGroups";
+import { itemStageFacts, type ItemFormStep } from "../../model/ItemRowFacts";
 import ParcelCustomer from "./ParcelCustomer.vue";
 import ParcelCustomerItems from "./ParcelCustomerItems.vue";
-
-type ItemFormStep = "main" | "tracks" | "weights";
 
 const props = defineProps<{
   items: ParcelItem[];
@@ -50,6 +49,7 @@ const unweightedItems = computed(() =>
 const activeFilter = computed<MissingFilter>(() =>
   unconfirmedOnly.value ? "tracks" : unweightedOnly.value ? "weights" : null,
 );
+const stage = computed(() => itemStageFacts(props.parcel.status));
 
 const itemGroups = computed(() =>
   buildItemGroups(
@@ -69,10 +69,10 @@ const searching = computed(
 );
 const noResults = computed(() => searching.value && itemGroups.value.result.visible === 0);
 const showUnconfirmedFilter = computed(
-  () => props.parcel.status === "draft" && (unconfirmedItems.value > 0 || unconfirmedOnly.value),
+  () => stage.value.canFilterMissingTracks && (unconfirmedItems.value > 0 || unconfirmedOnly.value),
 );
 const showUnweightedFilter = computed(
-  () => props.parcel.status === "received" && (unweightedItems.value > 0 || unweightedOnly.value),
+  () => stage.value.canFilterMissingWeights && (unweightedItems.value > 0 || unweightedOnly.value),
 );
 
 watch(
@@ -125,13 +125,7 @@ function clearSearch(): void {
   unweightedOnly.value = false;
 }
 
-function defaultItemStep(status: Parcel["status"]): ItemFormStep {
-  if (status === "draft" || status === "shipped") return "tracks";
-  if (status === "received") return "weights";
-  return "main";
-}
-
-function openEdit(itemId: number, step = defaultItemStep(props.parcel.status)): void {
+function openEdit(itemId: number, step = stage.value.defaultItemStep): void {
   emit("editItem", itemId, step);
 }
 
@@ -209,7 +203,7 @@ function openDelete(itemId: number): void {
     <header class="section-title with-action">
       <h2>Товары</h2>
       <button
-        v-if="props.parcel.status === 'draft'"
+        v-if="stage.canAddItem"
         type="button"
         class="text-btn"
         id="addItem"

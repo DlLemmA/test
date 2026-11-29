@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { itemRowFacts, type ItemFactsInput } from "./ItemRowFacts";
+import { itemRowFacts, itemStageFacts, type ItemFactsInput } from "./ItemRowFacts";
 
 const item = (overrides: Partial<ItemFactsInput> = {}): ItemFactsInput => ({
   status: "received",
   weightsG: [200],
+  trackNumbers: ["A"],
   ...overrides,
 });
 
@@ -62,5 +63,74 @@ describe("item row facts", () => {
 
   it("keeps self items static but paid", () => {
     expect(itemRowFacts("draft", item(), true).canPay).toBe(false);
+  });
+
+  it("owns every stage action a row renders", () => {
+    const draft = itemRowFacts("draft", item({ status: "ordered", trackNumbers: [] }), false);
+    expect(draft).toMatchObject({
+      canEdit: true,
+      canMove: true,
+      canDelete: true,
+      canAddTrack: true,
+      showNoTracksHint: true,
+      defaultItemStep: "tracks",
+    });
+
+    const shipped = itemRowFacts("shipped", item({ status: "shipped" }), false);
+    expect(shipped).toMatchObject({
+      canEdit: true,
+      canMove: false,
+      canDelete: false,
+      canAddTrack: true,
+      showNoTracksHint: false,
+      defaultItemStep: "tracks",
+    });
+
+    const done = itemRowFacts("done", item(), false);
+    expect(done).toMatchObject({
+      canEdit: false,
+      canMove: false,
+      canDelete: false,
+      canAddTrack: false,
+      showNoTracksHint: false,
+      defaultItemStep: "main",
+    });
+  });
+
+  it("gates readiness flags by the parcel stage", () => {
+    const flags = { unconfirmed: true, missingWeight: true };
+    expect(itemRowFacts("draft", item(), false, flags)).toMatchObject({
+      needsTrackConfirmation: true,
+      needsWeight: false,
+    });
+    expect(itemRowFacts("received", item(), false, flags)).toMatchObject({
+      needsTrackConfirmation: false,
+      needsWeight: true,
+    });
+    expect(itemRowFacts("done", item(), false, flags)).toMatchObject({
+      needsTrackConfirmation: false,
+      needsWeight: false,
+    });
+  });
+
+  it("owns the goods section's stage controls and default step", () => {
+    expect(itemStageFacts("draft")).toEqual({
+      defaultItemStep: "tracks",
+      canAddItem: true,
+      canFilterMissingTracks: true,
+      canFilterMissingWeights: false,
+    });
+    expect(itemStageFacts("received")).toEqual({
+      defaultItemStep: "weights",
+      canAddItem: false,
+      canFilterMissingTracks: false,
+      canFilterMissingWeights: true,
+    });
+    expect(itemStageFacts("done")).toEqual({
+      defaultItemStep: "main",
+      canAddItem: false,
+      canFilterMissingTracks: false,
+      canFilterMissingWeights: false,
+    });
   });
 });

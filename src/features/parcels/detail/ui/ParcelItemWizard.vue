@@ -19,8 +19,7 @@ import {
 } from "@/features/parcels/kernel/presentation/detailFormDrafts";
 import { pickerCaretHtml } from "@/features/shared/ui/pickerCaret";
 import type { FormSaveResult, ItemFormSaveInput } from "../useParcelDetail";
-
-type ItemFormStep = "main" | "tracks" | "weights";
+import type { ItemFormStep } from "../model/ItemRowFacts";
 
 const props = defineProps<{
   open: boolean;

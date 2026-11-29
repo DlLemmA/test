@@ -76,7 +76,7 @@ function hasTracks(row: ItemRowView): boolean {
         </span>
         <div class="parcel-entry__actions">
           <button
-            v-if="props.parcel.status !== 'done'"
+            v-if="facts(row).canEdit"
             type="button"
             class="btn-icon btn-primary"
             :data-edit="row.item.id"
@@ -86,7 +86,7 @@ function hasTracks(row: ItemRowView): boolean {
             <AppIcon name="pencil" />
           </button>
           <AppDropdownMenu
-            v-if="props.parcel.status === 'draft'"
+            v-if="facts(row).canMove && facts(row).canDelete"
             :label="`Действия с товаром «${row.item.name}»`"
             :title="`Действия с товаром «${row.item.name}»`"
           >
@@ -148,14 +148,9 @@ function hasTracks(row: ItemRowView): boolean {
             <span class="track-code">—</span>
           </span>
         </template>
-        <div
-          v-if="row.item.trackNumbers.length === 0 && props.parcel.status === 'draft'"
-          class="item-entry__no-tracks"
-        >
-          Треков пока нет
-        </div>
+        <div v-if="facts(row).showNoTracksHint" class="item-entry__no-tracks">Треков пока нет</div>
         <button
-          v-if="props.parcel.status === 'draft' || props.parcel.status === 'shipped'"
+          v-if="facts(row).canAddTrack"
           type="button"
           class="text-btn"
           :data-add-track="row.item.id"
