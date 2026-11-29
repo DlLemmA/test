@@ -44,6 +44,7 @@ const {
   closeDelete,
   confirmDelete,
   saveParcel,
+  saveComment,
   shipParcel,
   moveItem,
   noMoveTargets,
@@ -214,7 +215,7 @@ watch(
         </p>
       </div>
 
-      <ParcelComment :parcel-id="screen.facts.parcel.id" :comment="screen.facts.parcel.comment" />
+      <ParcelComment :comment="screen.comment" :save-comment="saveComment" />
 
       <ParcelItems
         :items="screen.facts.items"

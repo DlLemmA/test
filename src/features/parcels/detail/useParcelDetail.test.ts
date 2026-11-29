@@ -224,6 +224,81 @@ describe("useParcelDetail", () => {
     stop();
   });
 
+  it("saves the inline note through the controller with a quiet refetch", async () => {
+    const phasesAtLoad: string[] = [];
+    let view!: ParcelDetailController;
+    const deps = makeDeps();
+    deps.loadStatement = vi.fn<ParcelDetailDeps["loadStatement"]>(async () => {
+      phasesAtLoad.push(view.phase.value);
+      return statement();
+    });
+    const scope = effectScope();
+    view = scope.run(() => useParcelDetail(1, deps))!;
+
+    await view.refresh();
+    await expect(view.saveComment("  Заметка\nвторая строка  ")).resolves.toBe(true);
+
+    expect(deps.updateParcel).toHaveBeenCalledWith(1, { comment: "Заметка\nвторая строка" });
+    expect(deps.notify).toHaveBeenCalledWith("Заметка сохранена", "success");
+    expect(deps.loadStatement).toHaveBeenCalledTimes(2);
+    expect(phasesAtLoad).toEqual(["loading", "ready"]);
+    expect(view.phase.value).toBe("ready");
+    expect(view.screen.comment.error).toBe("");
+    expect(view.screen.comment.value).toBe("Заметка\nвторая строка");
+    scope.stop();
+  });
+
+  it("keeps the draft and the inline error when the note write fails", async () => {
+    const deps = makeDeps({
+      updateParcel: vi.fn<ParcelDetailDeps["updateParcel"]>(async () => {
+        throw new Error("сеть недоступна");
+      }),
+    });
+    const { view, stop } = mount(deps);
+    await view.refresh();
+
+    await expect(view.saveComment("Черновик")).resolves.toBe(false);
+
+    expect(view.screen.comment.error).toBe("Не удалось сохранить заметку. Попробуйте ещё раз.");
+    expect(view.screen.comment.value).toBe("Черновик");
+    expect(view.screen.comment.dirty).toBe(true);
+    expect(deps.notify).not.toHaveBeenCalled();
+    expect(deps.loadStatement).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it("clears a saved note with whitespace through the same seam", async () => {
+    const deps = makeDeps();
+    deps.loadStatement = vi.fn<ParcelDetailDeps["loadStatement"]>(async () => {
+      const current = statement();
+      return { ...current, parcel: current.parcel.update({ comment: "Старая заметка" }) };
+    });
+    const { view, stop } = mount(deps);
+    await view.refresh();
+    expect(view.screen.comment.value).toBe("Старая заметка");
+
+    await expect(view.saveComment("   ")).resolves.toBe(true);
+
+    expect(deps.updateParcel).toHaveBeenCalledWith(1, { comment: null });
+    stop();
+  });
+
+  it("does not write when the submitted note matches the saved one", async () => {
+    const deps = makeDeps();
+    deps.loadStatement = vi.fn<ParcelDetailDeps["loadStatement"]>(async () => {
+      const current = statement();
+      return { ...current, parcel: current.parcel.update({ comment: "Тот же текст" }) };
+    });
+    const { view, stop } = mount(deps);
+    await view.refresh();
+
+    await expect(view.saveComment(" Тот же текст ")).resolves.toBe(true);
+
+    expect(deps.updateParcel).not.toHaveBeenCalled();
+    expect(deps.loadStatement).toHaveBeenCalledOnce();
+    stop();
+  });
+
   it("returns a form failure without posting a toast or closing the drawer", async () => {
     const deps = makeDeps({
       updateParcel: vi.fn<ParcelDetailDeps["updateParcel"]>(async () => {

@@ -19,6 +19,7 @@ import type {
   ParcelUpdateInput,
 } from "@/features/parcels/kernel/domain";
 import { buildParcelDetailFacts, type ParcelDetailFacts } from "./model/ParcelDetailFacts";
+import { useParcelComment, type ParcelCommentUseCase } from "./useParcelComment";
 import type { ParcelExportView } from "../export/ParcelExport";
 
 export type ItemFormStep = "main" | "tracks" | "weights";
@@ -69,10 +70,19 @@ export type ParcelDetailUi = {
   deleteTarget: number | null;
 };
 
+/** The note as the view sees it: a bindable value plus its feedback. */
+export type ParcelCommentView = {
+  value: string;
+  readonly dirty: boolean;
+  readonly saving: boolean;
+  readonly error: string;
+};
+
 export type ParcelDetailScreen = {
   readonly facts: ParcelDetailFacts | null;
   readonly feedback: ParcelDetailFeedback;
   readonly drawer: ParcelDetailUi;
+  readonly comment: ParcelCommentView;
   readonly export: ParcelExportView;
 };
 
@@ -100,11 +110,32 @@ export type ParcelDetailController = {
   confirmDelete(): Promise<void>;
   exportStatement(): void;
   saveParcel(input: ParcelUpdateInput): Promise<FormSaveResult>;
+  saveComment(text: string): Promise<boolean>;
   shipParcel(boxWeightG: number, shippingCostBYN: number): Promise<FormSaveResult>;
   moveItem(itemId: number, targetParcelId: number): Promise<FormSaveResult>;
   noMoveTargets(): void;
   saveItem(input: ItemFormSaveInput): Promise<FormSaveResult>;
 };
+
+function commentScreen(comment: ParcelCommentUseCase): ParcelCommentView {
+  return reactive({
+    get value() {
+      return comment.value.value;
+    },
+    set value(text: string) {
+      comment.setDraft(text);
+    },
+    get dirty() {
+      return comment.dirty.value;
+    },
+    get saving() {
+      return comment.saving.value;
+    },
+    get error() {
+      return comment.error.value;
+    },
+  });
+}
 
 type RunOptions = {
   run: () => Promise<unknown>;
@@ -185,6 +216,16 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
       ? buildParcelDetailFacts(asyncView.data.value, payment.pendingPayment.value)
       : null,
   );
+
+  const comment = useParcelComment({
+    parcelId: () => facts.value?.parcel.id ?? null,
+    saved: () => facts.value?.parcel.comment ?? "",
+    updateParcel: deps.updateParcel,
+    notify: deps.notify,
+    refresh: asyncView.refresh,
+  });
+  const commentView = commentScreen(comment);
+
   const exportView = computed(() => deps.exportView(facts.value?.parcel.id ?? null));
 
   function fail(message: string, retry?: () => void): void {
@@ -476,6 +517,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
       return feedback.value;
     },
     drawer: ui,
+    comment: commentView,
     get export() {
       return exportView.value;
     },
@@ -505,6 +547,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     confirmDelete,
     exportStatement,
     saveParcel,
+    saveComment: comment.save,
     shipParcel,
     moveItem,
     noMoveTargets,
