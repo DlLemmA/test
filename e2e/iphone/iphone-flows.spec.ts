@@ -93,6 +93,7 @@ test("keeps the focused edit field above the iPhone keyboard", async ({ page }) 
       return {
         inset: getComputedStyle(viewport).getPropertyValue("--drawer-keyboard-inset").trim(),
         visibleBottom: window.visualViewport.offsetTop + window.visualViewport.height,
+        layoutHeight: window.innerHeight,
         sheetBottom: content.getBoundingClientRect().bottom,
         inputTop: inputRect.top,
         inputBottom: inputRect.bottom,
@@ -105,7 +106,10 @@ test("keeps the focused edit field above the iPhone keyboard", async ({ page }) 
   const geometry = await openDrawerGeometry();
   expect(geometry).not.toBeNull();
   if (!geometry) return;
-  expect(geometry.sheetBottom).toBeLessThanOrEqual(geometry.visibleBottom + 1);
+  // The sheet frame stays anchored to the layout viewport; only its scrollable
+  // body slides the focused field into the band above the keyboard.
+  expect(geometry.sheetBottom).toBeGreaterThan(geometry.visibleBottom);
+  expect(geometry.sheetBottom).toBeLessThanOrEqual(geometry.layoutHeight);
   expect(geometry.inputTop).toBeGreaterThanOrEqual(0);
   expect(geometry.inputBottom).toBeLessThanOrEqual(geometry.visibleBottom);
   expect(geometry.scrollY).toBe(scrollYBefore);

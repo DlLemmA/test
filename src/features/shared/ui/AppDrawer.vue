@@ -86,12 +86,11 @@ function onOpenAutoFocus(event: Event): void {
   position: fixed;
   left: 0;
   right: 0;
-  /* The provider publishes the software keyboard height while a field is focused. */
-  bottom: var(--drawer-keyboard-inset, 0px);
+  bottom: 0;
   z-index: 50;
   width: 100%;
   max-width: 620px;
-  max-height: calc(92dvh - var(--drawer-keyboard-inset, 0px));
+  max-height: 92dvh;
   margin: 0 auto;
   padding-inline: 1rem;
   padding-bottom: env(safe-area-inset-bottom);
