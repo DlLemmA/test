@@ -7,16 +7,11 @@
 import { computed, reactive, shallowRef, type ComputedRef, type ShallowRef } from "vue";
 import type { ParcelItemStatus } from "@/core/dbSchema";
 import type { ToastType } from "@/core/state";
-import { effectivePaid } from "@/features/parcels/kernel/domain";
+import type { PaymentDeps } from "@/features/payment/PaymentDeps";
+import { usePayment } from "@/features/payment/usePayment";
 import type { ParcelStatement } from "@/features/statements/service";
 import { useAsyncView } from "@/features/shared/useAsyncView";
-import type {
-  Parcel,
-  ParcelItem,
-  ParcelItemUpdateInput,
-  Payment,
-  PaymentState,
-} from "@/features/parcels/kernel/domain";
+import type { Parcel, ParcelItem, ParcelItemUpdateInput } from "@/features/parcels/kernel/domain";
 import { buildParcelDetailFacts, type ParcelDetailFacts } from "./model/ParcelDetailFacts";
 import type { ParcelExportPhase } from "../export/exportParcel";
 
@@ -28,15 +23,7 @@ export type ParcelDetailDeps = {
   markAsDoneParcel(parcelId: number): Promise<Parcel>;
   updateItem(itemId: number, input: ParcelItemUpdateInput): Promise<ParcelItem>;
   deleteItem(itemId: number): Promise<void>;
-  setParcelPayment(
-    parcelId: number,
-    customerId: number,
-    itemIds: number[],
-    paid: boolean,
-    shipping: boolean,
-  ): Promise<Payment[]>;
-  toggleShippingPayment(parcelId: number, customerId: number): Promise<Payment>;
-  toggleItemPayment(parcelId: number, itemId: number, customerId: number): Promise<Payment>;
+  payment: PaymentDeps;
   exportState: {
     readonly parcelId: number | null;
     readonly phase: ParcelExportPhase;
@@ -105,7 +92,6 @@ type RunOptions = {
 
 export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): ParcelDetailController {
   const feedback = shallowRef<ParcelDetailFeedback>({ message: "", retry: null });
-  const pendingPayment = shallowRef<PaymentState | null>(null);
   const ui = reactive<ParcelDetailUi>({
     shipOpen: false,
     editOpen: false,
@@ -133,9 +119,37 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
 
   const asyncView = useAsyncView(loadStatement, (error) => console.error(error));
 
+  const payment = usePayment({
+    ...deps.payment,
+    fail: (message, retry) => {
+      feedback.value = { message, retry };
+    },
+    clearFeedback: () => {
+      feedback.value = { message: "", retry: null };
+    },
+    refresh: asyncView.refresh,
+    reload: asyncView.reload,
+    snapshot: () => {
+      const current = asyncView.data.value;
+      if (!current) return null;
+      return {
+        paymentState: {
+          itemPaid: new Map(Array.from(current.settlement.paidItems, (id) => [id, true])),
+          shippingPaid: new Map(Array.from(current.settlement.paidDelivery, (id) => [id, true])),
+        },
+        selfCustomerId: current.customers.find((customer) => customer.isSelf)?.id,
+      };
+    },
+    copy: {
+      goodsError: "Не удалось изменить оплату",
+      itemError: "Не удалось изменить оплату товара",
+      shippingError: "Не удалось изменить оплату доставки",
+    },
+  });
+
   const facts = computed(() =>
     asyncView.data.value
-      ? buildParcelDetailFacts(asyncView.data.value, pendingPayment.value)
+      ? buildParcelDetailFacts(asyncView.data.value, payment.pendingPayment.value)
       : null,
   );
   const exportBusy = computed(
@@ -174,29 +188,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     } catch (error) {
       fail(options.errorCopy, options.retry);
       console.error(error);
-    } finally {
-      pendingPayment.value = null;
     }
-  }
-
-  /** Mirror one checkbox change into every fact derived from the statement. */
-  function previewPayment(
-    customerId: number,
-    itemIds: number[],
-    paid: boolean,
-    shipping: boolean,
-  ): void {
-    const current = asyncView.data.value;
-    if (!current) return;
-    const state: PaymentState = {
-      itemPaid: new Map(Array.from(current.settlement.paidItems, (id) => [id, true])),
-      shippingPaid: new Map(Array.from(current.settlement.paidDelivery, (id) => [id, true])),
-    };
-    const selfId = current.customers.find((customer) => customer.isSelf)?.id;
-    const effective = effectivePaid(customerId, selfId, paid);
-    for (const itemId of itemIds) state.itemPaid.set(itemId, effective);
-    if (shipping) state.shippingPaid.set(customerId, effective);
-    pendingPayment.value = state;
   }
 
   function openShip(): void {
@@ -247,44 +239,36 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     });
   };
 
-  const toggleGoods = (customerId: number, checked: boolean): Promise<void> => {
+  const toggleGoods = async (customerId: number, checked: boolean): Promise<void> => {
     const current = facts.value;
-    if (!current) return Promise.resolve();
+    if (!current) return;
     const itemIds = current.items
       .filter((item) => item.customerId === customerId)
       .map((item) => item.id);
-    previewPayment(customerId, itemIds, checked, false);
-    return run({
-      run: () => deps.setParcelPayment(current.parcel.id, customerId, itemIds, checked, false),
-      errorCopy: "Не удалось изменить оплату",
-      retry: () => void asyncView.reload(),
-    });
+    await payment.setGoods(current.parcel.id, customerId, itemIds, checked);
   };
 
-  const toggleShipping = (customerId: number): Promise<void> => {
+  const toggleShipping = async (customerId: number): Promise<void> => {
     const current = facts.value;
-    if (!current || !current.settlement.deliveryInvoiced) return Promise.resolve();
-    if ((current.balances.get(customerId)?.delivery.owed ?? 0) <= 0) return Promise.resolve();
-    const next = !current.settlement.paidDelivery.has(customerId);
-    previewPayment(customerId, [], next, true);
-    return run({
-      run: () => deps.toggleShippingPayment(current.parcel.id, customerId),
-      errorCopy: "Не удалось изменить оплату доставки",
-      retry: () => void asyncView.reload(),
-    });
+    if (!current || !current.settlement.deliveryInvoiced) return;
+    if ((current.balances.get(customerId)?.delivery.owed ?? 0) <= 0) return;
+    await payment.setShipping(
+      current.parcel.id,
+      customerId,
+      !current.settlement.paidDelivery.has(customerId),
+    );
   };
 
-  const toggleItemPayment = (itemId: number): Promise<void> => {
+  const toggleItemPayment = async (itemId: number): Promise<void> => {
     const current = facts.value;
     const item = current?.items.find((candidate) => candidate.id === itemId);
-    if (!current || !item) return Promise.resolve();
-    const next = !current.settlement.paidItems.has(itemId);
-    previewPayment(item.customerId, [itemId], next, false);
-    return run({
-      run: () => deps.toggleItemPayment(current.parcel.id, itemId, item.customerId),
-      errorCopy: "Не удалось изменить оплату товара",
-      retry: () => void asyncView.reload(),
-    });
+    if (!current || !item) return;
+    await payment.setItem(
+      current.parcel.id,
+      itemId,
+      item.customerId,
+      !current.settlement.paidItems.has(itemId),
+    );
   };
 
   const toggleTracksComplete = (itemId: number): Promise<void> => {

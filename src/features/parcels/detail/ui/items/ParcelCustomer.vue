@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { byn, t } from "@/core/utils";
 import type { CustomerBalance } from "@/features/customers/kernel/domain";
 import type { SettlementFacts } from "@/features/parcels/kernel/domain";
-import { canPayDelivery } from "@/features/parcels/kernel/domain";
+import { paymentFacts } from "@/features/payment/paymentFacts";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
 import { ITEM_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
@@ -35,21 +36,17 @@ function groupTotal(group: ItemGroupView): number {
   return group.rows.reduce((sum, row) => sum + row.item.totalPriceBYN, 0);
 }
 
-function goodsPaid(group: ItemGroupView): boolean {
-  return group.rows.every((row) => props.settlement.paidItems.has(row.item.id));
-}
-
-function partiallyPaid(group: ItemGroupView): boolean {
-  return !goodsPaid(group) && group.rows.some((row) => props.settlement.paidItems.has(row.item.id));
-}
-
-function canToggleGoods(group: ItemGroupView): boolean {
-  return !group.customer?.isSelf;
-}
-
-function hasDelivery(): boolean {
-  return props.settlement.deliveryInvoiced && props.balance.delivery.owed > 0;
-}
+const payment = computed(() =>
+  paymentFacts({
+    parcel: props.parcel,
+    customerId: props.group.customerId,
+    isSelf: props.group.customer?.isSelf || false,
+    itemIds: props.group.rows.map((row) => row.item.id),
+    paidItems: props.settlement.paidItems,
+    paidDelivery: props.settlement.paidDelivery,
+    deliveryOwed: props.balance.delivery.owed,
+  }),
+);
 
 function debtFacts() {
   return {
@@ -57,10 +54,6 @@ function debtFacts() {
     isSelf: props.group.customer?.isSelf || false,
     deliveryInvoiced: props.settlement.deliveryInvoiced,
   };
-}
-
-function canPayShipping(group: ItemGroupView): boolean {
-  return canPayDelivery(props.parcel, group.customer?.isSelf || false, props.balance.delivery.owed);
 }
 
 function onFoldClick(event: MouseEvent): void {
@@ -92,16 +85,16 @@ function onFoldToggle(event: Event): void {
       </div>
       <div class="settle-entry__checks pay-summary-row">
         <label
-          v-if="canToggleGoods(props.group)"
+          v-if="payment.canToggleGoods"
           class="pay-summary payment-bullet"
-          :class="{ 'is-paid': goodsPaid(props.group) }"
+          :class="{ 'is-paid': payment.goodsPaid }"
         >
           <input
-            :indeterminate="partiallyPaid(props.group)"
+            :indeterminate="payment.goodsIndeterminate"
             type="checkbox"
             class="pay-summary__input item-paid-all"
             :data-customer="props.group.customerId"
-            :checked="goodsPaid(props.group)"
+            :checked="payment.goodsPaid"
             @change="
               emit(
                 'toggleGoods',
@@ -113,7 +106,7 @@ function onFoldToggle(event: Event): void {
           <span class="pay-summary__body">
             <span class="pay-summary__label">Товары:</span>
             <span class="pay-summary__note">
-              {{ goodsPaid(props.group) ? "оплачено" : "не оплачено" }} · без доставки
+              {{ payment.goodsPaid ? "оплачено" : "не оплачено" }} · без доставки
             </span>
           </span>
           <span class="pay-summary__amount">{{ byn(groupTotal(props.group)) }}</span>
@@ -121,56 +114,48 @@ function onFoldToggle(event: Event): void {
         <span
           v-else
           class="pay-summary payment-bullet is-locked"
-          :class="{ 'is-paid': goodsPaid(props.group) }"
+          :class="{ 'is-paid': payment.goodsPaid }"
         >
           <span class="pay-summary__placeholder" aria-hidden="true"></span>
           <span class="pay-summary__body">
             <span class="pay-summary__label">Товары:</span>
             <span class="pay-summary__note">
-              {{ goodsPaid(props.group) ? "оплачено" : "не оплачено" }} · без доставки
+              {{ payment.goodsPaid ? "оплачено" : "не оплачено" }} · без доставки
             </span>
           </span>
           <span class="pay-summary__amount">{{ byn(groupTotal(props.group)) }}</span>
         </span>
         <label
-          v-if="hasDelivery() && canPayShipping(props.group)"
+          v-if="payment.hasDelivery && payment.canPayShipping"
           class="pay-summary payment-bullet"
-          :class="{ 'is-paid': props.settlement.paidDelivery.has(props.group.customerId) }"
+          :class="{ 'is-paid': payment.deliveryPaid }"
         >
           <input
             type="checkbox"
             class="pay-summary__input shipping-paid"
             :data-customer="props.group.customerId"
-            :checked="props.settlement.paidDelivery.has(props.group.customerId)"
+            :checked="payment.deliveryPaid"
             @change="emit('toggleShipping', props.group.customerId)"
           />
           <span class="pay-summary__body">
             <span class="pay-summary__label">Доставка:</span>
             <span class="pay-summary__note">
-              {{
-                props.settlement.paidDelivery.has(props.group.customerId)
-                  ? "оплачено"
-                  : "не оплачено"
-              }}
+              {{ payment.deliveryPaid ? "оплачено" : "не оплачено" }}
               · включена в цены товаров
             </span>
           </span>
           <span class="pay-summary__amount">{{ byn(props.balance.delivery.owed) }}</span>
         </label>
         <span
-          v-else-if="hasDelivery()"
+          v-else-if="payment.hasDelivery"
           class="pay-summary payment-bullet is-locked"
-          :class="{ 'is-paid': props.settlement.paidDelivery.has(props.group.customerId) }"
+          :class="{ 'is-paid': payment.deliveryPaid }"
         >
           <span class="pay-summary__placeholder" aria-hidden="true"></span>
           <span class="pay-summary__body">
             <span class="pay-summary__label">Доставка:</span>
             <span class="pay-summary__note">
-              {{
-                props.settlement.paidDelivery.has(props.group.customerId)
-                  ? "оплачено"
-                  : "не оплачено"
-              }}
+              {{ payment.deliveryPaid ? "оплачено" : "не оплачено" }}
               · включена в цены товаров
             </span>
           </span>

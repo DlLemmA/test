@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onScopeDispose, shallowRef, useTemplateRef } from "vue";
+import { computed, nextTick, onMounted, shallowRef, useTemplateRef } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { emptyCustomerBalance } from "@/features/customers/kernel/domain";
-import { toastState } from "@/core/state";
 import { byn, t } from "@/core/utils";
-import { getCustomerStatement } from "@/features/statements/service";
 import type { CustomerParcelStatement, CustomerStatement } from "@/features/statements/service";
+import { paymentFacts } from "@/features/payment/paymentFacts";
+import { usePayment } from "@/features/payment/usePayment";
+import { useAsyncView } from "@/features/shared/useAsyncView";
 import {
   ITEM_FORMS,
   PARCEL_IN_FORMS,
@@ -17,53 +18,43 @@ import {
   parcelDebtClass,
   parcelDebtLabel,
 } from "@/features/parcels/kernel/presentation/ParcelDebt";
-import { paymentService } from "@/features/shared/wiring";
 import {
   broughtWeight,
   customerLabel,
 } from "@/features/customers/kernel/presentation/CustomerPresentation";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
+import DetailRefreshBar from "@/features/shared/ui/DetailRefreshBar.vue";
 import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
+import { customerDetailDeps } from "./CustomerDetailDeps";
 
 const route = useRoute();
 const router = useRouter();
-const statement = shallowRef<CustomerStatement | null>(null);
-const phase = shallowRef<"loading" | "ready" | "error">("loading");
+const deps = customerDetailDeps(() => void router.push({ name: "people" }));
 const missing = shallowRef(false);
 const actionError = shallowRef("");
 const retryAction = shallowRef<(() => void) | null>(null);
 const actionErrorEl = useTemplateRef<HTMLDivElement>("actionErrorEl");
+
+async function loadCustomer(): Promise<CustomerStatement | null> {
+  const customerId = Number(route.params.customerId);
+  if (!Number.isInteger(customerId) || customerId <= 0) {
+    deps.navigateToPeople();
+    return null;
+  }
+  const facts = await deps.loadStatement(customerId);
+  missing.value = !facts;
+  return facts;
+}
+
+const asyncView = useAsyncView(loadCustomer, (error) => console.error(error));
+const statement = asyncView.data;
+const phase = asyncView.phase;
+onMounted(() => void asyncView.refresh());
+
 const totalBroughtWeight = computed(() =>
   statement.value ? broughtWeight(statement.value.items) : null,
 );
-
-const loadScope = new AbortController();
-onScopeDispose(() => loadScope.abort());
-
-async function load(): Promise<void> {
-  const customerId = Number(route.params.customerId);
-  if (!Number.isInteger(customerId) || customerId <= 0) {
-    void router.push({ name: "people" });
-    return;
-  }
-  phase.value = "loading";
-  try {
-    const facts = await getCustomerStatement(customerId);
-    if (loadScope.signal.aborted) return;
-    missing.value = !facts;
-    statement.value = facts;
-    phase.value = "ready";
-  } catch (error) {
-    if (!loadScope.signal.aborted) phase.value = "error";
-    console.error(error);
-  }
-}
-onMounted(load);
-
-function refresh(): void {
-  void load();
-}
 
 function share(entry: CustomerParcelStatement, customerId: number) {
   return entry.balance.byCustomer.get(customerId) ?? emptyCustomerBalance();
@@ -81,21 +72,18 @@ function itemsWeightG(entry: CustomerParcelStatement): number {
   return entry.items.reduce((sum, item) => sum + itemWeightG(item), 0);
 }
 
-function paidFlags(entry: CustomerParcelStatement): boolean[] {
-  return entry.items.map((item) => entry.settlement.paidItems.has(item.id));
-}
-
-function goodsPaid(entry: CustomerParcelStatement): boolean {
-  const flags = paidFlags(entry);
-  return flags.length > 0 && flags.every(Boolean);
-}
-
-function goodsIndeterminate(entry: CustomerParcelStatement): boolean {
-  return !goodsPaid(entry) && paidFlags(entry).some(Boolean);
-}
-
-function deliveryPayable(entry: CustomerParcelStatement, customerId: number): boolean {
-  return entry.settlement.deliveryInvoiced && share(entry, customerId).delivery.owed > 0;
+function entryFacts(entry: CustomerParcelStatement) {
+  const customer = statement.value?.customer;
+  if (!customer) return null;
+  return paymentFacts({
+    parcel: entry.parcel,
+    customerId: customer.id,
+    isSelf: customer.isSelf,
+    itemIds: entry.items.map((item) => item.id),
+    paidItems: entry.settlement.paidItems,
+    paidDelivery: entry.settlement.paidDelivery,
+    deliveryOwed: share(entry, customer.id).delivery.owed,
+  });
 }
 
 function debtFacts(entry: CustomerParcelStatement, customer: CustomerStatement["customer"]) {
@@ -117,85 +105,65 @@ function retryFailed(): void {
   retryAction.value?.();
 }
 
-async function togglePayment(event: Event, entry: CustomerParcelStatement, itemId: number) {
+const payment = usePayment({
+  ...deps.payment,
+  fail,
+  clearFeedback: () => {
+    actionError.value = "";
+    retryAction.value = null;
+  },
+  refresh: asyncView.refresh,
+  reload: asyncView.reload,
+  copy: {
+    goodsError: "Не удалось изменить оплату товаров",
+    itemError: "Не удалось изменить оплату товара",
+    shippingError: "Не удалось изменить оплату доставки",
+    goodsSuccess: (paid) => (paid ? "Товары оплачены" : "Оплата товаров снята"),
+    itemSuccess: (paid) => (paid ? "Товар отмечен как оплаченный" : "Оплата товара снята"),
+    shippingSuccess: (paid) => (paid ? "Доставка оплачена" : "Оплата доставки снята"),
+  },
+});
+
+function togglePayment(event: Event, entry: CustomerParcelStatement, itemId: number) {
   const input = event.target as HTMLInputElement;
   const checked = input.checked;
   const current = statement.value;
   if (!current) return;
-  try {
-    await paymentService.setItemPaid(entry.parcel.id, itemId, current.customer.id, checked);
-    toastState.add({
-      message: checked ? "Товар отмечен как оплаченный" : "Оплата товара снята",
-      type: "success",
-    });
-    refresh();
-  } catch (error) {
-    input.checked = !checked;
-    fail("Не удалось изменить оплату товара", () => void load());
-    console.error(error);
-  }
-}
-
-async function setGoodsPaid(
-  entry: CustomerParcelStatement,
-  checked: boolean,
-  input?: HTMLInputElement,
-) {
-  const current = statement.value;
-  if (!current || current.customer.isSelf) return;
-  try {
-    await paymentService.setParcelPayment(
-      entry.parcel.id,
-      current.customer.id,
-      entry.items.map((item) => item.id),
-      checked,
-      false,
-    );
-    toastState.add({
-      message: checked ? "Товары оплачены" : "Оплата товаров снята",
-      type: "success",
-    });
-    refresh();
-  } catch (error) {
-    if (input) input.checked = !checked;
-    fail("Не удалось изменить оплату товаров", () => void load());
-    console.error(error);
-  }
+  void payment.setItem(entry.parcel.id, itemId, current.customer.id, checked).then((ok) => {
+    if (!ok) input.checked = !checked;
+  });
 }
 
 function toggleGoods(event: Event, entry: CustomerParcelStatement): void {
   const input = event.target as HTMLInputElement;
-  void setGoodsPaid(entry, input.checked, input);
-}
-
-async function setShippingPaid(
-  entry: CustomerParcelStatement,
-  checked: boolean,
-  input?: HTMLInputElement,
-) {
+  const checked = input.checked;
   const current = statement.value;
-  if (!current || !deliveryPayable(entry, current.customer.id)) return;
-  try {
-    await paymentService.setShippingPaid(entry.parcel.id, current.customer.id, checked);
-    toastState.add({
-      message: checked ? "Доставка оплачена" : "Оплата доставки снята",
-      type: "success",
+  if (!current || current.customer.isSelf) return;
+  void payment
+    .setGoods(
+      entry.parcel.id,
+      current.customer.id,
+      entry.items.map((item) => item.id),
+      checked,
+    )
+    .then((ok) => {
+      if (!ok) input.checked = !checked;
     });
-    refresh();
-  } catch (error) {
-    if (input) input.checked = !checked;
-    fail("Не удалось изменить оплату доставки", () => void load());
-    console.error(error);
-  }
 }
 
 function toggleShipping(event: Event, entry: CustomerParcelStatement): void {
   const input = event.target as HTMLInputElement;
-  void setShippingPaid(entry, input.checked, input);
+  const checked = input.checked;
+  const current = statement.value;
+  if (!current || !entryFacts(entry)?.hasDelivery) return;
+  void payment.setShipping(entry.parcel.id, current.customer.id, checked).then((ok) => {
+    if (!ok) input.checked = !checked;
+  });
 }
 </script>
 
 <template>
+  <DetailRefreshBar v-if="asyncView.refreshing && phase === 'ready'" />
   <ScreenState
     v-if="phase === 'loading'"
     kind="loading"
@@ -207,7 +175,7 @@ function toggleShipping(event: Event, entry: CustomerParcelStatement): void {
     kind="error"
     message="Не удалось загрузить заказчика. Проверьте соединение и попробуйте ещё раз."
     action-label="Повторить"
-    @action="refresh"
+    @action="asyncView.refresh"
   />
   <ScreenState v-else-if="missing" kind="empty" title="Заказчик не найден" />
   <div v-else-if="statement" class="page page-customer-detail">
@@ -306,8 +274,8 @@ function toggleShipping(event: Event, entry: CustomerParcelStatement): void {
               type="checkbox"
               class="pay-summary__input"
               :data-toggle-goods="entry.parcel.id"
-              :checked="goodsPaid(entry)"
-              :indeterminate="goodsIndeterminate(entry)"
+              :checked="entryFacts(entry)?.goodsPaid"
+              :indeterminate="entryFacts(entry)?.goodsIndeterminate"
               :disabled="statement.customer.isSelf"
               @change="toggleGoods($event, entry)"
             />
@@ -327,13 +295,8 @@ function toggleShipping(event: Event, entry: CustomerParcelStatement): void {
               type="checkbox"
               class="pay-summary__input"
               :data-toggle-shipping="entry.parcel.id"
-              :checked="
-                deliveryPayable(entry, statement.customer.id) &&
-                entry.settlement.paidDelivery.has(statement.customer.id)
-              "
-              :disabled="
-                statement.customer.isSelf || !deliveryPayable(entry, statement.customer.id)
-              "
+              :checked="entryFacts(entry)?.hasDelivery && entryFacts(entry)?.deliveryPaid"
+              :disabled="statement.customer.isSelf || !entryFacts(entry)?.hasDelivery"
               @change="toggleShipping($event, entry)"
             />
             <span class="pay-summary__body">
@@ -342,14 +305,14 @@ function toggleShipping(event: Event, entry: CustomerParcelStatement): void {
                 {{
                   statement.customer.isSelf
                     ? "учтено в общем остатке"
-                    : deliveryPayable(entry, statement.customer.id)
+                    : entryFacts(entry)?.hasDelivery
                       ? "включена в цены товаров"
                       : "цена не задана"
                 }}
               </span>
             </span>
             <span class="pay-summary__amount">{{
-              deliveryPayable(entry, statement.customer.id)
+              entryFacts(entry)?.hasDelivery
                 ? byn(share(entry, statement.customer.id).delivery.owed)
                 : "—"
             }}</span>

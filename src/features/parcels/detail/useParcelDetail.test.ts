@@ -4,7 +4,7 @@ import { Customer } from "@/features/customers/kernel/domain";
 import type { StatementData } from "@/features/statements/domain/Statement";
 import { buildParcelStatement } from "@/features/statements/domain/Statement";
 import type { ParcelStatement } from "@/features/statements/service";
-import { Payment } from "@/features/parcels/kernel/domain/Payment";
+import type { PaymentWrites } from "@/features/payment/usePayment";
 import { Parcel } from "@/features/parcels/kernel/domain/Parcel";
 import { ParcelItem } from "@/features/parcels/kernel/domain/ParcelItem";
 import {
@@ -68,10 +68,6 @@ function statement(secondWeightsG?: string): ParcelStatement {
   return buildParcelStatement(data(secondWeightsG), 1)!;
 }
 
-function payment(): Payment {
-  return Payment.create({ parcelId: 1, customerId: 2, itemId: 11, type: "item", paid: true });
-}
-
 function makeDeps(overrides: Partial<ParcelDetailDeps> = {}): ParcelDetailDeps {
   return {
     loadStatement: vi.fn<ParcelDetailDeps["loadStatement"]>(async () => statement()),
@@ -81,9 +77,14 @@ function makeDeps(overrides: Partial<ParcelDetailDeps> = {}): ParcelDetailDeps {
       statement().items[0]!.update(input),
     ),
     deleteItem: vi.fn<ParcelDetailDeps["deleteItem"]>(async () => undefined),
-    setParcelPayment: vi.fn<ParcelDetailDeps["setParcelPayment"]>(async () => []),
-    toggleShippingPayment: vi.fn<ParcelDetailDeps["toggleShippingPayment"]>(async () => payment()),
-    toggleItemPayment: vi.fn<ParcelDetailDeps["toggleItemPayment"]>(async () => payment()),
+    payment: {
+      writes: {
+        setGoods: vi.fn<PaymentWrites["setGoods"]>(async () => []),
+        setItem: vi.fn<PaymentWrites["setItem"]>(async () => undefined),
+        setShipping: vi.fn<PaymentWrites["setShipping"]>(async () => undefined),
+      },
+      notify: vi.fn<ParcelDetailDeps["payment"]["notify"]>(),
+    },
     exportState: { parcelId: null, phase: "idle", error: "" },
     exportParcel: vi.fn<ParcelDetailDeps["exportParcel"]>(),
     openReceiveFlow: vi.fn<ParcelDetailDeps["openReceiveFlow"]>(),
@@ -134,10 +135,9 @@ describe("useParcelDetail", () => {
   });
 
   it("rolls a failed payment preview back and keeps the message inline", async () => {
-    const deps = makeDeps({
-      setParcelPayment: vi.fn<ParcelDetailDeps["setParcelPayment"]>(async () => {
-        throw new Error("сеть недоступна");
-      }),
+    const deps = makeDeps();
+    deps.payment.writes.setGoods = vi.fn<PaymentWrites["setGoods"]>(async () => {
+      throw new Error("сеть недоступна");
     });
     const { view, stop } = mount(deps);
     await view.actions.refresh();
@@ -145,7 +145,7 @@ describe("useParcelDetail", () => {
 
     await view.actions.toggleGoods(2, true);
 
-    expect(deps.setParcelPayment).toHaveBeenCalledWith(1, 2, [11], true, false);
+    expect(deps.payment.writes.setGoods).toHaveBeenCalledWith(1, 2, [11], true);
     expect(view.feedback.value.message).toBe("Не удалось изменить оплату");
     expect(view.facts.value!.settlement.paidItems.has(11)).toBe(paidBefore);
     expect(deps.notify).not.toHaveBeenCalled();

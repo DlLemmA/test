@@ -5,8 +5,9 @@
 // ============================================
 
 import { toastState, uiState } from "@/core/state";
+import { paymentDeps } from "@/features/payment/PaymentDeps";
 import { getParcelStatement } from "@/features/statements/service";
-import { parcelCommands, paymentService } from "@/features/shared/wiring";
+import { parcelCommands } from "@/features/shared/wiring";
 import { openReceiveFlow } from "../receiving/ReceiveFlow";
 import type { ParcelDetailDeps } from "./useParcelDetail";
 import { exportParcel, parcelExportState } from "../export/exportParcel";
@@ -20,12 +21,7 @@ export function parcelDetailDeps(navigateToParcels: () => void): ParcelDetailDep
     markAsDoneParcel: (parcelId) => parcelCommands.markAsDoneParcel(parcelId),
     updateItem: (itemId, input) => parcelCommands.updateItem(itemId, input),
     deleteItem: (itemId) => parcelCommands.deleteItem(itemId),
-    setParcelPayment: (parcelId, customerId, itemIds, paid, shipping) =>
-      paymentService.setParcelPayment(parcelId, customerId, itemIds, paid, shipping),
-    toggleShippingPayment: (parcelId, customerId) =>
-      paymentService.toggleShippingPayment(parcelId, customerId),
-    toggleItemPayment: (parcelId, itemId, customerId) =>
-      paymentService.toggleItemPayment(parcelId, itemId, customerId),
+    payment: paymentDeps(),
     exportState: parcelExportState,
     exportParcel: (parcel) => void exportParcel(parcel),
     openReceiveFlow: (parcel, onComplete) => void openReceiveFlow(parcel, onComplete),
