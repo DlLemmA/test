@@ -1,164 +1,72 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, shallowRef, useTemplateRef } from "vue";
+import { nextTick, onMounted, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import { emptyCustomerBalance } from "@/features/customers/kernel/domain";
 import { byn, t } from "@/core/utils";
-import type { CustomerParcelStatement, CustomerStatement } from "@/features/statements/service";
-import { paymentFacts } from "@/features/payment/paymentFacts";
-import { usePayment } from "@/features/payment/usePayment";
-import { useAsyncView } from "@/features/shared/useAsyncView";
 import {
   ITEM_FORMS,
   PARCEL_IN_FORMS,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
-import { parcelReadModel } from "@/features/parcels/kernel/presentation/ParcelReadModel";
-import { itemWeightG, itemsWeightG, type ParcelItem } from "@/features/parcels/kernel/domain";
-import {
-  parcelDebtClass,
-  parcelDebtLabel,
-} from "@/features/parcels/kernel/presentation/ParcelDebt";
-import {
-  broughtWeight,
-  customerLabel,
-} from "@/features/customers/kernel/presentation/CustomerPresentation";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
 import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
 import { customerDetailDeps } from "./CustomerDetailDeps";
+import { useCustomerDetail } from "./useCustomerDetail";
 
 const route = useRoute();
 const router = useRouter();
-const deps = customerDetailDeps(() => void router.push({ name: "people" }));
-const missing = shallowRef(false);
-const actionError = shallowRef("");
-const retryAction = shallowRef<(() => void) | null>(null);
-const actionErrorEl = useTemplateRef<HTMLDivElement>("actionErrorEl");
-
-async function loadCustomer(): Promise<CustomerStatement | null> {
-  const customerId = Number(route.params.customerId);
-  if (!Number.isInteger(customerId) || customerId <= 0) {
-    deps.navigateToPeople();
-    return null;
-  }
-  const facts = await deps.loadStatement(customerId);
-  missing.value = !facts;
-  return facts;
-}
-
-const asyncView = useAsyncView(loadCustomer, (error) => console.error(error));
-const statement = asyncView.data;
-const phase = asyncView.phase;
-onMounted(() => void asyncView.refresh());
-
-const totalBroughtWeight = computed(() =>
-  statement.value ? broughtWeight(statement.value.items) : null,
+const {
+  phase,
+  refreshing,
+  missing,
+  screen,
+  refresh,
+  retryFeedback,
+  toggleGoods,
+  toggleShipping,
+  toggleItemPayment,
+} = useCustomerDetail(
+  Number(route.params.customerId),
+  customerDetailDeps(() => void router.push({ name: "people" })),
 );
 
-function share(entry: CustomerParcelStatement, customerId: number) {
-  return entry.balance.byCustomer.get(customerId) ?? emptyCustomerBalance();
-}
+onMounted(() => void refresh());
 
-function deliveryShare(item: ParcelItem, entry: CustomerParcelStatement): number {
-  return entry.balance.deliveryByItem.get(item.id) ?? 0;
-}
-
-function parcelViewFacts(entry: CustomerParcelStatement) {
-  return parcelReadModel(entry.parcel, entry.items);
-}
-
-function entryFacts(entry: CustomerParcelStatement) {
-  const customer = statement.value?.customer;
-  if (!customer) return null;
-  return paymentFacts({
-    parcel: entry.parcel,
-    customerId: customer.id,
-    isSelf: customer.isSelf,
-    itemIds: entry.items.map((item) => item.id),
-    paidItems: entry.settlement.paidItems,
-    paidDelivery: entry.settlement.paidDelivery,
-    deliveryOwed: share(entry, customer.id).delivery.owed,
-  });
-}
-
-function debtFacts(entry: CustomerParcelStatement, customer: CustomerStatement["customer"]) {
-  return {
-    remaining: share(entry, customer.id).remaining,
-    isSelf: customer.isSelf,
-    deliveryInvoiced: entry.settlement.deliveryInvoiced,
-  };
-}
-
-function fail(message: string, retry?: () => void): void {
-  actionError.value = message;
-  retryAction.value = retry ?? null;
-  void nextTick(() => actionErrorEl.value?.focus());
-}
-
-function retryFailed(): void {
-  actionError.value = "";
-  retryAction.value?.();
-}
-
-const payment = usePayment({
-  ...deps.payment,
-  fail,
-  clearFeedback: () => {
-    actionError.value = "";
-    retryAction.value = null;
+// The controller decides what failed; the view only moves focus.
+const actionErrorEl = useTemplateRef<HTMLDivElement>("actionErrorEl");
+watch(
+  () => screen.feedback,
+  (value) => {
+    if (value.message) void nextTick(() => actionErrorEl.value?.focus());
   },
-  refresh: asyncView.refresh,
-  reload: asyncView.reload,
-  copy: {
-    goodsError: "Не удалось изменить оплату товаров",
-    itemError: "Не удалось изменить оплату товара",
-    shippingError: "Не удалось изменить оплату доставки",
-    goodsSuccess: (paid) => (paid ? "Товары оплачены" : "Оплата товаров снята"),
-    itemSuccess: (paid) => (paid ? "Товар отмечен как оплаченный" : "Оплата товара снята"),
-    shippingSuccess: (paid) => (paid ? "Доставка оплачена" : "Оплата доставки снята"),
-  },
-});
+);
 
-function togglePayment(event: Event, entry: CustomerParcelStatement, itemId: number) {
+function rollbackOnFailure(promise: Promise<boolean>, event: Event): void {
   const input = event.target as HTMLInputElement;
   const checked = input.checked;
-  const current = statement.value;
-  if (!current) return;
-  void payment.setItem(entry.parcel.id, itemId, current.customer.id, checked).then((ok) => {
+  void promise.then((ok) => {
     if (!ok) input.checked = !checked;
   });
 }
 
-function toggleGoods(event: Event, entry: CustomerParcelStatement): void {
-  const input = event.target as HTMLInputElement;
-  const checked = input.checked;
-  const current = statement.value;
-  if (!current || current.customer.isSelf) return;
-  void payment
-    .setGoods(
-      entry.parcel.id,
-      current.customer.id,
-      entry.items.map((item) => item.id),
-      checked,
-    )
-    .then((ok) => {
-      if (!ok) input.checked = !checked;
-    });
+function goodsChanged(event: Event, parcelId: number): void {
+  rollbackOnFailure(toggleGoods(parcelId, (event.target as HTMLInputElement).checked), event);
 }
 
-function toggleShipping(event: Event, entry: CustomerParcelStatement): void {
-  const input = event.target as HTMLInputElement;
-  const checked = input.checked;
-  const current = statement.value;
-  if (!current || !entryFacts(entry)?.hasDelivery) return;
-  void payment.setShipping(entry.parcel.id, current.customer.id, checked).then((ok) => {
-    if (!ok) input.checked = !checked;
-  });
+function shippingChanged(event: Event, parcelId: number): void {
+  rollbackOnFailure(toggleShipping(parcelId, (event.target as HTMLInputElement).checked), event);
+}
+
+function itemChanged(event: Event, parcelId: number, itemId: number): void {
+  rollbackOnFailure(
+    toggleItemPayment(parcelId, itemId, (event.target as HTMLInputElement).checked),
+    event,
+  );
 }
 </script>
 
 <template>
-  <RefreshBar v-if="asyncView.refreshing && phase === 'ready'" />
+  <RefreshBar v-if="refreshing && phase === 'ready'" />
   <ScreenState
     v-if="phase === 'loading'"
     kind="loading"
@@ -170,90 +78,90 @@ function toggleShipping(event: Event, entry: CustomerParcelStatement): void {
     kind="error"
     message="Не удалось загрузить заказчика. Проверьте соединение и попробуйте ещё раз."
     action-label="Повторить"
-    @action="asyncView.refresh"
+    @action="refresh()"
   />
   <ScreenState v-else-if="missing" kind="empty" title="Заказчик не найден" />
-  <div v-else-if="statement" class="page page-customer-detail">
+  <div v-else-if="screen.facts" class="page page-customer-detail">
     <div class="detail-topbar">
       <RouterLink class="text-btn" id="backToCustomers" :to="{ name: 'people' }">
         <AppIcon name="chevronLeft" /> Все заказчики
       </RouterLink>
     </div>
 
-    <section class="detail-hero" :class="{ 'is-self': statement.customer.isSelf }">
-      <CustomerMark :customer="statement.customer" variant="avatar" />
+    <section class="detail-hero" :class="{ 'is-self': screen.facts.isSelf }">
+      <CustomerMark :customer="screen.facts.customer" variant="avatar" />
       <div class="detail-hero__body min-w-0">
-        <div class="detail-hero__title-row"><h1>{{ customerLabel(statement.customer) }}</h1></div>
+        <div class="detail-hero__title-row"><h1>{{ screen.facts.label }}</h1></div>
         <p class="detail-hero__next">
-          {{ statement.customer.isSelf ? "Мой профиль" : "Заказчик" }}
+          {{ screen.facts.isSelf ? "Мой профиль" : "Заказчик" }}
         </p>
         <p class="detail-hero__facts">
-          {{ t(ITEM_FORMS, statement.items.length) }} в
-          {{ t(PARCEL_IN_FORMS, statement.parcels.length) }}
-          <span v-if="totalBroughtWeight" class="detail-hero__weight">
-            · привезено {{ totalBroughtWeight }}
+          {{ t(ITEM_FORMS, screen.facts.itemsCount) }} в
+          {{ t(PARCEL_IN_FORMS, screen.facts.parcelsCount) }}
+          <span v-if="screen.facts.broughtWeight" class="detail-hero__weight">
+            · привезено {{ screen.facts.broughtWeight }}
           </span>
         </p>
       </div>
     </section>
 
-    <div v-if="actionError" ref="actionErrorEl" class="inline-error" role="alert" tabindex="-1">
-      <span>{{ actionError }}</span>
-      <button v-if="retryAction" type="button" class="text-btn" @click="retryFailed">
+    <div
+      v-if="screen.feedback.message"
+      ref="actionErrorEl"
+      class="inline-error"
+      role="alert"
+      tabindex="-1"
+    >
+      <span>{{ screen.feedback.message }}</span>
+      <button v-if="screen.feedback.retry" type="button" class="text-btn" @click="retryFeedback()">
         Повторить
       </button>
     </div>
 
     <p class="customer-summary__title">Баланс заказчика</p>
     <div class="check-list customer-summary">
-      <div class="check-row"><span>Оплачено</span><b>{{ byn(statement.balance.paid) }}</b></div>
+      <div class="check-row"><span>Оплачено</span><b>{{ byn(screen.facts.balance.paid) }}</b></div>
       <div
         class="check-row check-row--total"
-        :class="statement.balance.remaining > 0 ? 'is-debt' : 'is-paid'"
+        :class="screen.facts.balance.remaining > 0 ? 'is-debt' : 'is-paid'"
       >
         <span>{{
-          statement.balance.remaining > 0
-            ? statement.customer.isSelf
+          screen.facts.balance.remaining > 0
+            ? screen.facts.isSelf
               ? "Остаток"
               : "Долг"
             : "Всё оплачено"
         }}</span>
-        <b>{{ byn(Math.abs(statement.balance.remaining)) }}</b>
+        <b>{{ byn(Math.abs(screen.facts.balance.remaining)) }}</b>
       </div>
     </div>
-    <p v-if="statement.customer.isSelf" class="customer-note">
-      «Я» — считаем потрачено по всем посылкам
-    </p>
+    <p v-if="screen.facts.isSelf" class="customer-note">«Я» — считаем потрачено по всем посылкам</p>
 
-    <template v-if="statement.parcels.length">
+    <template v-if="screen.facts.parcelsCount">
       <section
-        v-for="entry in statement.parcels"
-        :key="entry.parcel.id"
+        v-for="entry in screen.facts.entries"
+        :key="entry.id"
         class="section customer-statement"
       >
         <div class="parcel-entry parcel-line" :data-status="entry.parcel.status">
-          <div class="parcel-entry__date" :title="parcelViewFacts(entry).date.title">
-            <b>{{ parcelViewFacts(entry).date.day }}</b>
-            <span>{{ parcelViewFacts(entry).date.month }}</span>
+          <div class="parcel-entry__date" :title="entry.view.date.title">
+            <b>{{ entry.view.date.day }}</b>
+            <span>{{ entry.view.date.month }}</span>
           </div>
           <div class="parcel-entry__body min-w-0">
             <div class="parcel-entry__head">
-              <b :title="parcelViewFacts(entry).title">{{ parcelViewFacts(entry).title }}</b>
+              <b :title="entry.view.title">{{ entry.view.title }}</b>
             </div>
             <div class="parcel-entry__hint customer-parcel-hint">
-              <span class="customer-parcel-hint__text">{{ parcelViewFacts(entry).nextStep }}</span>
-              <span
-                class="parcel-debt"
-                :class="parcelDebtClass(debtFacts(entry, statement.customer))"
-                >{{ parcelDebtLabel(debtFacts(entry, statement.customer)) }}</span
-              >
+              <span class="customer-parcel-hint__text">{{ entry.view.nextStep }}</span>
+              <span class="parcel-debt" :class="entry.debtClass">{{ entry.debtLabel }}</span>
             </div>
           </div>
           <RouterLink
             class="btn-icon btn-primary"
-            :data-open-parcel="entry.parcel.id"
-            :aria-label="`Открыть посылку ${entry.parcel.name || `Посылка №${entry.parcel.id}`}`"
-            :to="{ name: 'parcel', params: { parcelId: String(entry.parcel.id) } }"
+            :data-open-parcel="entry.id"
+            :aria-label="`Открыть посылку ${entry.parcel.name || `Посылка №${entry.id}`}`"
+            :to="{ name: 'parcel', params: { parcelId: String(entry.id) } }"
           >
             <AppIcon name="arrowRight" />
           </RouterLink>
@@ -264,19 +172,17 @@ function toggleShipping(event: Event, entry: CustomerParcelStatement): void {
             <input
               type="checkbox"
               class="pay-summary__input"
-              :data-toggle-goods="entry.parcel.id"
-              :checked="entryFacts(entry)?.goodsPaid"
-              :indeterminate="entryFacts(entry)?.goodsIndeterminate"
-              :disabled="statement.customer.isSelf"
-              @change="toggleGoods($event, entry)"
+              :data-toggle-goods="entry.id"
+              :checked="entry.payment.goodsPaid"
+              :indeterminate="entry.payment.goodsIndeterminate"
+              :disabled="screen.facts.isSelf"
+              @change="goodsChanged($event, entry.id)"
             />
             <span class="pay-summary__body">
               <span class="pay-summary__label">Товары оплачены</span>
               <span class="pay-summary__note">без доставки</span>
             </span>
-            <span class="pay-summary__amount">{{
-              byn(share(entry, statement.customer.id).goods.owed)
-            }}</span>
+            <span class="pay-summary__amount">{{ byn(entry.share.goods.owed) }}</span>
           </label>
         </div>
 
@@ -285,27 +191,25 @@ function toggleShipping(event: Event, entry: CustomerParcelStatement): void {
             <input
               type="checkbox"
               class="pay-summary__input"
-              :data-toggle-shipping="entry.parcel.id"
-              :checked="entryFacts(entry)?.hasDelivery && entryFacts(entry)?.deliveryPaid"
-              :disabled="statement.customer.isSelf || !entryFacts(entry)?.hasDelivery"
-              @change="toggleShipping($event, entry)"
+              :data-toggle-shipping="entry.id"
+              :checked="entry.payment.hasDelivery && entry.payment.deliveryPaid"
+              :disabled="screen.facts.isSelf || !entry.payment.hasDelivery"
+              @change="shippingChanged($event, entry.id)"
             />
             <span class="pay-summary__body">
               <span class="pay-summary__label">Доставка оплачена</span>
               <span class="pay-summary__note">
                 {{
-                  statement.customer.isSelf
+                  screen.facts.isSelf
                     ? "учтено в общем остатке"
-                    : entryFacts(entry)?.hasDelivery
+                    : entry.payment.hasDelivery
                       ? "включена в цены товаров"
                       : "цена не задана"
                 }}
               </span>
             </span>
             <span class="pay-summary__amount">{{
-              entryFacts(entry)?.hasDelivery
-                ? byn(share(entry, statement.customer.id).delivery.owed)
-                : "—"
+              entry.payment.hasDelivery ? byn(entry.share.delivery.owed) : "—"
             }}</span>
           </label>
         </div>
@@ -315,32 +219,30 @@ function toggleShipping(event: Event, entry: CustomerParcelStatement): void {
             <AppIcon name="chevronRight" />
             <span>{{ t(ITEM_FORMS, entry.items.length) }}</span>
             <span class="customer-items-fold__meta">
-              {{ itemsWeightG(entry.items) > 0 ? `${itemsWeightG(entry.items)} г` : "вес —" }} ·
-              {{ byn(share(entry, statement.customer.id).goods.owed) }}
+              {{ entry.itemsWeightG > 0 ? `${entry.itemsWeightG} г` : "вес —" }} ·
+              {{ byn(entry.share.goods.owed) }}
             </span>
           </summary>
           <div class="customer-items">
-            <label v-for="item in entry.items" :key="item.id" class="item-check">
+            <label v-for="row in entry.items" :key="row.item.id" class="item-check">
               <input
                 type="checkbox"
-                :data-toggle-payment="item.id"
-                :data-parcel="entry.parcel.id"
-                :checked="entry.settlement.paidItems.has(item.id)"
-                :disabled="statement.customer.isSelf"
-                @change="togglePayment($event, entry, item.id)"
+                :data-toggle-payment="row.item.id"
+                :data-parcel="entry.id"
+                :checked="row.paid"
+                :disabled="screen.facts.isSelf"
+                @change="itemChanged($event, entry.id, row.item.id)"
               />
               <span class="item-check__title">
-                <span class="item-check__name" :title="item.name">{{ item.name }}</span>
-                <span v-if="itemWeightG(item) > 0" class="item-check__weight">
-                  {{ itemWeightG(item) }} г
-                </span>
+                <span class="item-check__name" :title="row.item.name">{{ row.item.name }}</span>
+                <span v-if="row.weightG > 0" class="item-check__weight"> {{ row.weightG }} г </span>
               </span>
               <span class="item-check__prices">
                 <span class="item-check__price">{{
-                  byn(item.totalPriceBYN + deliveryShare(item, entry))
+                  byn(row.totalPriceBYN + row.deliveryShare)
                 }}</span>
-                <span v-if="deliveryShare(item, entry) > 0" class="item-check__without-delivery">
-                  без доставки {{ byn(item.totalPriceBYN) }}
+                <span v-if="row.deliveryShare > 0" class="item-check__without-delivery">
+                  без доставки {{ byn(row.totalPriceBYN) }}
                 </span>
               </span>
             </label>
