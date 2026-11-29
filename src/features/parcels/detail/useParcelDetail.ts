@@ -9,6 +9,7 @@ import type { ParcelItemStatus } from "@/core/dbSchema";
 import type { ToastType } from "@/core/state";
 import type { Customer } from "@/features/customers/kernel/domain";
 import type { PaymentDeps } from "@/features/payment/PaymentDeps";
+import { paymentRead } from "@/features/payment/paymentFacts";
 import { usePayment } from "@/features/payment/usePayment";
 import type { ParcelStatement } from "@/features/statements/service";
 import { useAsyncView } from "@/features/shared/useAsyncView";
@@ -210,14 +211,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     reload: asyncView.reload,
     snapshot: () => {
       const current = asyncView.data.value;
-      if (!current) return null;
-      return {
-        paymentState: {
-          itemPaid: new Map(Array.from(current.settlement.paidItems, (id) => [id, true])),
-          shippingPaid: new Map(Array.from(current.settlement.paidDelivery, (id) => [id, true])),
-        },
-        selfCustomerId: current.customers.find((customer) => customer.isSelf)?.id,
-      };
+      return current ? paymentRead(current, null).snapshot() : null;
     },
     copy: {
       goodsError: "Не удалось изменить оплату",
@@ -338,33 +332,28 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
   const toggleGoods = async (customerId: number, checked: boolean): Promise<void> => {
     const current = facts.value;
     if (!current) return;
-    const itemIds = current.items
-      .filter((item) => item.customerId === customerId)
-      .map((item) => item.id);
-    await payment.setGoods(current.parcel.id, customerId, itemIds, checked);
+    await payment.setGoods(
+      current.parcel.id,
+      customerId,
+      [...current.payment.forCustomer(customerId).itemIds],
+      checked,
+    );
   };
 
   const toggleShipping = async (customerId: number): Promise<void> => {
     const current = facts.value;
-    if (!current || !current.settlement.deliveryInvoiced) return;
-    if ((current.balances.get(customerId)?.delivery.owed ?? 0) <= 0) return;
-    await payment.setShipping(
-      current.parcel.id,
-      customerId,
-      !current.settlement.paidDelivery.has(customerId),
-    );
+    if (!current) return;
+    const customerPayment = current.payment.forCustomer(customerId);
+    if (!customerPayment.deliveryInvoiced || customerPayment.share.delivery.owed <= 0) return;
+    await payment.setShipping(current.parcel.id, customerId, !customerPayment.deliveryPaid);
   };
 
   const toggleItemPayment = async (itemId: number): Promise<void> => {
     const current = facts.value;
     const item = current?.items.find((candidate) => candidate.id === itemId);
-    if (!current || !item) return;
-    await payment.setItem(
-      current.parcel.id,
-      itemId,
-      item.customerId,
-      !current.settlement.paidItems.has(itemId),
-    );
+    const itemPayment = current?.payment.item(itemId);
+    if (!current || !item || !itemPayment) return;
+    await payment.setItem(current.parcel.id, itemId, item.customerId, !itemPayment.paid);
   };
 
   const toggleTracksComplete = (itemId: number): Promise<void> => {

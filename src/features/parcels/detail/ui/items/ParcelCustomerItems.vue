@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { byn, t } from "@/core/utils";
 import type { Customer } from "@/features/customers/kernel/domain";
-import type { SettlementFacts } from "@/features/parcels/kernel/domain";
+import type { PaymentRead } from "@/features/payment/paymentFacts";
 import AppDropdownMenu from "@/features/shared/ui/AppDropdownMenu.vue";
 import AppDropdownMenuItem from "@/features/shared/ui/AppDropdownMenuItem.vue";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
@@ -18,8 +18,7 @@ const props = defineProps<{
   customerId: number;
   isSelf: boolean;
   parcel: Parcel;
-  deliveryByItem: Map<number, number>;
-  settlement: SettlementFacts;
+  payment: PaymentRead;
 }>();
 
 const ownerLabel = computed(() =>
@@ -48,8 +47,16 @@ function badgeClass(row: ItemRowView): string {
   return badge ? `state-${badge.class}` : "";
 }
 
+function itemPayment(itemId: number) {
+  return props.payment.item(itemId);
+}
+
+function deliveryShare(itemId: number): number {
+  return itemPayment(itemId)?.deliveryShare ?? 0;
+}
+
 function itemPaid(itemId: number): boolean {
-  return props.settlement.paidItems.has(itemId);
+  return itemPayment(itemId)?.paid ?? false;
 }
 
 function hasTracks(row: ItemRowView): boolean {
@@ -119,10 +126,7 @@ function hasTracks(row: ItemRowView): boolean {
             row.item.trackNumbers.length ? ` · ${t(TRACK_FORMS, row.item.trackNumbers.length)}` : ""
           }}
         </span>
-        <span
-          v-if="(props.deliveryByItem.get(row.item.id) || 0) > 0"
-          class="item-entry__without-delivery"
-        >
+        <span v-if="deliveryShare(row.item.id) > 0" class="item-entry__without-delivery">
           · без доставки {{ byn(row.item.totalPriceBYN) }}
         </span>
       </div>
@@ -183,7 +187,7 @@ function hasTracks(row: ItemRowView): boolean {
             class="pay-summary__amount item-entry__price"
             :class="{ 'is-paid': itemPaid(row.item.id) }"
           >
-            {{ byn(row.item.totalPriceBYN + (props.deliveryByItem.get(row.item.id) || 0)) }}
+            {{ byn(row.item.totalPriceBYN + deliveryShare(row.item.id)) }}
           </span>
         </label>
         <label

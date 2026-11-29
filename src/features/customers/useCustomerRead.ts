@@ -9,11 +9,7 @@ import {
   broughtWeight,
   customerLabel,
 } from "@/features/customers/kernel/presentation/CustomerPresentation";
-import {
-  emptyCustomerBalance,
-  type Customer,
-  type CustomerBalance,
-} from "@/features/customers/kernel/domain";
+import type { Customer, CustomerBalance } from "@/features/customers/kernel/domain";
 import { itemWeightG, itemsWeightG, type ParcelItem } from "@/features/parcels/kernel/domain";
 import {
   parcelDebtClass,
@@ -25,7 +21,7 @@ import {
   parcelReadModel,
   type ParcelReadModel,
 } from "@/features/parcels/kernel/presentation/ParcelReadModel";
-import { paymentFacts, type PaymentFacts } from "@/features/payment/paymentFacts";
+import { paymentRead, type PaymentCustomerRead } from "@/features/payment/paymentFacts";
 import type { CustomerParcelStatement, CustomerStatement } from "@/features/statements/service";
 import { useAsyncView, type AsyncPhase } from "@/features/shared/useAsyncView";
 import type { CustomerDetailDeps } from "./CustomerDetailDeps";
@@ -45,8 +41,7 @@ export type CustomerParcelRead = {
   debt: ParcelDebtFacts;
   debtLabel: string;
   debtClass: ParcelDebtTone;
-  payment: PaymentFacts;
-  share: CustomerBalance;
+  payment: PaymentCustomerRead;
   items: readonly CustomerItemRead[];
   itemsWeightG: number;
 };
@@ -72,11 +67,18 @@ export type CustomerRead = {
 };
 
 function parcelRead(entry: CustomerParcelStatement, customer: Customer): CustomerParcelRead {
-  const share = entry.balance.byCustomer.get(customer.id) ?? emptyCustomerBalance();
+  const read = paymentRead({
+    parcel: entry.parcel,
+    items: entry.items,
+    customers: [customer],
+    settlement: entry.settlement,
+    balance: entry.balance,
+  });
+  const payment = read.forCustomer(customer.id);
   const debt: ParcelDebtFacts = {
-    remaining: share.remaining,
-    isSelf: customer.isSelf,
-    deliveryInvoiced: entry.settlement.deliveryInvoiced,
+    remaining: payment.share.remaining,
+    isSelf: payment.isSelf,
+    deliveryInvoiced: payment.deliveryInvoiced,
   };
 
   return {
@@ -86,23 +88,17 @@ function parcelRead(entry: CustomerParcelStatement, customer: Customer): Custome
     debt,
     debtLabel: parcelDebtLabel(debt),
     debtClass: parcelDebtClass(debt),
-    payment: paymentFacts({
-      parcel: entry.parcel,
-      customerId: customer.id,
-      isSelf: customer.isSelf,
-      itemIds: entry.items.map((item) => item.id),
-      paidItems: entry.settlement.paidItems,
-      paidDelivery: entry.settlement.paidDelivery,
-      deliveryOwed: share.delivery.owed,
+    payment,
+    items: entry.items.map((item) => {
+      const itemPayment = read.item(item.id)!;
+      return {
+        item,
+        weightG: itemWeightG(item),
+        deliveryShare: itemPayment.deliveryShare,
+        totalPriceBYN: itemPayment.totalPriceBYN,
+        paid: itemPayment.paid,
+      };
     }),
-    share,
-    items: entry.items.map((item) => ({
-      item,
-      weightG: itemWeightG(item),
-      deliveryShare: entry.balance.deliveryByItem.get(item.id) ?? 0,
-      totalPriceBYN: item.totalPriceBYN,
-      paid: entry.settlement.paidItems.has(item.id),
-    })),
     itemsWeightG: itemsWeightG(entry.items),
   };
 }

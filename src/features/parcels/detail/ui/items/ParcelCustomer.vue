@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { byn, t } from "@/core/utils";
-import type { CustomerBalance } from "@/features/customers/kernel/domain";
-import { itemsWeightG, type SettlementFacts } from "@/features/parcels/kernel/domain";
-import { paymentFacts } from "@/features/payment/paymentFacts";
+import { itemsWeightG } from "@/features/parcels/kernel/domain";
+import type { PaymentRead } from "@/features/payment/paymentFacts";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
 import { ITEM_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
@@ -17,8 +16,7 @@ import type { Parcel } from "@/features/parcels/kernel/domain";
 const props = defineProps<{
   group: ItemGroupView;
   parcel: Parcel;
-  balance: CustomerBalance;
-  settlement: SettlementFacts;
+  payment: PaymentRead;
   foldOpen: boolean;
 }>();
 
@@ -34,23 +32,13 @@ function groupTotal(group: ItemGroupView): number {
   return group.rows.reduce((sum, row) => sum + row.item.totalPriceBYN, 0);
 }
 
-const payment = computed(() =>
-  paymentFacts({
-    parcel: props.parcel,
-    customerId: props.group.customerId,
-    isSelf: props.group.customer?.isSelf || false,
-    itemIds: props.group.rows.map((row) => row.item.id),
-    paidItems: props.settlement.paidItems,
-    paidDelivery: props.settlement.paidDelivery,
-    deliveryOwed: props.balance.delivery.owed,
-  }),
-);
+const payment = computed(() => props.payment.forCustomer(props.group.customerId));
 
 function debtFacts() {
   return {
-    remaining: props.balance.remaining,
-    isSelf: props.group.customer?.isSelf || false,
-    deliveryInvoiced: props.settlement.deliveryInvoiced,
+    remaining: payment.value.share.remaining,
+    isSelf: payment.value.isSelf,
+    deliveryInvoiced: payment.value.deliveryInvoiced,
   };
 }
 
@@ -142,7 +130,7 @@ function onFoldToggle(event: Event): void {
               · включена в цены товаров
             </span>
           </span>
-          <span class="pay-summary__amount">{{ byn(props.balance.delivery.owed) }}</span>
+          <span class="pay-summary__amount">{{ byn(payment.share.delivery.owed) }}</span>
         </label>
         <span
           v-else-if="payment.hasDelivery"
@@ -157,7 +145,7 @@ function onFoldToggle(event: Event): void {
               · включена в цены товаров
             </span>
           </span>
-          <span class="pay-summary__amount">{{ byn(props.balance.delivery.owed) }}</span>
+          <span class="pay-summary__amount">{{ byn(payment.share.delivery.owed) }}</span>
         </span>
         <span v-else class="pay-summary payment-bullet is-locked">
           <span class="pay-summary__placeholder" aria-hidden="true"></span>

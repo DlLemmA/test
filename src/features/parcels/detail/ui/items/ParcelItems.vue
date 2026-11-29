@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, shallowRef, watch } from "vue";
-import { emptyCustomerBalance, type CustomerBalance } from "@/features/customers/kernel/domain";
 import type { Customer } from "@/features/customers/kernel/domain";
-import type { SettlementFacts } from "@/features/parcels/kernel/domain";
+import type { PaymentRead } from "@/features/payment/paymentFacts";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import type { Parcel, ParcelItem } from "@/features/parcels/kernel/domain";
 import { buildItemGroups, itemSearchCountText, type MissingFilter } from "../../model/ItemGroups";
@@ -14,9 +13,7 @@ const props = defineProps<{
   items: ParcelItem[];
   customers: Customer[];
   parcel: Parcel;
-  balances: Map<number, CustomerBalance>;
-  deliveryByItem: Map<number, number>;
-  settlement: SettlementFacts;
+  payment: PaymentRead;
   unconfirmedItemIds: ReadonlySet<number>;
   missingWeightItemIds: ReadonlySet<number>;
 }>();
@@ -221,8 +218,7 @@ function openDelete(itemId: number): void {
         :key="group.customerId"
         :group="group"
         :parcel="props.parcel"
-        :balance="props.balances.get(group.customerId) ?? emptyCustomerBalance()"
-        :settlement="props.settlement"
+        :payment="props.payment"
         :fold-open="!closedFolds.has(group.customerId)"
         @toggle-fold="toggleFold"
         @toggle-goods="(customerId, checked) => emit('toggleGoods', customerId, checked)"
@@ -234,8 +230,7 @@ function openDelete(itemId: number): void {
           :customer-id="group.customerId"
           :is-self="group.customer?.isSelf ?? false"
           :parcel="props.parcel"
-          :delivery-by-item="props.deliveryByItem"
-          :settlement="props.settlement"
+          :payment="props.payment"
           @edit-item="(itemId) => openEdit(itemId)"
           @move-item="openMove"
           @delete-item="openDelete"

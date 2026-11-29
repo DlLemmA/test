@@ -182,7 +182,7 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
               <span class="pay-summary__label">Товары оплачены</span>
               <span class="pay-summary__note">без доставки</span>
             </span>
-            <span class="pay-summary__amount">{{ byn(entry.share.goods.owed) }}</span>
+            <span class="pay-summary__amount">{{ byn(entry.payment.share.goods.owed) }}</span>
           </label>
         </div>
 
@@ -209,7 +209,7 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
               </span>
             </span>
             <span class="pay-summary__amount">{{
-              entry.payment.hasDelivery ? byn(entry.share.delivery.owed) : "—"
+              entry.payment.hasDelivery ? byn(entry.payment.share.delivery.owed) : "—"
             }}</span>
           </label>
         </div>
@@ -220,7 +220,7 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
             <span>{{ t(ITEM_FORMS, entry.items.length) }}</span>
             <span class="customer-items-fold__meta">
               {{ entry.itemsWeightG > 0 ? `${entry.itemsWeightG} г` : "вес —" }} ·
-              {{ byn(entry.share.goods.owed) }}
+              {{ byn(entry.payment.share.goods.owed) }}
             </span>
           </summary>
           <div class="customer-items">

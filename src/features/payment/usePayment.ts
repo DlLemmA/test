@@ -7,11 +7,9 @@
 import { shallowRef, type ShallowRef } from "vue";
 import type { ToastType } from "@/core/state";
 import { effectivePaid, type PaymentState } from "@/features/parcels/kernel/domain";
+import type { PaymentSnapshot } from "./paymentFacts";
 
-export type PaymentSnapshot = {
-  paymentState: PaymentState;
-  selfCustomerId?: number;
-};
+export type { PaymentSnapshot } from "./paymentFacts";
 
 export type PaymentWrites = {
   setGoods(

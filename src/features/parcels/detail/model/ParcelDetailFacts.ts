@@ -7,7 +7,8 @@ import { byn, kg, t } from "@/core/utils";
 import type { CustomerBalance } from "@/features/customers/kernel/domain";
 import type { Customer } from "@/features/customers/kernel/domain";
 import type { SettlementFacts } from "@/features/parcels/kernel/domain";
-import { withPaymentState, type ParcelStatement } from "@/features/statements/service";
+import { paymentRead, type PaymentRead } from "@/features/payment/paymentFacts";
+import type { ParcelStatement } from "@/features/statements/service";
 import type {
   Parcel,
   ParcelItem,
@@ -30,8 +31,10 @@ export type ParcelDetailFacts = {
   items: ParcelItem[];
   customers: Customer[];
   balances: Map<number, CustomerBalance>;
-  deliveryByItem: Map<number, number>;
+  deliveryByItem: ReadonlyMap<number, number>;
   settlement: SettlementFacts;
+  /** The payment module's read model; views ask it instead of re-deriving flags. */
+  payment: PaymentRead;
   date: DateBadge;
   trackNumbers: string[];
   calculation: ParcelCalculation;
@@ -55,10 +58,10 @@ export function buildParcelDetailFacts(
   statement: ParcelStatement,
   pendingPayment: PaymentState | null,
 ): ParcelDetailFacts {
-  const view = pendingPayment ? withPaymentState(statement, pendingPayment) : statement;
-  const { parcel, items, customers } = view;
-  const balances = view.balance.byCustomer;
-  const settlement = view.settlement;
+  const payment = paymentRead(statement, pendingPayment);
+  const { parcel, items, customers } = statement;
+  const balances = payment.balance.byCustomer;
+  const settlement = payment.settlement;
   const model = parcelReadModel(parcel, items);
   const { readiness } = model;
 
@@ -84,8 +87,9 @@ export function buildParcelDetailFacts(
     items,
     customers,
     balances,
-    deliveryByItem: view.balance.deliveryByItem,
+    deliveryByItem: payment.deliveryByItem,
     settlement,
+    payment,
     date: model.date,
     trackNumbers: items.flatMap((item) =>
       item.trackNumbers.map((track) => track.trim()).filter(Boolean),
@@ -95,7 +99,7 @@ export function buildParcelDetailFacts(
         label:
           remainingTotal > 0
             ? "Должны"
-            : statement.settlement.deliveryInvoiced
+            : payment.settlement.deliveryInvoiced
               ? "Оплачено"
               : "Доставка не учтена",
         value: byn(remainingTotal),
