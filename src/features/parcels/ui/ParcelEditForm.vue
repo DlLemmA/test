@@ -21,6 +21,10 @@ function showError(message: string): void {
   void nextTick(() => errorEl.value?.focus());
 }
 
+// Vue coerces v-model on type="number" to a number once the user types.
+const text = (value: unknown): string =>
+  value === null || value === undefined ? "" : String(value);
+
 watch(
   () => props.open,
   (open) => {
@@ -37,8 +41,8 @@ watch(
 
 async function submit(): Promise<void> {
   if (saving.value) return;
-  const weight = boxWeightG.value.trim();
-  const cost = shippingCostBYN.value.trim();
+  const weight = text(boxWeightG.value).trim();
+  const cost = text(shippingCostBYN.value).trim();
   if (weight !== "" && (!Number.isFinite(Number(weight)) || Number(weight) < 0)) {
     showError("Вес посылки — число от 0 граммов.");
     return;
