@@ -115,6 +115,12 @@ describe("statements", () => {
     expect(statement.settlement.paidItems.has(11)).toBe(true);
     expect(statement.settlement.paidItems.has(10)).toBe(true); // self
     expect(buildParcelStatement(statements(), 999)).toBeNull();
+
+    const customer = buildCustomerStatement(statements(), 2)!;
+    expect(customer.parcels[0]!.balance.byCustomer.get(2)!.owed).toBeCloseTo(katya.owed);
+    expect([...customer.parcels[0]!.settlement.paidItems]).toEqual([
+      ...statement.settlement.paidItems,
+    ]);
   });
 
   it("builds one statement per parcel for the index", () => {
@@ -136,6 +142,8 @@ describe("statements", () => {
 
     expect(optimistic.settlement.paidItems.has(11)).toBe(false);
     expect(optimistic.balance.byCustomer.get(2)!.remaining).toBeGreaterThan(before.remaining);
+    expect(statement.settlement.paidItems.has(11)).toBe(true);
+    expect(statement.balance.byCustomer.get(2)!).toEqual(before);
   });
 
   it("gives a customer screen the same facts as every parcel card", () => {
@@ -172,6 +180,26 @@ describe("statements", () => {
 
     const customer = buildCustomerStatement(data, 2)!;
     expect(customer.parcels[0]!.settlement.deliveryInvoiced).toBe(false);
+    expect(customer.parcels[0]!.balance.byCustomer.get(2)!.delivery.owed).toBe(0);
+  });
+
+  it("leaves delivery shares empty when the invoice has no price", () => {
+    const data = statements();
+    data.parcels[0] = Parcel.fromPersistence({
+      id: 1,
+      status: "received",
+      boxWeightG: 300,
+      shippingCostBYN: 0,
+      createdAt: CREATED_AT,
+    });
+
+    const parcel = buildParcelStatement(data, 1)!;
+    expect(parcel.settlement.deliveryInvoiced).toBe(false);
+    expect(parcel.balance.deliveryByItem.size).toBe(0);
+    expect(parcel.balance.byCustomer.get(2)!.delivery.owed).toBe(0);
+
+    const customer = buildCustomerStatement(data, 2)!;
+    expect(customer.parcels[0]!.balance.deliveryByItem.size).toBe(0);
     expect(customer.parcels[0]!.balance.byCustomer.get(2)!.delivery.owed).toBe(0);
   });
 

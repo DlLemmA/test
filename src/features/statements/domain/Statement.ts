@@ -55,35 +55,104 @@ export interface CustomerStatement {
   parcelCount: number;
 }
 
-function selfCustomerId(customers: Customer[]): number | undefined {
-  return customers.find((customer) => customer.isSelf)?.id;
+/**
+ * One indexed slice of the loaded ledger. Filtering and the self rule happen
+ * once here; every builder below reads from this slice.
+ */
+interface StatementSlice {
+  customers: Customer[];
+  parcelList: Parcel[];
+  parcels: Map<number, Parcel>;
+  items: ParcelItem[];
+  itemsByParcel: Map<number, ParcelItem[]>;
+  paymentsByParcel: Map<number, Payment[]>;
+  selfCustomerId?: number;
+}
+
+function statementSlice(data: StatementData): StatementSlice {
+  const parcels = new Map(data.parcels.map((parcel) => [parcel.id, parcel]));
+  const itemsByParcel = new Map<number, ParcelItem[]>();
+  const paymentsByParcel = new Map<number, Payment[]>();
+
+  for (const item of data.items) {
+    const group = itemsByParcel.get(item.parcelId) ?? [];
+    group.push(item);
+    itemsByParcel.set(item.parcelId, group);
+  }
+  for (const payment of data.payments) {
+    const group = paymentsByParcel.get(payment.parcelId) ?? [];
+    group.push(payment);
+    paymentsByParcel.set(payment.parcelId, group);
+  }
+
+  return {
+    customers: data.customers,
+    parcelList: data.parcels,
+    parcels,
+    items: data.items,
+    itemsByParcel,
+    paymentsByParcel,
+    selfCustomerId: data.customers.find((customer) => customer.isSelf)?.id,
+  };
+}
+
+/** The one payment-state → balance → settlement calculation in this module. */
+function parcelFacts(input: {
+  parcel: Parcel;
+  items: ParcelItem[];
+  paymentState: PaymentState;
+  selfCustomerId?: number;
+}): { balance: CustomerBalanceResult; settlement: SettlementFacts } {
+  const { parcel, items, paymentState, selfCustomerId } = input;
+  return {
+    balance: customerBalances({ parcel, items, paymentState, selfCustomerId }),
+    settlement: settlementFacts({ parcel, items, paymentState, selfCustomerId }),
+  };
+}
+
+function factsFromPayments(
+  slice: StatementSlice,
+  parcel: Parcel,
+  items: ParcelItem[],
+  payments: Payment[],
+) {
+  return parcelFacts({
+    parcel,
+    items,
+    paymentState: paymentStateFromPayments(payments),
+    selfCustomerId: slice.selfCustomerId,
+  });
+}
+
+function parcelStatement(
+  slice: StatementSlice,
+  parcel: Parcel,
+  payments: Payment[],
+): ParcelStatement {
+  return {
+    parcel,
+    items: slice.itemsByParcel.get(parcel.id) ?? [],
+    customers: slice.customers,
+    ...factsFromPayments(slice, parcel, slice.itemsByParcel.get(parcel.id) ?? [], payments),
+  };
 }
 
 export function buildParcelStatement(
   data: StatementData,
   parcelId: number,
 ): ParcelStatement | null {
-  const parcel = data.parcels.find((candidate) => candidate.id === parcelId);
+  const slice = statementSlice(data);
+  const parcel = slice.parcels.get(parcelId);
   if (!parcel) return null;
+  return parcelStatement(slice, parcel, slice.paymentsByParcel.get(parcelId) ?? []);
+}
 
-  const items = data.items.filter((item) => item.parcelId === parcelId);
-  const payments = data.payments.filter((payment) => payment.parcelId === parcelId);
-  const paymentState = paymentStateFromPayments(payments);
-  const selfId = selfCustomerId(data.customers);
-  const balance = customerBalances({
-    parcel,
-    items,
-    paymentState,
-    selfCustomerId: selfId,
-  });
-
-  return {
-    parcel,
-    items,
-    customers: data.customers,
-    balance,
-    settlement: settlementFacts({ parcel, items, paymentState, selfCustomerId: selfId }),
-  };
+/** Every parcel in the ledger with the same facts the detail screen uses. */
+export function buildParcelStatements(data: StatementData): ParcelStatement[] {
+  const slice = statementSlice(data);
+  return data.parcels.map((parcel) =>
+    parcelStatement(slice, parcel, slice.paymentsByParcel.get(parcel.id) ?? []),
+  );
 }
 
 /**
@@ -91,27 +160,14 @@ export function buildParcelStatement(
  * optimistic checkbox update: the same policy and balance math as a fresh
  * load, but without a round trip to Supabase.
  */
-/** Every parcel in the ledger with the same facts the detail screen uses. */
-export function buildParcelStatements(data: StatementData): ParcelStatement[] {
-  return data.parcels
-    .map((parcel) => buildParcelStatement(data, parcel.id))
-    .filter((statement): statement is ParcelStatement => statement !== null);
-}
-
 export function withPaymentState(
   statement: ParcelStatement,
   paymentState: PaymentState,
 ): ParcelStatement {
-  const selfId = selfCustomerId(statement.customers);
+  const selfId = statement.customers.find((customer) => customer.isSelf)?.id;
   return {
     ...statement,
-    balance: customerBalances({
-      parcel: statement.parcel,
-      items: statement.items,
-      paymentState,
-      selfCustomerId: selfId,
-    }),
-    settlement: settlementFacts({
+    ...parcelFacts({
       parcel: statement.parcel,
       items: statement.items,
       paymentState,
@@ -120,47 +176,24 @@ export function withPaymentState(
   };
 }
 
-export function buildCustomerStatement(
-  data: StatementData,
-  customerId: number,
-): CustomerStatement | null {
-  const customer = data.customers.find((candidate) => candidate.id === customerId);
-  if (!customer) return null;
-
-  const items = data.items.filter((item) => item.customerId === customerId);
-  const selfId = selfCustomerId(data.customers);
+function customerStatement(slice: StatementSlice, customer: Customer): CustomerStatement {
+  const items = slice.items.filter((item) => item.customerId === customer.id);
   const parcels: CustomerParcelStatement[] = [];
   const balances: CustomerBalance[] = [];
 
-  for (const parcel of data.parcels) {
+  for (const parcel of slice.parcelList) {
     const customerItems = items.filter((item) => item.parcelId === parcel.id);
     if (customerItems.length === 0) continue;
 
-    // Delivery shares are proportional to the whole parcel's weight, and
+    // Delivery shares are proportional to the whole parcel's weight, while
     // payment state is scoped to one parcel and one customer.
-    const parcelItems = data.items.filter((item) => item.parcelId === parcel.id);
-    const payments = data.payments.filter(
-      (payment) => payment.parcelId === parcel.id && payment.customerId === customerId,
+    const parcelItems = slice.itemsByParcel.get(parcel.id) ?? [];
+    const payments = (slice.paymentsByParcel.get(parcel.id) ?? []).filter(
+      (payment) => payment.customerId === customer.id,
     );
-    const paymentState = paymentStateFromPayments(payments);
-    const balance = customerBalances({
-      parcel,
-      items: parcelItems,
-      paymentState,
-      selfCustomerId: selfId,
-    });
-    balances.push(balance.byCustomer.get(customerId) ?? emptyCustomerBalance());
-    parcels.push({
-      parcel,
-      items: customerItems,
-      balance,
-      settlement: settlementFacts({
-        parcel,
-        items: parcelItems,
-        paymentState,
-        selfCustomerId: selfId,
-      }),
-    });
+    const facts = factsFromPayments(slice, parcel, parcelItems, payments);
+    balances.push(facts.balance.byCustomer.get(customer.id) ?? emptyCustomerBalance());
+    parcels.push({ parcel, items: customerItems, ...facts });
   }
 
   return {
@@ -172,9 +205,16 @@ export function buildCustomerStatement(
   };
 }
 
+export function buildCustomerStatement(
+  data: StatementData,
+  customerId: number,
+): CustomerStatement | null {
+  const slice = statementSlice(data);
+  const customer = slice.customers.find((candidate) => candidate.id === customerId);
+  return customer ? customerStatement(slice, customer) : null;
+}
+
 export function buildCustomerStatements(data: StatementData): CustomerStatement[] {
-  return data.customers.flatMap((customer) => {
-    const statement = buildCustomerStatement(data, customer.id);
-    return statement ? [statement] : [];
-  });
+  const slice = statementSlice(data);
+  return slice.customers.map((customer) => customerStatement(slice, customer));
 }
