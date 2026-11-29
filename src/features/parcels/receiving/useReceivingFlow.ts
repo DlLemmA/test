@@ -5,10 +5,14 @@
 
 import { computed, ref, shallowRef, type ComputedRef, type Ref, type ShallowRef } from "vue";
 import type { ToastType } from "@/core/state";
+import { I, t } from "@/core/utils";
 import type { Customer } from "@/features/customers/kernel/domain";
-import { Parcel, type ParcelItem } from "@/features/parcels/kernel/domain";
+import { customerLabel } from "@/features/customers/kernel/presentation/CustomerPresentation";
+import { Parcel, shippingInfoComplete, type ParcelItem } from "@/features/parcels/kernel/domain";
+import { TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import {
   initialReceivingState,
+  isUnitDone,
   itemsToFinish,
   receivingFacts,
   receivingReducer,
@@ -16,6 +20,7 @@ import {
   type ReceivingEvent,
   type ReceivingFacts,
   type ReceivingState,
+  type ReceivingUnit,
 } from "./model/Receiving";
 import type { Scanner } from "./adapters/scanner";
 
@@ -39,13 +44,56 @@ export type ReceivingFlowDeps = {
   onComplete(): void;
 };
 
+/** Everything the dialog renders, derived from flow state plus shell-only inputs. */
+export type ReceivingScreenFacts = {
+  progressText: string;
+  progressWidth: string;
+  hasShippingInfo: boolean;
+  activeUnit: ReceivingUnit | null;
+  activeItem: ParcelItem | null;
+  activeCustomer: string;
+  currentWeight: number | undefined;
+  saveWeightLabel: string;
+  confirmLabel: string;
+  siblings: readonly { key: string; cls: string; label: string }[];
+  itemUnitCount: number;
+  hasSibling: boolean;
+  choices: readonly { key: string; name: string; detail: string }[];
+  manualItems: readonly {
+    id: number;
+    name: string;
+    customer: string;
+    lost: boolean;
+    needle: string;
+    hidden: boolean;
+    units: readonly {
+      key: string;
+      idx: number;
+      track: string;
+      fieldId: string;
+      value: number | string;
+      label: string;
+    }[];
+  }[];
+  /** Marks stay outside row facts so clearing an error never rebinds a typed value. */
+  manualWeightTouched: ReadonlySet<string>;
+  manualWeightInvalid: ReadonlySet<string>;
+  ticketWeightTouched: boolean;
+  ticketWeightError: boolean;
+  manualError: string;
+};
+
+export type RawManualWeight = { key: string; raw: string; disabled?: boolean };
+
 export type UseReceivingFlow = {
   state: ShallowRef<ReceivingState>;
   facts: ComputedRef<ReceivingFacts>;
+  screen: ComputedRef<ReceivingScreenFacts>;
   cameraOn: Ref<boolean>;
   cameraWanted: Ref<boolean>;
   error: ShallowRef<ReceivingFlowError | null>;
   hint: Ref<string>;
+  search: Ref<string>;
   ready: Promise<void>;
   startScanning(): void;
   startManual(): void;
@@ -59,6 +107,11 @@ export type UseReceivingFlow = {
   weight(key: string, grams: number): Promise<void>;
   setLost(itemId: number, lost: boolean): Promise<void>;
   manualWeights(values: readonly { key: string; grams: number }[]): Promise<void>;
+  /** Raw submits keep Number() and the gram rule in one in-process module. */
+  submitTicketWeight(raw: string): Promise<void>;
+  submitManualWeights(rows: readonly RawManualWeight[]): Promise<void>;
+  clearTicketWeightError(): void;
+  clearManualWeightError(key: string): void;
   finish(): void;
   confirm(): Promise<void>;
   toggleCamera(): void;
@@ -78,10 +131,129 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
   });
   const state = shallowRef<ReceivingState>(initialReceivingState(loadingParcel, [], []));
   const facts = computed(() => receivingFacts(state.value));
+
+  function customerName(customerId: number): string {
+    const customer = state.value.customers.find((entry) => entry.id === customerId);
+    return customer ? customerLabel(customer) : "";
+  }
+
+  const screen = computed<ReceivingScreenFacts>(() => {
+    const activeUnit = state.value.activeKey
+      ? state.value.byKey.get(state.value.activeKey)
+      : undefined;
+    const activeItem = activeUnit
+      ? state.value.items.find((item) => item.id === activeUnit.itemId)
+      : undefined;
+    const currentWeight = activeUnit ? state.value.weights.get(activeUnit.key) : undefined;
+    const siblings = activeUnit
+      ? state.value.units
+          .filter((candidate) => candidate.itemId === activeUnit.itemId)
+          .map((candidate) => {
+            const candidateWeight = state.value.weights.get(candidate.key);
+            const cls =
+              candidate.key === activeUnit.key
+                ? "is-current"
+                : isUnitDone(state.value, candidate)
+                  ? "is-done"
+                  : "";
+            return {
+              key: candidate.key,
+              cls,
+              label: `${candidateWeight ? I.check : ""}${candidate.idx + 1}${candidateWeight ? ` · ${candidateWeight} г` : ""}`,
+            };
+          })
+      : [];
+    const itemUnitCount = activeUnit
+      ? state.value.units.filter((candidate) => candidate.itemId === activeUnit.itemId).length
+      : 0;
+    const choices = state.value.choices.flatMap((key) => {
+      const unit = state.value.byKey.get(key);
+      if (!unit) return [];
+      const item = state.value.items.find((entry) => entry.id === unit.itemId);
+      if (!item) return [];
+      const list = state.value.units.filter((candidate) => candidate.itemId === unit.itemId);
+      const weightG = state.value.weights.get(unit.key);
+      return [
+        {
+          key: unit.key,
+          name: item.name,
+          detail: `${customerName(item.customerId)} · ${unit.idx + 1}/${list.length}${weightG ? ` · ${weightG} г` : ""}`,
+        },
+      ];
+    });
+
+    const pendingIds = new Set(
+      state.value.units
+        .filter(
+          (unit) => !state.value.lost.has(unit.itemId) && !(state.value.weights.get(unit.key)! > 0),
+        )
+        .map((unit) => unit.itemId),
+    );
+    const listed = state.value.items.filter((item) =>
+      state.value.units.some((unit) => unit.itemId === item.id),
+    );
+    const ordered = [
+      ...listed.filter((item) => pendingIds.has(item.id)),
+      ...listed.filter((item) => !pendingIds.has(item.id)),
+    ];
+    const term = search.value.trim().toLowerCase();
+    const manualItems = ordered.map((item) => {
+      const units = state.value.units.filter((unit) => unit.itemId === item.id);
+      const itemLost = state.value.lost.has(item.id);
+      const needle = `${item.name} ${customerName(item.customerId)} ${units
+        .map((unit) => unit.track)
+        .join(" ")}`.toLowerCase();
+      return {
+        id: item.id,
+        name: item.name,
+        customer: customerName(item.customerId),
+        lost: itemLost,
+        needle,
+        hidden: !!term && !needle.includes(term),
+        units: units.map((unit) => ({
+          key: unit.key,
+          idx: unit.idx,
+          track: unit.track,
+          fieldId: `mw_${unit.key.replace(":", "_")}`,
+          value: state.value.weights.get(unit.key) ?? "",
+          label: `Вес трека ${unit.idx + 1} товара ${item.name}`,
+        })),
+      };
+    });
+
+    return {
+      progressText: `${facts.value.units - facts.value.remaining} / ${t(TRACK_FORMS, facts.value.units)} · ${facts.value.totalWeightG} г`,
+      progressWidth: `${facts.value.units ? ((facts.value.units - facts.value.remaining) / facts.value.units) * 100 : 100}%`,
+      hasShippingInfo: shippingInfoComplete(state.value.parcel),
+      activeUnit: activeUnit ?? null,
+      activeItem: activeItem ?? null,
+      activeCustomer: activeItem ? customerName(activeItem.customerId) : "",
+      currentWeight,
+      saveWeightLabel: `${I.check} ${currentWeight ? "Перезаписать вес" : "Сохранить вес"}`,
+      confirmLabel: `${I.check} ${facts.value.isRescan ? "Сохранить веса" : "Принять товары"}`,
+      siblings,
+      itemUnitCount,
+      hasSibling: !!activeUnit && siblings.some((sibling) => sibling.key !== activeUnit.key),
+      choices,
+      manualItems,
+      manualWeightTouched: manualWeightMarks.value.touched,
+      manualWeightInvalid: manualWeightMarks.value.invalid,
+      ticketWeightTouched: ticketWeight.value.touched,
+      ticketWeightError: ticketWeight.value.error,
+      manualError: manualError.value,
+    };
+  });
   const cameraOn = ref(false);
   const cameraWanted = ref(true);
   const error = shallowRef<ReceivingFlowError | null>(null);
   const hint = ref("Сканируйте трек-номер");
+  const search = ref("");
+  const ticketWeight = ref({ touched: false, error: false });
+  const manualWeightMarks = shallowRef<{
+    touched: ReadonlySet<string>;
+    invalid: ReadonlySet<string>;
+  }>({ touched: new Set(), invalid: new Set() });
+  const manualError = ref("");
   let closed = false;
   let retry: (() => void) | null = null;
   let lastTicketKey: string | null = null;
@@ -219,6 +391,59 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     if (allSaved) deps.notify("Веса сохранены", "success");
   }
 
+  function clearTicketWeightError(): void {
+    ticketWeight.value = { touched: false, error: false };
+  }
+
+  function clearManualWeightError(key: string): void {
+    const { touched: wasTouched, invalid: wasInvalid } = manualWeightMarks.value;
+    if (!wasTouched.has(key) && !wasInvalid.has(key) && manualError.value === "") return;
+    const touched = new Set(wasTouched);
+    const invalid = new Set(wasInvalid);
+    touched.delete(key);
+    invalid.delete(key);
+    manualWeightMarks.value = { touched, invalid };
+    manualError.value = "";
+  }
+
+  async function submitTicketWeight(raw: string): Promise<void> {
+    const trimmed = raw.trim();
+    const grams = Number(trimmed);
+    if (trimmed === "" || !Number.isFinite(grams) || grams < 0) {
+      ticketWeight.value = { touched: true, error: true };
+      return;
+    }
+    ticketWeight.value = { touched: true, error: false };
+    const key = state.value.activeKey;
+    if (!key) return;
+    await weight(key, grams);
+  }
+
+  async function submitManualWeights(rows: readonly RawManualWeight[]): Promise<void> {
+    const touched = new Set<string>();
+    const invalid = new Set<string>();
+    const values: { key: string; grams: number }[] = [];
+    for (const { key, raw, disabled } of rows) {
+      const trimmed = raw.trim();
+      if (!trimmed || disabled) continue;
+      touched.add(key);
+      const grams = Number(trimmed);
+      if (!Number.isFinite(grams) || grams < 0) {
+        invalid.add(key);
+        continue;
+      }
+      if (state.value.weights.get(key) === grams && state.value.done.has(key)) continue;
+      values.push({ key, grams });
+    }
+    manualWeightMarks.value = { touched, invalid };
+    if (invalid.size > 0) {
+      manualError.value = "Проверьте выделенные веса — число от 0 граммов.";
+      return;
+    }
+    manualError.value = "";
+    await manualWeights(values);
+  }
+
   async function confirm(): Promise<void> {
     if (state.value.saving) return;
     dispatch({ type: "commitStart" });
@@ -301,10 +526,12 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
   return {
     state,
     facts,
+    screen,
     cameraOn,
     cameraWanted,
     error,
     hint,
+    search,
     ready,
     startScanning,
     startManual,
@@ -318,6 +545,10 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     weight,
     setLost,
     manualWeights,
+    submitTicketWeight,
+    submitManualWeights,
+    clearTicketWeightError,
+    clearManualWeightError,
     finish,
     confirm,
     toggleCamera,

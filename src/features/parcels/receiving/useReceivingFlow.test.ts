@@ -161,4 +161,79 @@ describe("receiving flow", () => {
     expect(flow.state.value.activeKey).toBe("21:0");
     expect(f.saveWeights).not.toHaveBeenCalled();
   });
+
+  it("parses a raw ticket weight behind the flow interface", async () => {
+    const f = fixture([item(20, ["TRACK-1"])]);
+    const scanner = new ScriptedScanner();
+    const flow = useReceivingFlow(1, deps(f, scanner));
+    await flow.ready;
+
+    flow.startScanning();
+    scanner.emit("track-1");
+
+    await flow.submitTicketWeight(" -1 ");
+    expect(flow.screen.value.ticketWeightTouched).toBe(true);
+    expect(flow.screen.value.ticketWeightError).toBe(true);
+    expect(f.saveWeights).not.toHaveBeenCalled();
+
+    await flow.submitTicketWeight(" 150 ");
+    expect(flow.screen.value.ticketWeightError).toBe(false);
+    expect(f.saveWeights).toHaveBeenCalledWith(20, [150]);
+
+    flow.clearTicketWeightError();
+    expect(flow.screen.value.ticketWeightTouched).toBe(false);
+  });
+
+  it("parses raw manual weights and keeps the manual screen in the flow", async () => {
+    const f = fixture([item(20, ["DONE-1"]), item(21, ["OPEN-1"])]);
+    const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
+    await flow.ready;
+    flow.startManual();
+
+    expect(flow.screen.value.manualItems.map((row) => row.id)).toEqual([20, 21]);
+    expect(flow.screen.value.manualItems[0]?.units[0]).toMatchObject({
+      key: "20:0",
+      fieldId: "mw_20_0",
+      value: "",
+    });
+
+    await flow.submitManualWeights([
+      { key: "20:0", raw: "150" },
+      { key: "21:0", raw: "x" },
+    ]);
+    expect(flow.screen.value.manualError).toBe("Проверьте выделенные веса — число от 0 граммов.");
+    expect(flow.screen.value.manualWeightTouched.has("21:0")).toBe(true);
+    expect(flow.screen.value.manualWeightInvalid.has("21:0")).toBe(true);
+    expect(f.saveWeights).not.toHaveBeenCalled();
+
+    flow.clearManualWeightError("21:0");
+    await flow.submitManualWeights([{ key: "20:0", raw: "150" }]);
+    expect(f.saveWeights).toHaveBeenCalledWith(20, [150]);
+
+    flow.search.value = "open";
+    expect(flow.screen.value.manualItems.map((row) => row.hidden)).toEqual([false, true]);
+  });
+
+  it("derives ticket siblings, choices and progress as screen facts", async () => {
+    const f = fixture([item(20, ["TRACK-1", "TRACK-2"]), item(21, ["DUP"]), item(22, ["DUP"])]);
+    const scanner = new ScriptedScanner();
+    const flow = useReceivingFlow(1, deps(f, scanner));
+    await flow.ready;
+
+    flow.startScanning();
+    scanner.emit("track-2");
+    expect(flow.screen.value.activeItem?.id).toBe(20);
+    expect(flow.screen.value.activeCustomer).toBe("Катя");
+    expect(flow.screen.value.siblings.map((sibling) => sibling.key)).toEqual(["20:0", "20:1"]);
+    expect(flow.screen.value.hasSibling).toBe(true);
+    expect(flow.screen.value.progressWidth).toBe("0%");
+    expect(flow.screen.value.progressText).toBe("0 / 4 трека · 0 г");
+
+    flow.back();
+    scanner.emit("dup");
+    expect(flow.screen.value.choices).toEqual([
+      { key: "21:0", name: "Товар 21", detail: "Катя · 1/1" },
+      { key: "22:0", name: "Товар 22", detail: "Катя · 1/1" },
+    ]);
+  });
 });

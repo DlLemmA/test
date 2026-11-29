@@ -2,10 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from "vue";
 import { toastState } from "@/core/state";
 import { I, byn, kg, t } from "@/core/utils";
-import { customerLabel } from "@/features/customers/kernel/presentation/CustomerPresentation";
 import { ITEM_FORMS, TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
-import { shippingInfoComplete } from "@/features/parcels/kernel/domain";
-import { isUnitDone } from "../model/Receiving";
 import { useReceivingFlow, type ReceivingStore } from "../useReceivingFlow";
 import type { Scanner } from "../adapters/scanner";
 
@@ -28,9 +25,6 @@ const manualFormEl = useTemplateRef<HTMLFormElement>("manualFormEl");
 const loaded = ref(false);
 const lastCode = ref("");
 const announcement = ref("");
-const weightError = ref(false);
-const manualError = ref("");
-const search = ref("");
 
 const flow = useReceivingFlow(props.parcelId, {
   store: props.store,
@@ -67,9 +61,11 @@ defineExpose({ ready });
 const {
   state,
   facts,
+  screen,
   cameraOn,
   error,
   hint,
+  search,
   startScanning,
   startManual,
   back,
@@ -79,9 +75,11 @@ const {
   ticket,
   nextSibling,
   skip,
-  weight,
   setLost,
-  manualWeights,
+  submitTicketWeight,
+  submitManualWeights,
+  clearTicketWeightError,
+  clearManualWeightError,
   finish,
   confirm,
   toggleCamera,
@@ -90,133 +88,8 @@ const {
 
 const title = computed(() => (loaded.value ? `Посылка №${state.value.parcel.id}` : "Загрузка…"));
 const headerLabel = computed(() => (facts.value.isRescan ? "Сохранить" : "Принять товары"));
-const progressText = computed(
-  () =>
-    `${facts.value.units - facts.value.remaining} / ${t(TRACK_FORMS, facts.value.units)} · ${facts.value.totalWeightG} г`,
-);
-const progressWidth = computed(
-  () =>
-    `${facts.value.units ? ((facts.value.units - facts.value.remaining) / facts.value.units) * 100 : 100}%`,
-);
-const hasShippingInfo = computed(() => shippingInfoComplete(state.value.parcel));
-
 const startScanLabel = `${I.scan} Начать сканирование`;
 const saveAllLabel = `${I.check} Сохранить веса`;
-
-function customerName(customerId: number): string {
-  const customer = state.value.customers.find((entry) => entry.id === customerId);
-  return customer ? customerLabel(customer) : "";
-}
-
-const activeUnit = computed(() => {
-  const key = state.value.activeKey;
-  return key ? state.value.byKey.get(key) : undefined;
-});
-const activeItem = computed(() => {
-  const unit = activeUnit.value;
-  return unit ? state.value.items.find((item) => item.id === unit.itemId) : undefined;
-});
-const currentWeight = computed(() => {
-  const unit = activeUnit.value;
-  return unit ? state.value.weights.get(unit.key) : undefined;
-});
-const saveWeightLabel = computed(
-  () => `${I.check} ${currentWeight.value ? "Перезаписать вес" : "Сохранить вес"}`,
-);
-const confirmLabel = computed(
-  () => `${I.check} ${facts.value.isRescan ? "Сохранить веса" : "Принять товары"}`,
-);
-
-const siblings = computed(() => {
-  const unit = activeUnit.value;
-  if (!unit) return [];
-  return state.value.units
-    .filter((candidate) => candidate.itemId === unit.itemId)
-    .map((candidate) => {
-      const candidateWeight = state.value.weights.get(candidate.key);
-      const cls =
-        candidate.key === unit.key
-          ? "is-current"
-          : isUnitDone(state.value, candidate)
-            ? "is-done"
-            : "";
-      return {
-        key: candidate.key,
-        cls,
-        label: `${candidateWeight ? I.check : ""}${candidate.idx + 1}${candidateWeight ? ` · ${candidateWeight} г` : ""}`,
-      };
-    });
-});
-const itemUnitCount = computed(() => {
-  const unit = activeUnit.value;
-  return unit
-    ? state.value.units.filter((candidate) => candidate.itemId === unit.itemId).length
-    : 0;
-});
-const hasSibling = computed(
-  () =>
-    !!activeUnit.value && siblings.value.some((sibling) => sibling.key !== activeUnit.value?.key),
-);
-
-const choices = computed(() =>
-  state.value.choices.flatMap((key) => {
-    const unit = state.value.byKey.get(key);
-    if (!unit) return [];
-    const item = state.value.items.find((entry) => entry.id === unit.itemId);
-    if (!item) return [];
-    const list = state.value.units.filter((candidate) => candidate.itemId === unit.itemId);
-    const weightG = state.value.weights.get(unit.key);
-    return [
-      {
-        key: unit.key,
-        name: item.name,
-        detail: `${customerName(item.customerId)} · ${unit.idx + 1}/${list.length}${weightG ? ` · ${weightG} г` : ""}`,
-      },
-    ];
-  }),
-);
-
-const manualItems = computed(() => {
-  const pendingIds = new Set(
-    state.value.units
-      .filter(
-        (unit) => !state.value.lost.has(unit.itemId) && !(state.value.weights.get(unit.key)! > 0),
-      )
-      .map((unit) => unit.itemId),
-  );
-  const listed = state.value.items.filter((item) =>
-    state.value.units.some((unit) => unit.itemId === item.id),
-  );
-  // Keep each item's tracks in order; only move whole items with open weights up.
-  const ordered = [
-    ...listed.filter((item) => pendingIds.has(item.id)),
-    ...listed.filter((item) => !pendingIds.has(item.id)),
-  ];
-  const term = search.value.trim().toLowerCase();
-  return ordered.map((item) => {
-    const units = state.value.units.filter((unit) => unit.itemId === item.id);
-    const itemLost = state.value.lost.has(item.id);
-    const needle = `${item.name} ${customerName(item.customerId)} ${units
-      .map((unit) => unit.track)
-      .join(" ")}`.toLowerCase();
-    return {
-      id: item.id,
-      name: item.name,
-      customer: customerName(item.customerId),
-      lost: itemLost,
-      needle,
-      hidden: !!term && !needle.includes(term),
-      units: units.map((unit) => ({
-        key: unit.key,
-        idx: unit.idx,
-        track: unit.track,
-        fieldId: `mw_${unit.key.replace(":", "_")}`,
-        value: state.value.weights.get(unit.key) ?? "",
-        label: `Вес трека ${unit.idx + 1} товара ${item.name}`,
-      })),
-    };
-  });
-});
 
 let audio: AudioContext | null = null;
 
@@ -289,55 +162,30 @@ function onScanSubmit(event: Event): void {
 
 function onWeightSubmit(event: Event): void {
   event.preventDefault();
-  const input = weightInputEl.value;
-  const raw = input?.value.trim() ?? "";
-  const grams = Number(raw);
-  if (raw === "" || !Number.isFinite(grams) || grams < 0) {
-    weightError.value = true;
-    input?.setAttribute("aria-invalid", "true");
-    input?.focus();
-    return;
-  }
-  weightError.value = false;
-  input?.setAttribute("aria-invalid", "false");
-  const key = state.value.activeKey;
-  if (key) void weight(key, grams);
+  void submitTicketWeight(weightInputEl.value?.value ?? "").then(() => {
+    if (screen.value.ticketWeightError) weightInputEl.value?.focus();
+  });
 }
 
 function onWeightInput(): void {
-  weightError.value = false;
-  weightInputEl.value?.removeAttribute("aria-invalid");
+  clearTicketWeightError();
 }
 
 function onManualSubmit(event: Event): void {
   event.preventDefault();
-  const values: { key: string; grams: number }[] = [];
-  let invalid = false;
-  manualFormEl.value?.querySelectorAll<HTMLInputElement>("[data-weight-key]").forEach((input) => {
-    const raw = input.value.trim();
-    if (!raw || input.disabled) return;
-    const grams = Number(raw);
-    if (!Number.isFinite(grams) || grams < 0) {
-      input.setAttribute("aria-invalid", "true");
-      invalid = true;
-      return;
-    }
-    input.setAttribute("aria-invalid", "false");
-    const key = input.dataset.weightKey!;
-    if (state.value.weights.get(key) === grams && state.value.done.has(key)) return;
-    values.push({ key, grams });
-  });
-  if (invalid) {
-    manualError.value = "Проверьте выделенные веса — число от 0 граммов.";
-    return;
-  }
-  manualError.value = "";
-  void manualWeights(values);
+  const rows = Array.from(
+    manualFormEl.value?.querySelectorAll<HTMLInputElement>("[data-weight-key]") ?? [],
+  ).map((input) => ({
+    key: input.dataset.weightKey!,
+    raw: input.value,
+    disabled: input.disabled,
+  }));
+  void submitManualWeights(rows);
 }
 
 function onManualWeightInput(event: Event): void {
-  manualError.value = "";
-  (event.target as HTMLInputElement).removeAttribute("aria-invalid");
+  const input = event.target as HTMLInputElement;
+  clearManualWeightError(input.dataset.weightKey!);
 }
 
 function onLostChange(event: Event, itemId: number): void {
@@ -373,14 +221,14 @@ onUnmounted(() => {
         ></button>
         <div class="rf-heading">
           <b id="rfTitle">{{ title }}</b>
-          <span id="rfProgress">{{ progressText }}</span>
+          <span id="rfProgress">{{ screen.progressText }}</span>
         </div>
         <button type="button" class="rf-top-action" id="rfHeaderDone" @click="finish">
           {{ headerLabel }}
         </button>
       </header>
       <div class="rf-progress-track" aria-hidden="true">
-        <div id="rfProgressBar" :style="{ width: progressWidth }"></div>
+        <div id="rfProgressBar" :style="{ width: screen.progressWidth }"></div>
       </div>
       <div
         id="rfFlowError"
@@ -479,22 +327,24 @@ onUnmounted(() => {
             </div>
           </template>
 
-          <template v-else-if="state.step === 'ticket' && activeUnit && activeItem">
+          <template v-else-if="state.step === 'ticket' && screen.activeUnit && screen.activeItem">
             <div class="rf-grab"></div>
             <div class="rf-ticket-head">
-              <span class="rf-pill"> Трек {{ activeUnit.idx + 1 }} из {{ itemUnitCount }} </span>
-              <span class="rf-ticket-customer">{{ customerName(activeItem.customerId) }}</span>
+              <span class="rf-pill">
+                Трек {{ screen.activeUnit.idx + 1 }} из {{ screen.itemUnitCount }}
+              </span>
+              <span class="rf-ticket-customer">{{ screen.activeCustomer }}</span>
             </div>
-            <h2 class="rf-ticket-title">{{ activeItem.name }}</h2>
-            <div class="rf-track">{{ activeUnit.track }}</div>
+            <h2 class="rf-ticket-title">{{ screen.activeItem.name }}</h2>
+            <div class="rf-track">{{ screen.activeUnit.track }}</div>
             <div
-              v-if="siblings.length > 1"
+              v-if="screen.siblings.length > 1"
               class="rf-siblings"
               role="group"
               aria-label="Треки этого товара"
             >
               <button
-                v-for="sibling in siblings"
+                v-for="sibling in screen.siblings"
                 :key="sibling.key"
                 type="button"
                 class="rf-chip"
@@ -521,17 +371,29 @@ onUnmounted(() => {
                 step="1"
                 required
                 autocomplete="off"
-                :value="currentWeight ?? ''"
+                :value="screen.currentWeight ?? ''"
+                :aria-invalid="
+                  screen.ticketWeightTouched
+                    ? screen.ticketWeightError
+                      ? 'true'
+                      : 'false'
+                    : undefined
+                "
                 @input="onWeightInput"
               />
-              <p id="rfWeightError" class="rf-error" role="alert" :hidden="!weightError">
+              <p
+                id="rfWeightError"
+                class="rf-error"
+                role="alert"
+                :hidden="!screen.ticketWeightError"
+              >
                 Введите вес — число от 0 граммов.
               </p>
               <button
                 type="submit"
                 class="rf-primary"
                 id="rfSaveWeight"
-                v-html="saveWeightLabel"
+                v-html="screen.saveWeightLabel"
               ></button>
             </form>
             <p class="rf-keyhint">Коснитесь поля — клавиатура откроется сразу.</p>
@@ -542,8 +404,8 @@ onUnmounted(() => {
                   class="pay-summary__input"
                   id="rfLost"
                   data-action="lost"
-                  :name="`lost_${activeItem.id}`"
-                  @change="onLostChange($event, activeItem.id)"
+                  :name="`lost_${screen.activeItem.id}`"
+                  @change="onLostChange($event, screen.activeItem.id)"
                 />
                 <span>Потерян</span>
               </label>
@@ -558,7 +420,7 @@ onUnmounted(() => {
               </button>
             </div>
             <button
-              v-if="hasSibling"
+              v-if="screen.hasSibling"
               type="button"
               class="rf-link"
               id="rfSiblingNext"
@@ -575,7 +437,7 @@ onUnmounted(() => {
             <p class="rf-sub">Выберите товар для трека {{ state.code }}</p>
             <div class="rf-choices">
               <button
-                v-for="choice in choices"
+                v-for="choice in screen.choices"
                 :key="choice.key"
                 type="button"
                 class="rf-choice"
@@ -645,12 +507,12 @@ onUnmounted(() => {
               class="rf-manual-form"
               @submit="onManualSubmit"
             >
-              <p id="rfManualError" class="rf-error" role="alert" :hidden="!manualError">
-                {{ manualError }}
+              <p id="rfManualError" class="rf-error" role="alert" :hidden="!screen.manualError">
+                {{ screen.manualError }}
               </p>
-              <p v-if="!manualItems.length" class="rf-sub">В этой посылке нет треков.</p>
+              <p v-if="!screen.manualItems.length" class="rf-sub">В этой посылке нет треков.</p>
               <div
-                v-for="item in manualItems"
+                v-for="item in screen.manualItems"
                 :key="item.id"
                 class="rf-manual-item"
                 :data-item-id="item.id"
@@ -673,6 +535,13 @@ onUnmounted(() => {
                     placeholder="г"
                     :value="unit.value"
                     :disabled="item.lost"
+                    :aria-invalid="
+                      screen.manualWeightTouched.has(unit.key)
+                        ? screen.manualWeightInvalid.has(unit.key)
+                          ? 'true'
+                          : 'false'
+                        : undefined
+                    "
                     @input="onManualWeightInput"
                   />
                 </div>
@@ -724,7 +593,7 @@ onUnmounted(() => {
               Не обработано {{ t(TRACK_FORMS, facts.remaining) }} —
               {{ facts.isRescan ? "веса можно сохранить позже" : "можно принять и без них" }}.
             </div>
-            <div v-if="!hasShippingInfo" class="rf-warn">
+            <div v-if="!screen.hasShippingInfo" class="rf-warn">
               Вес посылки и доставка вводятся при отправке. Заполните их в редактировании посылки.
             </div>
             <div class="rf-finish-error">
@@ -747,9 +616,9 @@ onUnmounted(() => {
               class="rf-primary"
               id="rfConfirm"
               data-action="confirm"
-              :disabled="!(hasShippingInfo && !state.saving)"
+              :disabled="!(screen.hasShippingInfo && !state.saving)"
               @click="confirm"
-              v-html="confirmLabel"
+              v-html="screen.confirmLabel"
             ></button>
             <button
               type="button"
