@@ -19,7 +19,12 @@ export function parcelDetailDeps(navigateToParcels: () => void): ParcelDetailDep
     receiveParcel: (parcelId, boxWeightG, shippingCostBYN) =>
       parcelCommands.receiveParcel(parcelId, boxWeightG, shippingCostBYN),
     markAsDoneParcel: (parcelId) => parcelCommands.markAsDoneParcel(parcelId),
+    updateParcel: (parcelId, input) => parcelCommands.updateParcel(parcelId, input),
+    shipParcel: (parcelId, boxWeightG, shippingCostBYN) =>
+      parcelCommands.shipParcel(parcelId, boxWeightG, shippingCostBYN),
     updateItem: (itemId, input) => parcelCommands.updateItem(itemId, input),
+    createItems: (parcelId, items) => parcelCommands.commitBatch(parcelId, [...items]),
+    moveItem: (itemId, targetParcelId) => parcelCommands.moveItem(itemId, targetParcelId),
     deleteItem: (itemId) => parcelCommands.deleteItem(itemId),
     payment: paymentDeps(),
     exportState: parcelExportState,

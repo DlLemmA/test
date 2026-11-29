@@ -43,6 +43,11 @@ const {
   toggleLost,
   closeDelete,
   confirmDelete,
+  saveParcel,
+  shipParcel,
+  moveItem,
+  noMoveTargets,
+  saveItem,
 } = useParcelDetail(
   parcelId,
   parcelDetailDeps(() => void router.push({ name: "parcels" })),
@@ -232,25 +237,25 @@ watch(
       <ParcelShipForm
         v-model:open="screen.drawer.shipOpen"
         :parcel="screen.facts.parcel"
-        @shipped="refresh()"
+        :save="shipParcel"
       />
       <ParcelEditForm
         v-model:open="screen.drawer.editOpen"
         :parcel="screen.facts.parcel"
-        @saved="refresh()"
+        :save="saveParcel"
       />
       <ParcelMoveForm
         v-model:open="screen.drawer.moveOpen"
         :item-id="screen.drawer.moveItemId"
-        @moved="refresh()"
+        :save="moveItem"
+        :no-targets="noMoveTargets"
       />
       <ParcelItemWizard
         v-model:open="screen.drawer.wizardOpen"
         :item-id="screen.drawer.wizardItemId"
-        :parcel-id="screen.facts.parcel.id"
         :parcel-status="screen.facts.parcel.status"
         :initial-step="screen.drawer.wizardStep"
-        @saved="refresh()"
+        :save="saveItem"
       />
       <ConfirmDrawer
         :open="screen.drawer.deleteTarget !== null"

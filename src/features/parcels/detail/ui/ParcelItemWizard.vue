@@ -1,32 +1,31 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
-import { toastState } from "@/core/state";
 import { customerRepository } from "@/features/customers/kernel/infrastructure";
 import type { Customer } from "@/features/customers/kernel/domain";
 import { customerLabel } from "@/features/customers/kernel/presentation/CustomerPresentation";
-import { parcelCommands } from "@/features/shared/wiring";
 import AppDrawer from "@/features/shared/ui/AppDrawer.vue";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import WizardSteps from "@/features/shared/ui/WizardSteps.vue";
 import type { WizardStep } from "@/features/shared/ui/wizardSteps";
 import { parcelItemRepository } from "@/features/parcels/kernel/infrastructure";
-import type { Parcel, ParcelItem, ParcelItemUpdateInput } from "@/features/parcels/kernel/domain";
+import type { Parcel, ParcelItem } from "@/features/parcels/kernel/domain";
 import {
   UNIT_OPTIONS,
   type UnitValue,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { pickerCaretHtml } from "@/features/shared/ui/pickerCaret";
+import type { FormSaveResult, ItemFormSaveInput } from "../useParcelDetail";
 
 type ItemFormStep = "main" | "tracks" | "weights";
 
 const props = defineProps<{
   open: boolean;
   itemId: number | null;
-  parcelId: number;
   parcelStatus: Parcel["status"];
   initialStep: ItemFormStep;
+  save(input: ItemFormSaveInput): Promise<FormSaveResult>;
 }>();
-const emit = defineEmits<{ "update:open": [value: boolean]; saved: [] }>();
+const emit = defineEmits<{ "update:open": [value: boolean] }>();
 
 const form = useTemplateRef<HTMLFormElement>("form");
 const trackInputs = useTemplateRef<HTMLInputElement[]>("trackInputs");
@@ -218,47 +217,37 @@ function onCompleteChange(): void {
 async function submit(): Promise<void> {
   if (saving.value || loading.value || !validate()) return;
 
-  const rawData = {
-    parcelId: props.parcelId,
-    name: name.value.trim() || "",
-    customerId: Number(customerId.value),
-    priceCNY: Number(priceCNY.value) || 0,
-    priceBYN: Number(priceBYN.value) || 0,
-    quantity: Number(quantity.value) || 1,
-    unit: unit.value,
+  const input: ItemFormSaveInput = {
+    itemId: isNew.value ? null : item.value!.id,
+    fields: {
+      name: name.value.trim() || "",
+      customerId: Number(customerId.value),
+      priceCNY: Number(priceCNY.value) || 0,
+      priceBYN: Number(priceBYN.value) || 0,
+      quantity: Number(quantity.value) || 1,
+      unit: unit.value,
+    },
   };
-  const data: ParcelItemUpdateInput = { ...rawData };
   const cleanTracks = tracks.value.map((track) => track.trim()).filter(Boolean);
 
   if (
     canEditTracks.value &&
     (cleanTracks.length > 0 || (item.value?.trackNumbers.length ?? 0) > 0)
   ) {
-    data.trackNumbers = cleanTracks;
+    input.trackNumbers = cleanTracks;
   }
   if (canEditWeights.value && item.value) {
-    data.weightsG = item.value.trackNumbers.map((track) => Number(weights.value[track] ?? 0) || 0);
+    input.weightsG = item.value.trackNumbers.map((track) => Number(weights.value[track] ?? 0) || 0);
   }
+  if (canEditTracks.value && item.value) input.tracksCompleted = tracksCompleted.value;
 
   saving.value = true;
   try {
-    if (isNew.value) {
-      await parcelCommands.commitBatch(props.parcelId, [rawData]);
-    } else if (item.value) {
-      const { parcelId: _, ...updateData } = data;
-      await parcelCommands.updateItem(item.value.id, updateData);
-      if (canEditTracks.value) {
-        await parcelCommands.updateItem(item.value.id, {
-          tracksCompletedAt: tracksCompleted.value ? new Date().toISOString() : undefined,
-        });
-      }
+    const result = await props.save(input);
+    if (!result.ok) {
+      error.value = result.message;
+      void nextTick(() => errorEl.value?.focus());
     }
-    emit("update:open", false);
-    emit("saved");
-    toastState.add({ message: "Товар сохранён", type: "success" });
-  } catch {
-    error.value = "Не удалось сохранить товар. Проверьте соединение и попробуйте ещё раз.";
-    void nextTick(() => errorEl.value?.focus());
   } finally {
     saving.value = false;
   }

@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef, watch } from "vue";
-import { toastState } from "@/core/state";
-import { parcelCommands } from "@/features/shared/wiring";
 import AppDrawer from "@/features/shared/ui/AppDrawer.vue";
-import type { Parcel } from "@/features/parcels/kernel/domain";
+import type { Parcel, ParcelUpdateInput } from "@/features/parcels/kernel/domain";
+import type { FormSaveResult } from "../useParcelDetail";
 
-const props = defineProps<{ open: boolean; parcel: Parcel }>();
-const emit = defineEmits<{ "update:open": [value: boolean]; saved: [] }>();
+const props = defineProps<{
+  open: boolean;
+  parcel: Parcel;
+  save(input: ParcelUpdateInput): Promise<FormSaveResult>;
+}>();
+const emit = defineEmits<{ "update:open": [value: boolean] }>();
 
 const name = ref("");
 const comment = ref("");
@@ -55,17 +58,13 @@ async function submit(): Promise<void> {
   saving.value = true;
   error.value = "";
   try {
-    await parcelCommands.updateParcel(props.parcel.id, {
+    const result = await props.save({
       name: name.value.trim() || null,
       comment: comment.value.trim() || null,
       boxWeightG: weight === "" ? null : Number(weight),
       shippingCostBYN: cost === "" ? null : Number(cost),
     });
-    emit("update:open", false);
-    emit("saved");
-    toastState.add({ message: "Посылка сохранена", type: "success" });
-  } catch {
-    showError("Не удалось сохранить посылку. Проверьте соединение и попробуйте ещё раз.");
+    if (!result.ok) showError(result.message);
   } finally {
     saving.value = false;
   }

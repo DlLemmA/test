@@ -11,17 +11,41 @@ import type { PaymentDeps } from "@/features/payment/PaymentDeps";
 import { usePayment } from "@/features/payment/usePayment";
 import type { ParcelStatement } from "@/features/statements/service";
 import { useAsyncView } from "@/features/shared/useAsyncView";
-import type { Parcel, ParcelItem, ParcelItemUpdateInput } from "@/features/parcels/kernel/domain";
+import type {
+  Parcel,
+  ParcelItem,
+  ParcelItemBatchCreateInput,
+  ParcelItemUpdateInput,
+  ParcelUpdateInput,
+} from "@/features/parcels/kernel/domain";
 import { buildParcelDetailFacts, type ParcelDetailFacts } from "./model/ParcelDetailFacts";
 import type { ParcelExportPhase } from "../export/exportParcel";
 
 export type ItemFormStep = "main" | "tracks" | "weights";
 
+/** The form sends a typed draft; the controller decides which command it means. */
+export type ItemFormSaveInput = {
+  itemId: number | null;
+  fields: ParcelItemBatchCreateInput;
+  trackNumbers?: string[];
+  weightsG?: number[];
+  tracksCompleted?: boolean;
+};
+
+export type FormSaveResult = { ok: true } | { ok: false; message: string };
+
 export type ParcelDetailDeps = {
   loadStatement(parcelId: number): Promise<ParcelStatement | null>;
   receiveParcel(parcelId: number, boxWeightG: number, shippingCostBYN: number): Promise<Parcel>;
   markAsDoneParcel(parcelId: number): Promise<Parcel>;
+  updateParcel(parcelId: number, input: ParcelUpdateInput): Promise<Parcel>;
+  shipParcel(parcelId: number, boxWeightG: number, shippingCostBYN: number): Promise<Parcel>;
   updateItem(itemId: number, input: ParcelItemUpdateInput): Promise<ParcelItem>;
+  createItems(
+    parcelId: number,
+    items: readonly ParcelItemBatchCreateInput[],
+  ): Promise<ParcelItem[]>;
+  moveItem(itemId: number, targetParcelId: number): Promise<ParcelItem>;
   deleteItem(itemId: number): Promise<void>;
   payment: PaymentDeps;
   exportState: {
@@ -79,6 +103,11 @@ export type ParcelDetailController = {
   closeDelete(): void;
   confirmDelete(): Promise<void>;
   exportStatement(): void;
+  saveParcel(input: ParcelUpdateInput): Promise<FormSaveResult>;
+  shipParcel(boxWeightG: number, shippingCostBYN: number): Promise<FormSaveResult>;
+  moveItem(itemId: number, targetParcelId: number): Promise<FormSaveResult>;
+  noMoveTargets(): void;
+  saveItem(input: ItemFormSaveInput): Promise<FormSaveResult>;
 };
 
 type RunOptions = {
@@ -87,6 +116,15 @@ type RunOptions = {
   preview?: () => void;
   retry?: () => void;
   success?: { message: string; type: ToastType };
+};
+
+type FormRunOptions = {
+  run: () => Promise<unknown>;
+  errorCopy: string;
+  success: { message: string; type: ToastType };
+  close?: () => void;
+  describeError?: (error: unknown) => string;
+  notifyError?: boolean;
 };
 
 export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): ParcelDetailController {
@@ -175,6 +213,10 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     feedback.value = { message, retry: retry ?? null };
   }
 
+  function closeWizard(): void {
+    ui.wizardOpen = false;
+  }
+
   async function run(options: RunOptions): Promise<void> {
     options.preview?.();
     try {
@@ -187,6 +229,22 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     } catch (error) {
       fail(options.errorCopy, options.retry);
       console.error(error);
+    }
+  }
+
+  async function runForm(options: FormRunOptions): Promise<FormSaveResult> {
+    try {
+      await options.run();
+      options.close?.();
+      deps.notify(options.success.message, options.success.type);
+      // The form is already closed; the refetch stays quiet behind it.
+      await asyncView.refresh();
+      return { ok: true };
+    } catch (error) {
+      console.error(error);
+      const message = options.describeError?.(error) ?? options.errorCopy;
+      if (options.notifyError) deps.notify(message, "error");
+      return { ok: false, message };
     }
   }
 
@@ -346,6 +404,82 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     if (current) deps.exportParcel(current.parcel);
   }
 
+  function saveParcel(input: ParcelUpdateInput): Promise<FormSaveResult> {
+    const current = facts.value;
+    if (!current) return Promise.resolve({ ok: false, message: "Посылка не загружена" });
+    return runForm({
+      run: () => deps.updateParcel(current.parcel.id, input),
+      errorCopy: "Не удалось сохранить посылку. Проверьте соединение и попробуйте ещё раз.",
+      success: { message: "Посылка сохранена", type: "success" },
+      close: () => {
+        ui.editOpen = false;
+      },
+    });
+  }
+
+  function shipParcel(boxWeightG: number, shippingCostBYN: number): Promise<FormSaveResult> {
+    const current = facts.value;
+    if (!current) return Promise.resolve({ ok: false, message: "Посылка не загружена" });
+    return runForm({
+      run: () => deps.shipParcel(current.parcel.id, boxWeightG, shippingCostBYN),
+      errorCopy: "Не удалось отправить посылку. Проверьте соединение и попробуйте ещё раз.",
+      success: { message: "Посылка отправлена", type: "success" },
+      close: () => {
+        ui.shipOpen = false;
+      },
+    });
+  }
+
+  function moveItem(itemId: number, targetParcelId: number): Promise<FormSaveResult> {
+    return runForm({
+      run: () => deps.moveItem(itemId, targetParcelId),
+      errorCopy: "Ошибка",
+      describeError: (error) => (error instanceof Error ? error.message : "Ошибка"),
+      notifyError: true,
+      success: { message: "Товар перемещён", type: "success" },
+      close: () => {
+        ui.moveOpen = false;
+      },
+    });
+  }
+
+  function noMoveTargets(): void {
+    ui.moveOpen = false;
+    deps.notify("Нет других черновиков для перемещения", "warn");
+  }
+
+  function saveItem(input: ItemFormSaveInput): Promise<FormSaveResult> {
+    const current = facts.value;
+    if (!current) return Promise.resolve({ ok: false, message: "Посылка не загружена" });
+    const errorCopy = "Не удалось сохранить товар. Проверьте соединение и попробуйте ещё раз.";
+    const success = { message: "Товар сохранён", type: "success" as const };
+    if (input.itemId === null) {
+      return runForm({
+        run: () => deps.createItems(current.parcel.id, [input.fields]),
+        errorCopy,
+        success,
+        close: closeWizard,
+      });
+    }
+    const itemId = input.itemId;
+    const update: ParcelItemUpdateInput = { ...input.fields };
+    if (input.trackNumbers !== undefined) update.trackNumbers = input.trackNumbers;
+    if (input.weightsG !== undefined) update.weightsG = input.weightsG;
+    return runForm({
+      run: async () => {
+        await deps.updateItem(itemId, update);
+        if (input.tracksCompleted !== undefined) {
+          await deps.updateItem(itemId, {
+            tracksCompletedAt: input.tracksCompleted ? new Date().toISOString() : undefined,
+          });
+        }
+      },
+      errorCopy,
+      success,
+      close: closeWizard,
+    });
+  }
+
   function retryFeedback(): void {
     const retry = feedback.value.retry;
     feedback.value = { message: "", retry: null };
@@ -396,5 +530,10 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     closeDelete,
     confirmDelete,
     exportStatement,
+    saveParcel,
+    shipParcel,
+    moveItem,
+    noMoveTargets,
+    saveItem,
   };
 }

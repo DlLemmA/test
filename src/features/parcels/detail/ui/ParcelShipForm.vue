@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef, watch } from "vue";
-import { toastState } from "@/core/state";
-import { parcelCommands } from "@/features/shared/wiring";
 import AppDrawer from "@/features/shared/ui/AppDrawer.vue";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import type { Parcel } from "@/features/parcels/kernel/domain";
+import type { FormSaveResult } from "../useParcelDetail";
 
-const props = defineProps<{ open: boolean; parcel: Parcel }>();
-const emit = defineEmits<{ "update:open": [value: boolean]; shipped: [] }>();
+const props = defineProps<{
+  open: boolean;
+  parcel: Parcel;
+  save(boxWeightG: number, shippingCostBYN: number): Promise<FormSaveResult>;
+}>();
+const emit = defineEmits<{ "update:open": [value: boolean] }>();
 
 const weightInput = useTemplateRef<HTMLInputElement>("weightInput");
 const amountInput = useTemplateRef<HTMLInputElement>("amountInput");
@@ -64,13 +67,11 @@ async function submit(): Promise<void> {
   saving.value = true;
   error.value = "";
   try {
-    await parcelCommands.shipParcel(props.parcel.id, weight, amount);
-    emit("update:open", false);
-    emit("shipped");
-    toastState.add({ message: "Посылка отправлена", type: "success" });
-  } catch {
-    error.value = "Не удалось отправить посылку. Проверьте соединение и попробуйте ещё раз.";
-    void nextTick(() => errorEl.value?.focus());
+    const result = await props.save(weight, amount);
+    if (!result.ok) {
+      error.value = result.message;
+      void nextTick(() => errorEl.value?.focus());
+    }
   } finally {
     saving.value = false;
   }

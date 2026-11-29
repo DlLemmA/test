@@ -73,9 +73,15 @@ function makeDeps(overrides: Partial<ParcelDetailDeps> = {}): ParcelDetailDeps {
     loadStatement: vi.fn<ParcelDetailDeps["loadStatement"]>(async () => statement()),
     receiveParcel: vi.fn<ParcelDetailDeps["receiveParcel"]>(async () => statement().parcel),
     markAsDoneParcel: vi.fn<ParcelDetailDeps["markAsDoneParcel"]>(async () => statement().parcel),
+    updateParcel: vi.fn<ParcelDetailDeps["updateParcel"]>(async (_id, input) =>
+      statement().parcel.update(input),
+    ),
+    shipParcel: vi.fn<ParcelDetailDeps["shipParcel"]>(async () => statement().parcel),
     updateItem: vi.fn<ParcelDetailDeps["updateItem"]>(async (_id, input) =>
       statement().items[0]!.update(input),
     ),
+    createItems: vi.fn<ParcelDetailDeps["createItems"]>(async () => statement().items),
+    moveItem: vi.fn<ParcelDetailDeps["moveItem"]>(async () => statement().items[0]!),
     deleteItem: vi.fn<ParcelDetailDeps["deleteItem"]>(async () => undefined),
     payment: {
       writes: {
@@ -186,6 +192,114 @@ describe("useParcelDetail", () => {
 
     expect(view.screen.drawer.deleteTarget).toBe(10);
     expect(view.screen.feedback.message).toBe("");
+    stop();
+  });
+
+  it("owns parcel form saves, including the quiet refetch and success toast", async () => {
+    const { view, deps, stop } = mount();
+    await view.refresh();
+    view.openEdit();
+
+    const result = await view.saveParcel({
+      name: "Новая посылка",
+      comment: null,
+      boxWeightG: 700,
+      shippingCostBYN: 15,
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(deps.updateParcel).toHaveBeenCalledWith(1, {
+      name: "Новая посылка",
+      comment: null,
+      boxWeightG: 700,
+      shippingCostBYN: 15,
+    });
+    expect(view.screen.drawer.editOpen).toBe(false);
+    expect(deps.loadStatement).toHaveBeenCalledTimes(2);
+    expect(deps.notify).toHaveBeenCalledWith("Посылка сохранена", "success");
+    stop();
+  });
+
+  it("returns a form failure without posting a toast or closing the drawer", async () => {
+    const deps = makeDeps({
+      updateParcel: vi.fn<ParcelDetailDeps["updateParcel"]>(async () => {
+        throw new Error("сеть недоступна");
+      }),
+    });
+    const { view, stop } = mount(deps);
+    await view.refresh();
+    view.openEdit();
+
+    const result = await view.saveParcel({
+      name: null,
+      comment: null,
+      boxWeightG: null,
+      shippingCostBYN: null,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      message: "Не удалось сохранить посылку. Проверьте соединение и попробуйте ещё раз.",
+    });
+    expect(view.screen.drawer.editOpen).toBe(true);
+    expect(deps.loadStatement).toHaveBeenCalledOnce();
+    expect(deps.notify).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("routes wizard drafts through the item write seam", async () => {
+    const { view, deps, stop } = mount();
+    await view.refresh();
+    const fields = {
+      name: "Товар",
+      customerId: 2,
+      priceCNY: 10,
+      priceBYN: 2,
+      quantity: 1,
+      unit: "pcs" as const,
+    };
+
+    view.openWizard(null, "main");
+    const created = await view.saveItem({ itemId: null, fields });
+    expect(created).toEqual({ ok: true });
+    expect(deps.createItems).toHaveBeenCalledWith(1, [fields]);
+
+    view.openWizard(10, "main");
+    const updated = await view.saveItem({
+      itemId: 10,
+      fields,
+      trackNumbers: ["A10"],
+      weightsG: [120],
+      tracksCompleted: true,
+    });
+    expect(updated).toEqual({ ok: true });
+    expect(deps.updateItem).toHaveBeenNthCalledWith(1, 10, {
+      ...fields,
+      trackNumbers: ["A10"],
+      weightsG: [120],
+    });
+    expect(deps.updateItem).toHaveBeenNthCalledWith(2, 10, {
+      tracksCompletedAt: expect.any(String),
+    });
+    expect(view.screen.drawer.wizardOpen).toBe(false);
+    stop();
+  });
+
+  it("keeps move feedback in the controller and toasts its message", async () => {
+    const deps = makeDeps({
+      moveItem: vi.fn<ParcelDetailDeps["moveItem"]>(async () => {
+        throw new Error("нельзя переместить");
+      }),
+    });
+    const { view, stop } = mount(deps);
+    await view.refresh();
+    view.openMove(10);
+
+    const result = await view.moveItem(10, 2);
+
+    expect(result).toEqual({ ok: false, message: "нельзя переместить" });
+    expect(view.screen.drawer.moveOpen).toBe(true);
+    expect(deps.notify).toHaveBeenCalledWith("нельзя переместить", "error");
     stop();
   });
 });
