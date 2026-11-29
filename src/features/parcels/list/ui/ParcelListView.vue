@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, shallowRef } from "vue";
+import { computed, onMounted, shallowRef } from "vue";
 import { useRouter } from "vue-router";
 import { parcelCommands } from "@/features/shared/wiring";
 import { toastState, uiState } from "@/core/state";
 import { getParcelStatements } from "@/features/statements/service";
 import ConfirmDrawer from "@/features/shared/ui/ConfirmDrawer.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
+import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
+import { useAsyncView } from "@/features/shared/useAsyncView";
 import ParcelListItem from "./ParcelListItem.vue";
 import { parcelListDeps } from "../ParcelListDeps";
 import { confirmDeleteParcel } from "@/features/parcels/kernel/presentation/deleteParcelCopy";
@@ -20,9 +22,13 @@ import {
 const router = useRouter();
 const parcelDeps = parcelListDeps();
 
-const rows = shallowRef<ParcelListRow[]>([]);
+const asyncView = useAsyncView(
+  async () => toParcelListRows(await getParcelStatements()),
+  (error) => console.error(error),
+);
+const rows = computed<ParcelListRow[]>(() => asyncView.data.value ?? []);
+const phase = asyncView.phase;
 const deleteTarget = shallowRef<number | null>(null);
-const phase = shallowRef<"loading" | "ready" | "error">("loading");
 const query = shallowRef("");
 const filter = shallowRef<ParcelFilter>("all");
 
@@ -43,27 +49,7 @@ const deleteOpen = computed({
   },
 });
 
-const loadScope = new AbortController();
-onScopeDispose(() => loadScope.abort());
-
-async function load(): Promise<void> {
-  phase.value = "loading";
-  try {
-    const found = await getParcelStatements();
-    if (!loadScope.signal.aborted) {
-      rows.value = toParcelListRows(found);
-      phase.value = "ready";
-    }
-  } catch (error) {
-    if (!loadScope.signal.aborted) phase.value = "error";
-    console.error(error);
-  }
-}
-onMounted(load);
-
-function refresh(): void {
-  void load();
-}
+onMounted(() => void asyncView.refresh());
 
 function addParcel(): void {
   // The batch wizard creates the parcel and its items in one write; creating an
@@ -87,7 +73,7 @@ function retryDelete(id: number): void {
     .then(() => {
       if (uiState.currentParcelId === id) uiState.setCurrentParcelId(null);
       toastState.add({ message: "Посылка удалена", type: "success" });
-      refresh();
+      void asyncView.refresh();
     })
     .catch((error: unknown) => console.error(error));
 }
@@ -100,7 +86,7 @@ async function confirmDelete(): Promise<void> {
     await parcelCommands.deleteParcel(id);
     if (uiState.currentParcelId === id) uiState.setCurrentParcelId(null);
     toastState.add({ message: "Посылка удалена", type: "success" });
-    refresh();
+    void asyncView.refresh();
   } catch (error) {
     toastState.add({
       message: "Не удалось удалить посылку",
@@ -114,6 +100,7 @@ async function confirmDelete(): Promise<void> {
 
 <template>
   <div class="page page-parcels">
+    <RefreshBar v-if="asyncView.refreshing && phase === 'ready'" />
     <header class="page-head">
       <h1>Посылки</h1>
       <p class="page-head__note">Сначала свежие — черновики в конце</p>
@@ -130,7 +117,7 @@ async function confirmDelete(): Promise<void> {
       kind="error"
       message="Не удалось загрузить посылки. Проверьте соединение и попробуйте ещё раз."
       action-label="Повторить"
-      @action="refresh"
+      @action="asyncView.refresh"
     />
     <template v-else>
       <search class="parcel-filters">

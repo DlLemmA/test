@@ -4,7 +4,7 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ConfirmDrawer from "@/features/shared/ui/ConfirmDrawer.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
-import DetailRefreshBar from "@/features/shared/ui/DetailRefreshBar.vue";
+import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
 import { parcelDetailDeps } from "../ParcelDetailDeps";
 import { useParcelDetail } from "../useParcelDetail";
 import ParcelComment from "./ParcelComment.vue";
@@ -43,7 +43,7 @@ watch(exportError, (message) => {
 
 <template>
   <div class="page page-parcel-detail">
-    <DetailRefreshBar v-if="refreshing && phase === 'ready'" />
+    <RefreshBar v-if="refreshing && phase === 'ready'" />
     <ScreenState
       v-if="phase === 'loading'"
       kind="loading"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, shallowRef } from "vue";
+import { computed, onMounted, shallowRef } from "vue";
 import { RouterLink } from "vue-router";
 import { toastState } from "@/core/state";
 import { markCustomerTransition } from "@/app/viewTransitions";
@@ -12,6 +12,8 @@ import { getCustomerStatements } from "@/features/statements/service";
 import type { CustomerStatement } from "@/features/statements/service";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
+import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
+import { useAsyncView } from "@/features/shared/useAsyncView";
 import CustomerForm from "./ui/CustomerForm.vue";
 import {
   broughtWeight,
@@ -20,9 +22,13 @@ import {
 import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
 import { filterCustomerStatements } from "./ui/customerListFilter";
 
-const statements = shallowRef<CustomerStatement[]>([]);
+const asyncView = useAsyncView(
+  () => getCustomerStatements(),
+  (error) => console.error(error),
+);
+const statements = computed(() => asyncView.data.value ?? []);
+const phase = asyncView.phase;
 const formTarget = shallowRef<number | "new" | null>(null);
-const phase = shallowRef<"loading" | "ready" | "error">("loading");
 const query = shallowRef("");
 
 const visible = computed(() => filterCustomerStatements(statements.value, query.value));
@@ -36,31 +42,11 @@ const formCustomer = computed(
   () => statements.value.find((statement) => statement.customer.id === formTarget.value)?.customer,
 );
 
-const loadScope = new AbortController();
-onScopeDispose(() => loadScope.abort());
-
-async function load(): Promise<void> {
-  phase.value = "loading";
-  try {
-    const facts = await getCustomerStatements();
-    if (!loadScope.signal.aborted) {
-      statements.value = facts;
-      phase.value = "ready";
-    }
-  } catch (error) {
-    if (!loadScope.signal.aborted) phase.value = "error";
-    console.error(error);
-  }
-}
-onMounted(load);
-
-function refresh(): void {
-  void load();
-}
+onMounted(() => void asyncView.refresh());
 
 function onSaved(): void {
   formTarget.value = null;
-  refresh();
+  void asyncView.refresh();
   toastState.add({ message: "Заказчик сохранён", type: "success" });
 }
 
@@ -79,6 +65,7 @@ function onOpen(event: MouseEvent, customerId: number): void {
 
 <template>
   <div class="page page-customers">
+    <RefreshBar v-if="asyncView.refreshing && phase === 'ready'" />
     <header class="page-head">
       <div class="page-head__row">
         <h1>Заказчики</h1>
@@ -97,7 +84,7 @@ function onOpen(event: MouseEvent, customerId: number): void {
       kind="error"
       message="Не удалось загрузить заказчиков. Проверьте соединение и попробуйте ещё раз."
       action-label="Повторить"
-      @action="refresh"
+      @action="asyncView.refresh"
     />
     <search v-else class="customer-filters">
       <label class="visually-hidden" for="customerSearch">Найти заказчика</label>

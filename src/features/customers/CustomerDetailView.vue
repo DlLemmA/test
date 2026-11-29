@@ -24,7 +24,7 @@ import {
 } from "@/features/customers/kernel/presentation/CustomerPresentation";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
-import DetailRefreshBar from "@/features/shared/ui/DetailRefreshBar.vue";
+import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
 import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
 import { customerDetailDeps } from "./CustomerDetailDeps";
 
@@ -163,7 +163,7 @@ function toggleShipping(event: Event, entry: CustomerParcelStatement): void {
 </script>
 
 <template>
-  <DetailRefreshBar v-if="asyncView.refreshing && phase === 'ready'" />
+  <RefreshBar v-if="asyncView.refreshing && phase === 'ready'" />
   <ScreenState
     v-if="phase === 'loading'"
     kind="loading"
