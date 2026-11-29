@@ -78,6 +78,8 @@ describe("buildParcelDetailFacts", () => {
     expect(facts.finishHint).toBeNull();
     expect(facts.finishBlockMessage).toBeNull();
     expect(facts.shipBlockMessage).toContain("не отмечены «Треки заполнены»");
+    expect([...facts.unconfirmedItemIds]).toEqual([10, 11]);
+    expect(facts.missingWeightItemIds.size).toBe(0);
   });
 
   it("applies a pending payment without mutating the loaded statement", () => {
@@ -104,5 +106,6 @@ describe("buildParcelDetailFacts", () => {
     expect(facts.finishBlockMessage).toBe(
       "Нельзя завершить: не взвешены «Товар Кати». Взвесьте треки или отметьте товар потерянным.",
     );
+    expect([...facts.missingWeightItemIds]).toEqual([11]);
   });
 });

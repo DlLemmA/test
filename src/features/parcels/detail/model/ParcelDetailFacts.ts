@@ -14,18 +14,11 @@ import type {
   ParcelReadiness,
   PaymentState,
 } from "@/features/parcels/kernel/domain";
-import { parcelReadiness } from "@/features/parcels/kernel/domain";
-import { nextStepLabel } from "@/features/parcels/kernel/presentation/ParcelNextStatus";
+import { parcelReadModel } from "@/features/parcels/kernel/presentation/ParcelReadModel";
 import {
   ITEM_FORMS,
-  parcelDate,
   type DateBadge,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
-import {
-  finishBlockMessage,
-  finishHint,
-  shipBlockMessage,
-} from "@/features/parcels/kernel/presentation/ReadinessCopy";
 
 export type ParcelCalculation = {
   remaining: { label: string; value: string; warn: boolean };
@@ -45,6 +38,9 @@ export type ParcelDetailFacts = {
   unpaidItemsHint: string | null;
   nextStep: string;
   readiness: ParcelReadiness;
+  /** Ids the item list needs for its "missing fact" filters and counts. */
+  unconfirmedItemIds: ReadonlySet<number>;
+  missingWeightItemIds: ReadonlySet<number>;
   shipBlockMessage: string | null;
   finishBlockMessage: string | null;
   finishHint: string | null;
@@ -63,7 +59,8 @@ export function buildParcelDetailFacts(
   const { parcel, items, customers } = view;
   const balances = view.balance.byCustomer;
   const settlement = view.settlement;
-  const readiness = parcelReadiness(parcel, items);
+  const model = parcelReadModel(parcel, items);
+  const { readiness } = model;
 
   // Finishing is a logistics step: unpaid lines stay as debt, but stay visible.
   const paid = settlement.paidItems;
@@ -89,7 +86,7 @@ export function buildParcelDetailFacts(
     balances,
     deliveryByItem: view.balance.deliveryByItem,
     settlement,
-    date: parcelDate(parcel),
+    date: model.date,
     trackNumbers: items.flatMap((item) =>
       item.trackNumbers.map((track) => track.trim()).filter(Boolean),
     ),
@@ -116,10 +113,12 @@ export function buildParcelDetailFacts(
       ],
     },
     unpaidItemsHint,
-    nextStep: nextStepLabel(parcel.status),
+    nextStep: model.nextStep,
     readiness,
-    shipBlockMessage: shipBlockMessage(readiness.ship),
-    finishBlockMessage: finishBlockMessage(readiness.finish, items),
-    finishHint: finishHint(readiness.finish),
+    unconfirmedItemIds: model.unconfirmedItemIds,
+    missingWeightItemIds: model.missingWeightItemIds,
+    shipBlockMessage: model.shipBlockMessage,
+    finishBlockMessage: model.finishBlockMessage,
+    finishHint: model.finishHint,
   };
 }

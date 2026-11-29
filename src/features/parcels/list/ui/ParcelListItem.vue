@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import AppDropdownMenu from "@/features/shared/ui/AppDropdownMenu.vue";
 import AppDropdownMenuItem from "@/features/shared/ui/AppDropdownMenuItem.vue";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import { markParcelTransition } from "@/app/viewTransitions";
-import { parcelDate } from "@/features/parcels/kernel/presentation/ParcelPresentation";
-import { nextStepLabel } from "@/features/parcels/kernel/presentation/ParcelNextStatus";
+import { parcelReadModel } from "@/features/parcels/kernel/presentation/ParcelReadModel";
 import type { Parcel } from "@/features/parcels/kernel/domain";
 
 const props = defineProps<{ parcel: Parcel }>();
@@ -15,9 +15,7 @@ const emit = defineEmits<{
   delete: [id: number];
 }>();
 
-function parcelTitle(parcel: Parcel): string {
-  return parcel.name || `Посылка №${parcel.id}`;
-}
+const facts = computed(() => parcelReadModel(props.parcel));
 
 function onOpen(event: MouseEvent): void {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -29,33 +27,33 @@ function onOpen(event: MouseEvent): void {
 
 <template>
   <div class="item parcel-entry" :data-status="props.parcel.status">
-    <div class="parcel-entry__date" :title="parcelDate(props.parcel).title">
-      <b>{{ parcelDate(props.parcel).day }}</b>
-      <span>{{ parcelDate(props.parcel).month }}</span>
+    <div class="parcel-entry__date" :title="facts.date.title">
+      <b>{{ facts.date.day }}</b>
+      <span>{{ facts.date.month }}</span>
     </div>
     <div class="parcel-entry__body min-w-0">
       <div class="parcel-entry__head">
-        <b>{{ parcelTitle(props.parcel) }}</b>
+        <b>{{ facts.title }}</b>
       </div>
-      <div class="parcel-entry__hint">{{ nextStepLabel(props.parcel.status) }}</div>
+      <div class="parcel-entry__hint">{{ facts.nextStep }}</div>
     </div>
     <div class="parcel-entry__actions">
       <RouterLink
         class="btn-icon btn-primary"
         :data-open="props.parcel.id"
-        :aria-label="`Открыть посылку ${parcelTitle(props.parcel)}`"
+        :aria-label="`Открыть посылку ${facts.title}`"
         :to="{ name: 'parcel', params: { parcelId: String(props.parcel.id) } }"
         @click.capture="onOpen"
       >
         <AppIcon name="arrowRight" />
       </RouterLink>
       <AppDropdownMenu
-        :label="`Действия с посылкой ${parcelTitle(props.parcel)}`"
-        :title="`Действия с посылкой ${parcelTitle(props.parcel)}`"
+        :label="`Действия с посылкой ${facts.title}`"
+        :title="`Действия с посылкой ${facts.title}`"
       >
         <AppDropdownMenuItem
           :data-export="props.parcel.id"
-          :aria-label="`Экспорт в Excel: ${parcelTitle(props.parcel)}`"
+          :aria-label="`Экспорт в Excel: ${facts.title}`"
           @select="emit('export', props.parcel.id)"
         >
           <AppIcon name="sheet" /> Экспорт в Excel
@@ -63,7 +61,7 @@ function onOpen(event: MouseEvent): void {
         <AppDropdownMenuItem
           class="is-danger"
           :data-del="props.parcel.id"
-          :aria-label="`Удалить посылку ${parcelTitle(props.parcel)}`"
+          :aria-label="`Удалить посылку ${facts.title}`"
           @select="emit('delete', props.parcel.id)"
         >
           <AppIcon name="trash" /> Удалить

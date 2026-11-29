@@ -10,10 +10,9 @@ import { useAsyncView } from "@/features/shared/useAsyncView";
 import {
   ITEM_FORMS,
   PARCEL_IN_FORMS,
-  parcelDate,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
+import { parcelReadModel } from "@/features/parcels/kernel/presentation/ParcelReadModel";
 import { itemWeightG, itemsWeightG, type ParcelItem } from "@/features/parcels/kernel/domain";
-import { nextStepLabel } from "@/features/parcels/kernel/presentation/ParcelNextStatus";
 import {
   parcelDebtClass,
   parcelDebtLabel,
@@ -62,6 +61,10 @@ function share(entry: CustomerParcelStatement, customerId: number) {
 
 function deliveryShare(item: ParcelItem, entry: CustomerParcelStatement): number {
   return entry.balance.deliveryByItem.get(item.id) ?? 0;
+}
+
+function parcelViewFacts(entry: CustomerParcelStatement) {
+  return parcelReadModel(entry.parcel, entry.items);
 }
 
 function entryFacts(entry: CustomerParcelStatement) {
@@ -229,20 +232,16 @@ function toggleShipping(event: Event, entry: CustomerParcelStatement): void {
         class="section customer-statement"
       >
         <div class="parcel-entry parcel-line" :data-status="entry.parcel.status">
-          <div class="parcel-entry__date" :title="parcelDate(entry.parcel).title">
-            <b>{{ parcelDate(entry.parcel).day }}</b>
-            <span>{{ parcelDate(entry.parcel).month }}</span>
+          <div class="parcel-entry__date" :title="parcelViewFacts(entry).date.title">
+            <b>{{ parcelViewFacts(entry).date.day }}</b>
+            <span>{{ parcelViewFacts(entry).date.month }}</span>
           </div>
           <div class="parcel-entry__body min-w-0">
             <div class="parcel-entry__head">
-              <b :title="entry.parcel.name || `Посылка №${entry.parcel.id}`">{{
-                entry.parcel.name || `Посылка №${entry.parcel.id}`
-              }}</b>
+              <b :title="parcelViewFacts(entry).title">{{ parcelViewFacts(entry).title }}</b>
             </div>
             <div class="parcel-entry__hint customer-parcel-hint">
-              <span class="customer-parcel-hint__text">{{
-                nextStepLabel(entry.parcel.status)
-              }}</span>
+              <span class="customer-parcel-hint__text">{{ parcelViewFacts(entry).nextStep }}</span>
               <span
                 class="parcel-debt"
                 :class="parcelDebtClass(debtFacts(entry, statement.customer))"

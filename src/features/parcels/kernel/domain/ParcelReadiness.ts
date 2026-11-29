@@ -49,7 +49,7 @@ export function itemTrackState(item: ParcelItem): ItemTrackState {
 }
 
 /** Items still waiting for the manual "Треки заполнены" confirmation. */
-export function itemsWithUnconfirmedTracks(items: ParcelItem[]): ParcelItem[] {
+export function itemsWithUnconfirmedTracks(items: readonly ParcelItem[]): ParcelItem[] {
   return items.filter((item) => !item.tracksCompleted);
 }
 
@@ -64,7 +64,7 @@ export function itemWeightState(item: ParcelItem): ItemWeightState {
 }
 
 /** Tracked items whose missing weights would block finishing; lost goods are exempt. */
-export function itemsWithMissingWeights(items: ParcelItem[]): ParcelItem[] {
+export function itemsWithMissingWeights(items: readonly ParcelItem[]): ParcelItem[] {
   return items.filter(
     (item) => item.status !== "lost" && item.trackNumbers.length > 0 && !itemWeightState(item).ok,
   );
@@ -78,7 +78,7 @@ function result(issues: ReadinessIssue[]): Readiness {
   return { ok: issues.length === 0, issues };
 }
 
-export function parcelReadiness(parcel: Parcel, items: ParcelItem[]): ParcelReadiness {
+export function parcelReadiness(parcel: Parcel, items: readonly ParcelItem[]): ParcelReadiness {
   const unconfirmed = itemsWithUnconfirmedTracks(items).map((item) => item.id);
   const unweighed = itemsWithMissingWeights(items).map((item) => item.id);
 

@@ -7,12 +7,7 @@
 import { t } from "@/core/utils";
 import type { Customer } from "@/features/customers/kernel/domain";
 import { customerLabel } from "@/features/customers/kernel/presentation/CustomerPresentation";
-import {
-  itemsWithMissingWeights,
-  itemsWithUnconfirmedTracks,
-  type Parcel,
-  type ParcelItem,
-} from "@/features/parcels/kernel/domain";
+import type { Parcel, ParcelItem } from "@/features/parcels/kernel/domain";
 import { parcelItemStatusInfo } from "@/features/parcels/kernel/presentation/ParcelStatusInfo";
 import {
   FOUND_FORMS,
@@ -53,17 +48,22 @@ export interface ItemGroupsView {
   result: ItemGroupsSearchResult;
 }
 
+/** The readiness ids come from the parcel read model, not a second predicate chain. */
+export type ItemReadinessIds = {
+  unconfirmedItemIds: ReadonlySet<number>;
+  missingWeightItemIds: ReadonlySet<number>;
+};
+
 export function buildItemGroups(
   items: ParcelItem[],
   customers: Customer[],
   parcelStatus: Parcel["status"],
+  readiness: ItemReadinessIds,
   query: string,
   filter: MissingFilter = null,
 ): ItemGroupsView {
   const tokens = query.trim().toLocaleLowerCase("ru-RU").split(/\s+/).filter(Boolean);
   const searching = tokens.length > 0 || filter !== null;
-  const unconfirmedIds = new Set(itemsWithUnconfirmedTracks(items).map((item) => item.id));
-  const missingWeightIds = new Set(itemsWithMissingWeights(items).map((item) => item.id));
   const customerMap = new Map(customers.map((customer) => [customer.id, customer]));
   const grouped = new Map<number, ParcelItem[]>();
 
@@ -96,8 +96,9 @@ export function buildItemGroups(
         item,
         position: position++,
         searchText,
-        needsTrackConfirmation: parcelStatus === "draft" && unconfirmedIds.has(item.id),
-        needsWeight: parcelStatus === "received" && missingWeightIds.has(item.id),
+        needsTrackConfirmation:
+          parcelStatus === "draft" && readiness.unconfirmedItemIds.has(item.id),
+        needsWeight: parcelStatus === "received" && readiness.missingWeightItemIds.has(item.id),
       };
     });
     const visibleRows = rows.filter((row) => {

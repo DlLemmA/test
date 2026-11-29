@@ -4,12 +4,7 @@ import { emptyCustomerBalance, type CustomerBalance } from "@/features/customers
 import type { Customer } from "@/features/customers/kernel/domain";
 import type { SettlementFacts } from "@/features/parcels/kernel/domain";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
-import {
-  itemsWithMissingWeights,
-  itemsWithUnconfirmedTracks,
-  type Parcel,
-  type ParcelItem,
-} from "@/features/parcels/kernel/domain";
+import type { Parcel, ParcelItem } from "@/features/parcels/kernel/domain";
 import { buildItemGroups, itemSearchCountText, type MissingFilter } from "../../model/ItemGroups";
 import ParcelCustomer from "./ParcelCustomer.vue";
 import ParcelCustomerItems from "./ParcelCustomerItems.vue";
@@ -23,6 +18,8 @@ const props = defineProps<{
   balances: Map<number, CustomerBalance>;
   deliveryByItem: Map<number, number>;
   settlement: SettlementFacts;
+  unconfirmedItemIds: ReadonlySet<number>;
+  missingWeightItemIds: ReadonlySet<number>;
 }>();
 
 const emit = defineEmits<{
@@ -45,10 +42,10 @@ const countText = shallowRef("");
 let countTimer: ReturnType<typeof setTimeout> | null = null;
 
 const unconfirmedItems = computed(() =>
-  props.parcel.status === "draft" ? itemsWithUnconfirmedTracks(props.items).length : 0,
+  props.parcel.status === "draft" ? props.unconfirmedItemIds.size : 0,
 );
 const unweightedItems = computed(() =>
-  props.parcel.status === "received" ? itemsWithMissingWeights(props.items).length : 0,
+  props.parcel.status === "received" ? props.missingWeightItemIds.size : 0,
 );
 const activeFilter = computed<MissingFilter>(() =>
   unconfirmedOnly.value ? "tracks" : unweightedOnly.value ? "weights" : null,
@@ -59,6 +56,10 @@ const itemGroups = computed(() =>
     props.items,
     props.customers,
     props.parcel.status,
+    {
+      unconfirmedItemIds: props.unconfirmedItemIds,
+      missingWeightItemIds: props.missingWeightItemIds,
+    },
     searchQuery.value,
     activeFilter.value,
   ),

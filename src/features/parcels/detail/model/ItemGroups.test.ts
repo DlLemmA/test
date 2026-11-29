@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ParcelItem } from "@/features/parcels/kernel/domain";
+import { Parcel, ParcelItem } from "@/features/parcels/kernel/domain";
+import { parcelReadModel } from "@/features/parcels/kernel/presentation/ParcelReadModel";
 import { buildItemGroups, itemSearchCountText } from "./ItemGroups";
 
 function item(
@@ -29,23 +30,33 @@ function item(
   });
 }
 
+function readiness(items: ParcelItem[], status: Parcel["status"]) {
+  const parcel = Parcel.fromPersistence({
+    id: 1,
+    status,
+    boxWeightG: 300,
+    shippingCostBYN: 30,
+    createdAt: "2026-11-23T00:00:00.000Z",
+  });
+  const model = parcelReadModel(parcel, items);
+  return {
+    unconfirmedItemIds: model.unconfirmedItemIds,
+    missingWeightItemIds: model.missingWeightItemIds,
+  };
+}
+
 function visibleIds(view: ReturnType<typeof buildItemGroups>): number[] {
   return view.groups.flatMap((group) => group.visibleRows.map((row) => row.item.id));
 }
 
 describe("buildItemGroups", () => {
   it("filters draft items by the 'Треки заполнены' checkbox, not by track presence", () => {
-    const view = buildItemGroups(
-      [
-        item(1, { trackNumbers: [] }),
-        item(2, { trackNumbers: ["A"] }),
-        item(3, { trackNumbers: ["B"], tracksCompletedAt: "2026-11-23T00:00:00.000Z" }),
-      ],
-      [],
-      "draft",
-      "",
-      "tracks",
-    );
+    const items = [
+      item(1, { trackNumbers: [] }),
+      item(2, { trackNumbers: ["A"] }),
+      item(3, { trackNumbers: ["B"], tracksCompletedAt: "2026-11-23T00:00:00.000Z" }),
+    ];
+    const view = buildItemGroups(items, [], "draft", readiness(items, "draft"), "", "tracks");
 
     expect(visibleIds(view)).toEqual([1, 2]);
     expect(view.result).toMatchObject({ visible: 2, total: 3, filter: "tracks" });
@@ -53,15 +64,17 @@ describe("buildItemGroups", () => {
   });
 
   it("filters received items by missing weight, ignoring lost and trackless goods", () => {
+    const items = [
+      item(1, { trackNumbers: [], weightsG: [] }),
+      item(2, { status: "lost", trackNumbers: ["B"], weightsG: [] }),
+      item(3, { trackNumbers: ["C"], weightsG: [0] }),
+      item(4, { trackNumbers: ["D"], weightsG: [100] }),
+    ];
     const view = buildItemGroups(
-      [
-        item(1, { trackNumbers: [], weightsG: [] }),
-        item(2, { status: "lost", trackNumbers: ["B"], weightsG: [] }),
-        item(3, { trackNumbers: ["C"], weightsG: [0] }),
-        item(4, { trackNumbers: ["D"], weightsG: [100] }),
-      ],
+      items,
       [],
       "received",
+      readiness(items, "received"),
       "",
       "weights",
     );

@@ -223,6 +223,8 @@ watch(
         :balances="screen.facts.balances"
         :delivery-by-item="screen.facts.deliveryByItem"
         :settlement="screen.facts.settlement"
+        :unconfirmed-item-ids="screen.facts.unconfirmedItemIds"
+        :missing-weight-item-ids="screen.facts.missingWeightItemIds"
         @add-item="openWizard(null, 'main')"
         @edit-item="(itemId, step) => openWizard(itemId, step)"
         @move-item="(itemId) => openMove(itemId)"
