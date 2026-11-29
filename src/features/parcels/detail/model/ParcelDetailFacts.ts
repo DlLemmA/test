@@ -1,0 +1,125 @@
+// ============================================
+// Parcel detail facts — one pure read model for the whole screen.
+// The view renders these facts; it never re-derives them itself.
+// ============================================
+
+import { byn, kg, t } from "@/core/utils";
+import type { CustomerBalance } from "@/features/customers/kernel/domain";
+import type { Customer } from "@/features/customers/kernel/domain";
+import type { SettlementFacts } from "@/features/parcels/kernel/domain";
+import { withPaymentState, type ParcelStatement } from "@/features/statements/service";
+import type {
+  Parcel,
+  ParcelItem,
+  ParcelReadiness,
+  PaymentState,
+} from "@/features/parcels/kernel/domain";
+import { parcelReadiness } from "@/features/parcels/kernel/domain";
+import { nextStepLabel } from "@/features/parcels/kernel/presentation/ParcelNextStatus";
+import {
+  ITEM_FORMS,
+  parcelDate,
+  type DateBadge,
+} from "@/features/parcels/kernel/presentation/ParcelPresentation";
+import {
+  finishBlockMessage,
+  finishHint,
+  shipBlockMessage,
+} from "@/features/parcels/kernel/presentation/ReadinessCopy";
+
+export type ParcelCalculation = {
+  remaining: { label: string; value: string; warn: boolean };
+  meta: { label: string; value: string }[];
+};
+
+export type ParcelDetailFacts = {
+  parcel: Parcel;
+  items: ParcelItem[];
+  customers: Customer[];
+  balances: Map<number, CustomerBalance>;
+  deliveryByItem: Map<number, number>;
+  settlement: SettlementFacts;
+  date: DateBadge;
+  trackNumbers: string[];
+  calculation: ParcelCalculation;
+  unpaidItemsHint: string | null;
+  nextStep: string;
+  readiness: ParcelReadiness;
+  shipBlockMessage: string | null;
+  finishBlockMessage: string | null;
+  finishHint: string | null;
+};
+
+/**
+ * Build every fact the detail screen needs from one statement and one optional
+ * optimistic payment overlay. Pure and in-process: no adapters, no reactive
+ * state, no side effects.
+ */
+export function buildParcelDetailFacts(
+  statement: ParcelStatement,
+  pendingPayment: PaymentState | null,
+): ParcelDetailFacts {
+  const view = pendingPayment ? withPaymentState(statement, pendingPayment) : statement;
+  const { parcel, items, customers } = view;
+  const balances = view.balance.byCustomer;
+  const settlement = view.settlement;
+  const readiness = parcelReadiness(parcel, items);
+
+  // Finishing is a logistics step: unpaid lines stay as debt, but stay visible.
+  const paid = settlement.paidItems;
+  const unpaidCount = items.filter((item) => !paid.has(item.id)).length;
+  const unpaidItemsHint =
+    unpaidCount === 0
+      ? null
+      : `Не оплачено: ${t(ITEM_FORMS, unpaidCount)}. Долг останется после завершения`;
+
+  const goodsTotal = items.reduce((sum, item) => sum + item.totalPriceBYN, 0);
+  const delivery = parcel.shippingCostBYN || 0;
+  const boxWeight = parcel.boxWeightG || 0;
+  const tariffPerKg = delivery && parcel.boxWeightG ? delivery / (parcel.boxWeightG / 1000) : 0;
+  const remainingTotal = Array.from(balances.values()).reduce(
+    (sum, balance) => sum + balance.remaining,
+    0,
+  );
+
+  return {
+    parcel,
+    items,
+    customers,
+    balances,
+    deliveryByItem: view.balance.deliveryByItem,
+    settlement,
+    date: parcelDate(parcel),
+    trackNumbers: items.flatMap((item) =>
+      item.trackNumbers.map((track) => track.trim()).filter(Boolean),
+    ),
+    calculation: {
+      remaining: {
+        label:
+          remainingTotal > 0
+            ? "Должны"
+            : statement.settlement.deliveryInvoiced
+              ? "Оплачено"
+              : "Доставка не учтена",
+        value: byn(remainingTotal),
+        warn: remainingTotal > 0,
+      },
+      meta: [
+        { label: "Позиций", value: String(items.length) },
+        { label: "Вес коробки", value: boxWeight > 0 ? `${kg(boxWeight)} кг` : "—" },
+        { label: "Товары", value: byn(goodsTotal) },
+        { label: "Доставка", value: delivery > 0 ? byn(delivery) : "—" },
+        {
+          label: "Доставка / вес коробки",
+          value: tariffPerKg > 0 ? `${byn(tariffPerKg)}/кг` : "—",
+        },
+      ],
+    },
+    unpaidItemsHint,
+    nextStep: nextStepLabel(parcel.status),
+    readiness,
+    shipBlockMessage: shipBlockMessage(readiness.ship),
+    finishBlockMessage: finishBlockMessage(readiness.finish, items),
+    finishHint: finishHint(readiness.finish),
+  };
+}

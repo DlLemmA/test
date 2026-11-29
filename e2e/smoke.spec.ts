@@ -233,6 +233,43 @@ test("toggling track confirmation keeps the detail scroll position", async ({ pa
   ).toBe(true);
 });
 
+test("changing a payment keeps the detail scroll position", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto("/#/parcel/2");
+
+  // Delivery uses the same optimistic overlay without removing the unpaid hint,
+  // so any scroll change can only come from a view swap, not from layout.
+  const checkbox = page.locator('.shipping-paid[data-customer="2"]');
+  await expect(checkbox).not.toBeChecked();
+
+  const main = page.locator("#main-content");
+  await main.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  const scrollTop = await main.evaluate((element) => element.scrollTop);
+  expect(scrollTop, "detail must be scrollable before the toggle").toBeGreaterThan(0);
+
+  await page.evaluate(() => {
+    const seen = window as unknown as { paymentRefreshBarSeen?: boolean };
+    seen.paymentRefreshBarSeen = false;
+    const panel = document.querySelector("#panel-container");
+    if (!panel) return;
+    new MutationObserver(() => {
+      if (document.querySelector(".detail-refresh-bar")) seen.paymentRefreshBarSeen = true;
+    }).observe(panel, { childList: true, subtree: true });
+  });
+
+  await checkbox.check();
+  await expect(checkbox).toBeChecked();
+
+  expect(await main.evaluate((element) => element.scrollTop)).toBe(scrollTop);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { paymentRefreshBarSeen?: boolean }).paymentRefreshBarSeen,
+    ),
+  ).toBe(true);
+});
+
 test("received parcels filter items without weight", async ({ page }) => {
   await seedUnweighedFixture(page);
   await page.goto("/#/parcel/2");

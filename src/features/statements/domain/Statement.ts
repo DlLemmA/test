@@ -10,16 +10,16 @@ import {
   sumCustomerBalances,
   type CustomerBalance,
   type CustomerBalanceResult,
-} from "@/features/balances/domain";
-import type { Customer } from "@/features/customers/domain";
-import { settlementFacts, type SettlementFacts } from "@/features/settlement/domain";
+} from "@/features/customers/kernel/domain";
+import type { Customer } from "@/features/customers/kernel/domain";
+import { settlementFacts, type SettlementFacts } from "@/features/parcels/kernel/domain";
 import {
   paymentStateFromPayments,
   type Parcel,
   type ParcelItem,
   type Payment,
   type PaymentState,
-} from "@/features/parcels/domain";
+} from "@/features/parcels/kernel/domain";
 
 /** Everything the statement builder needs; the loader supplies it. */
 export interface StatementData {

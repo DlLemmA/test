@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Customer } from "../domain";
+import { Customer } from "@/features/customers/kernel/domain";
 import type { CustomerStatement } from "@/features/statements/service";
 import { filterCustomerStatements } from "./customerListFilter";
 

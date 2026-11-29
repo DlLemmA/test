@@ -3,12 +3,12 @@
 // It reuses the existing repositories; no new ports or adapters.
 // ============================================
 
-import { customerRepository } from "@/features/customers/infrastructure";
+import { customerRepository } from "@/features/customers/kernel/infrastructure";
 import {
   parcelItemRepository,
   parcelRepository,
   paymentRepository,
-} from "@/features/parcels/infrastructure";
+} from "@/features/parcels/kernel/infrastructure";
 import {
   buildCustomerStatement,
   buildCustomerStatements,

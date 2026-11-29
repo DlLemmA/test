@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Customer } from "@/features/customers/domain";
-import { Parcel } from "@/features/parcels/domain/Parcel";
-import { ParcelItem } from "@/features/parcels/domain/ParcelItem";
-import { Payment } from "@/features/parcels/domain/Payment";
+import { Customer } from "@/features/customers/kernel/domain";
+import { Parcel } from "@/features/parcels/kernel/domain/Parcel";
+import { ParcelItem } from "@/features/parcels/kernel/domain/ParcelItem";
+import { Payment } from "@/features/parcels/kernel/domain/Payment";
 import {
   buildCustomerStatement,
   buildCustomerStatements,

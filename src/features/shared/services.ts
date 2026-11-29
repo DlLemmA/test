@@ -10,7 +10,7 @@ import {
   type CreatedParcelBatch,
   type ParcelItem,
   reconcileBatch,
-} from "@/features/parcels/domain";
+} from "@/features/parcels/kernel/domain";
 import { customerService, parcelCommands, paymentService } from "./wiring";
 
 /** Reconcile a batch, add it to a draft parcel and record self payments. */

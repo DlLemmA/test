@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { Customer } from "@/features/customers/domain";
-import { Parcel } from "@/features/parcels/domain/Parcel";
-import { ParcelItem } from "@/features/parcels/domain/ParcelItem";
-import { Payment } from "@/features/parcels/domain/Payment";
-import { formatDateNumeric } from "@/features/parcels/ui/ParcelPresentation";
-import { buildParcelStatement, type StatementData } from "../domain/Statement";
+import { Customer } from "@/features/customers/kernel/domain";
+import { Parcel } from "@/features/parcels/kernel/domain/Parcel";
+import { ParcelItem } from "@/features/parcels/kernel/domain/ParcelItem";
+import { Payment } from "@/features/parcels/kernel/domain/Payment";
+import { formatDateNumeric } from "@/features/parcels/kernel/presentation/ParcelPresentation";
+import { buildParcelStatement, type StatementData } from "@/features/statements/domain/Statement";
 import { autoColumnWidths, buildParcelExportRows, type ExportRow } from "./ParcelExportRows";
 
 const CREATED_AT = "2026-11-23T00:00:00.000Z";

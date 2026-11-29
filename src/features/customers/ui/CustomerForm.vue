@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import AppDrawer from "@/features/shared/ui/AppDrawer.vue";
 import { customerService } from "@/features/shared/wiring";
-import type { Customer } from "../domain";
+import type { Customer } from "@/features/customers/kernel/domain";
 
 const props = defineProps<{ open: boolean; customer?: Customer; isNew: boolean }>();
 const emit = defineEmits<{ "update:open": [value: boolean]; saved: [] }>();

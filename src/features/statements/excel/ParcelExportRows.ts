@@ -3,9 +3,15 @@
 // data loading: the view/Excel adapter writes exactly what this module builds.
 // ============================================
 
-import { formatDateNumeric, unitLabel } from "@/features/parcels/ui/ParcelPresentation";
-import { parcelItemStatusInfo, parcelStatusInfo } from "@/features/parcels/ui/ParcelStatusInfo";
-import type { ParcelStatement } from "../domain/Statement";
+import {
+  formatDateNumeric,
+  unitLabel,
+} from "@/features/parcels/kernel/presentation/ParcelPresentation";
+import {
+  parcelItemStatusInfo,
+  parcelStatusInfo,
+} from "@/features/parcels/kernel/presentation/ParcelStatusInfo";
+import type { ParcelStatement } from "@/features/statements/domain/Statement";
 
 export type ExportCell = string | number;
 export type ExportRow = ExportCell[];

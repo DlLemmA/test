@@ -4,14 +4,20 @@ import { RouterLink } from "vue-router";
 import { toastState } from "@/core/state";
 import { markCustomerTransition } from "@/app/viewTransitions";
 import { byn, t } from "@/core/utils";
-import { ITEM_BARE_FORMS, PARCEL_FORMS } from "@/features/parcels/ui/ParcelPresentation";
+import {
+  ITEM_BARE_FORMS,
+  PARCEL_FORMS,
+} from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { getCustomerStatements } from "@/features/statements/service";
 import type { CustomerStatement } from "@/features/statements/service";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import CustomerForm from "./ui/CustomerForm.vue";
-import { broughtWeight, SELF_SUFFIX } from "./ui/CustomerPresentation";
-import CustomerMark from "./ui/CustomerMark.vue";
+import {
+  broughtWeight,
+  SELF_SUFFIX,
+} from "@/features/customers/kernel/presentation/CustomerPresentation";
+import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
 import { filterCustomerStatements } from "./ui/customerListFilter";
 
 const statements = shallowRef<CustomerStatement[]>([]);

@@ -21,12 +21,12 @@ const routes: RouteRecordRaw[] = [
   {
     path: "/parcels",
     name: "parcels",
-    component: () => import("@/features/parcels/ParcelListView.vue"),
+    component: () => import("@/features/parcels/list/ui/ParcelListView.vue"),
   },
   {
     path: "/parcel/:parcelId",
     name: "parcel",
-    component: () => import("@/features/parcels/ParcelDetailView.vue"),
+    component: () => import("@/features/parcels/detail/ui/ParcelDetailView.vue"),
   },
   {
     path: "/people",
@@ -41,7 +41,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: "/add/:parcelId?",
     name: "add",
-    component: () => import("@/features/parcels/ParcelAddView.vue"),
+    component: () => import("@/features/parcels/add/ui/ParcelAddView.vue"),
   },
   { path: "/:pathMatch(.*)*", redirect: { name: "parcels", params: {} } },
 ];

@@ -1,20 +1,30 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onScopeDispose, shallowRef, useTemplateRef } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import { emptyCustomerBalance } from "@/features/balances/domain";
+import { emptyCustomerBalance } from "@/features/customers/kernel/domain";
 import { toastState } from "@/core/state";
 import { byn, t } from "@/core/utils";
 import { getCustomerStatement } from "@/features/statements/service";
 import type { CustomerParcelStatement, CustomerStatement } from "@/features/statements/service";
-import { ITEM_FORMS, PARCEL_IN_FORMS, parcelDate } from "@/features/parcels/ui/ParcelPresentation";
-import type { ParcelItem } from "@/features/parcels/domain";
-import { nextStepLabel } from "@/features/parcels/ui/ParcelNextStatus";
-import { parcelDebtClass, parcelDebtLabel } from "@/features/parcels/ui/ParcelDebt";
+import {
+  ITEM_FORMS,
+  PARCEL_IN_FORMS,
+  parcelDate,
+} from "@/features/parcels/kernel/presentation/ParcelPresentation";
+import type { ParcelItem } from "@/features/parcels/kernel/domain";
+import { nextStepLabel } from "@/features/parcels/kernel/presentation/ParcelNextStatus";
+import {
+  parcelDebtClass,
+  parcelDebtLabel,
+} from "@/features/parcels/kernel/presentation/ParcelDebt";
 import { paymentService } from "@/features/shared/wiring";
-import { broughtWeight, customerLabel } from "./ui/CustomerPresentation";
+import {
+  broughtWeight,
+  customerLabel,
+} from "@/features/customers/kernel/presentation/CustomerPresentation";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
-import CustomerMark from "./ui/CustomerMark.vue";
+import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
 
 const route = useRoute();
 const router = useRouter();
