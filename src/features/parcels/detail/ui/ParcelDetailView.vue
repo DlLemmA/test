@@ -20,13 +20,35 @@ const route = useRoute();
 const router = useRouter();
 const parcelId = Number(route.params.parcelId);
 
-// The view renders one screen and sends intents; orchestration stays behind it.
-const { phase, refreshing, screen, send } = useParcelDetail(
+// The view renders one screen and calls named methods; orchestration stays behind it.
+const {
+  phase,
+  refreshing,
+  screen,
+  refresh,
+  retryFeedback,
+  openShip,
+  openEdit,
+  receive,
+  markDone,
+  rescan,
+  exportStatement,
+  openWizard,
+  openMove,
+  openDelete,
+  toggleGoods,
+  toggleShipping,
+  toggleItemPayment,
+  toggleTracksComplete,
+  toggleLost,
+  closeDelete,
+  confirmDelete,
+} = useParcelDetail(
   parcelId,
   parcelDetailDeps(() => void router.push({ name: "parcels" })),
 );
 
-onMounted(() => void send({ type: "refresh" }));
+onMounted(() => void refresh());
 
 // Only DOM focus stays in the view: the controller decides *what* failed.
 const actionErrorEl = useTemplateRef<HTMLDivElement>("actionErrorEl");
@@ -60,7 +82,7 @@ watch(
       kind="error"
       message="Не удалось загрузить посылку. Проверьте соединение и попробуйте ещё раз."
       action-label="Повторить"
-      @action="send({ type: 'refresh' })"
+      @action="refresh()"
     />
     <template v-else-if="screen.facts">
       <div class="detail-topbar">
@@ -69,12 +91,7 @@ watch(
         </RouterLink>
         <div class="detail-topbar__actions">
           <ParcelTrackCopy :track-numbers="screen.facts.trackNumbers" />
-          <button
-            type="button"
-            class="text-btn"
-            id="editParcel"
-            @click="send({ type: 'openEdit' })"
-          >
+          <button type="button" class="text-btn" id="editParcel" @click="openEdit()">
             <AppIcon name="pencil" /> Изменить
           </button>
         </div>
@@ -107,7 +124,7 @@ watch(
           v-if="screen.feedback.retry"
           type="button"
           class="text-btn"
-          @click="send({ type: 'retryFeedback' })"
+          @click="retryFeedback()"
         >
           Повторить
         </button>
@@ -137,12 +154,7 @@ watch(
 
       <div class="detail-action">
         <template v-if="screen.facts.parcel.status === 'draft'">
-          <button
-            type="button"
-            class="btn-primary btn-action"
-            id="shipParcel"
-            @click="send({ type: 'openShip' })"
-          >
+          <button type="button" class="btn-primary btn-action" id="shipParcel" @click="openShip()">
             <AppIcon name="package" /> Отправить
           </button>
           <RouterLink
@@ -158,25 +170,15 @@ watch(
           type="button"
           class="btn-primary btn-action"
           id="receiveParcel"
-          @click="send({ type: 'receive' })"
+          @click="receive()"
         >
           <AppIcon name="scan" /> Получить посылку
         </button>
         <template v-else-if="screen.facts.parcel.status === 'received'">
-          <button
-            type="button"
-            class="btn-primary btn-action"
-            id="markAsDone"
-            @click="send({ type: 'markDone' })"
-          >
+          <button type="button" class="btn-primary btn-action" id="markAsDone" @click="markDone()">
             <AppIcon name="checkCircle" /> Завершить
           </button>
-          <button
-            type="button"
-            class="text-btn"
-            id="rescanParcel"
-            @click="send({ type: 'rescan' })"
-          >
+          <button type="button" class="text-btn" id="rescanParcel" @click="rescan()">
             <AppIcon name="scan" /> Сканировать ещё
           </button>
           <p v-if="screen.facts.finishHint" class="detail-action__hint">
@@ -192,7 +194,7 @@ watch(
           class="text-btn"
           id="exportParcel"
           :disabled="screen.export.busy"
-          @click="send({ type: 'exportStatement' })"
+          @click="exportStatement()"
         >
           <AppIcon name="sheet" /> {{ screen.export.label }}
         </button>
@@ -216,31 +218,31 @@ watch(
         :balances="screen.facts.balances"
         :delivery-by-item="screen.facts.deliveryByItem"
         :settlement="screen.facts.settlement"
-        @add-item="send({ type: 'openWizard', itemId: null, step: 'main' })"
-        @edit-item="(itemId, step) => send({ type: 'openWizard', itemId, step })"
-        @move-item="(itemId) => send({ type: 'openMove', itemId })"
-        @delete-item="(itemId) => send({ type: 'openDelete', itemId })"
-        @toggle-goods="(customerId, checked) => send({ type: 'toggleGoods', customerId, checked })"
-        @toggle-shipping="(customerId) => send({ type: 'toggleShipping', customerId })"
-        @toggle-item-payment="(itemId) => send({ type: 'toggleItemPayment', itemId })"
-        @toggle-tracks-complete="(itemId) => send({ type: 'toggleTracksComplete', itemId })"
-        @toggle-lost="(itemId) => send({ type: 'toggleLost', itemId })"
+        @add-item="openWizard(null, 'main')"
+        @edit-item="(itemId, step) => openWizard(itemId, step)"
+        @move-item="(itemId) => openMove(itemId)"
+        @delete-item="(itemId) => openDelete(itemId)"
+        @toggle-goods="(customerId, checked) => toggleGoods(customerId, checked)"
+        @toggle-shipping="(customerId) => toggleShipping(customerId)"
+        @toggle-item-payment="(itemId) => toggleItemPayment(itemId)"
+        @toggle-tracks-complete="(itemId) => toggleTracksComplete(itemId)"
+        @toggle-lost="(itemId) => toggleLost(itemId)"
       />
 
       <ParcelShipForm
         v-model:open="screen.drawer.shipOpen"
         :parcel="screen.facts.parcel"
-        @shipped="send({ type: 'refresh' })"
+        @shipped="refresh()"
       />
       <ParcelEditForm
         v-model:open="screen.drawer.editOpen"
         :parcel="screen.facts.parcel"
-        @saved="send({ type: 'refresh' })"
+        @saved="refresh()"
       />
       <ParcelMoveForm
         v-model:open="screen.drawer.moveOpen"
         :item-id="screen.drawer.moveItemId"
-        @moved="send({ type: 'refresh' })"
+        @moved="refresh()"
       />
       <ParcelItemWizard
         v-model:open="screen.drawer.wizardOpen"
@@ -248,15 +250,15 @@ watch(
         :parcel-id="screen.facts.parcel.id"
         :parcel-status="screen.facts.parcel.status"
         :initial-step="screen.drawer.wizardStep"
-        @saved="send({ type: 'refresh' })"
+        @saved="refresh()"
       />
       <ConfirmDrawer
         :open="screen.drawer.deleteTarget !== null"
         title="Удалить товар"
         message="Товар будет удалён. Это действие нельзя отменить."
         confirm-text="Удалить"
-        @update:open="send({ type: 'closeDelete' })"
-        @confirm="send({ type: 'confirmDelete' })"
+        @update:open="closeDelete()"
+        @confirm="confirmDelete()"
       />
     </template>
   </div>

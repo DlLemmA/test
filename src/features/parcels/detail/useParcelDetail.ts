@@ -1,7 +1,7 @@
 // ============================================
 // Parcel detail controller — the one place that owns orchestration:
 // loading, optimistic overlays, action semantics, feedback and drawer state.
-// It knows deps, not adapters; the view renders a screen and sends intents.
+// It knows deps, not adapters; the view renders a screen and calls named methods.
 // ============================================
 
 import { computed, reactive, shallowRef, type ShallowRef } from "vue";
@@ -49,28 +49,6 @@ export type ParcelDetailUi = {
   deleteTarget: number | null;
 };
 
-/** Every screen interaction is one small intent; the module owns the rest. */
-export type ParcelDetailIntent =
-  | { type: "refresh" }
-  | { type: "reload" }
-  | { type: "retryFeedback" }
-  | { type: "openShip" }
-  | { type: "openEdit" }
-  | { type: "receive" }
-  | { type: "rescan" }
-  | { type: "markDone" }
-  | { type: "toggleGoods"; customerId: number; checked: boolean }
-  | { type: "toggleShipping"; customerId: number }
-  | { type: "toggleItemPayment"; itemId: number }
-  | { type: "toggleTracksComplete"; itemId: number }
-  | { type: "toggleLost"; itemId: number }
-  | { type: "openWizard"; itemId: number | null; step: ItemFormStep }
-  | { type: "openMove"; itemId: number }
-  | { type: "openDelete"; itemId: number }
-  | { type: "closeDelete" }
-  | { type: "confirmDelete" }
-  | { type: "exportStatement" };
-
 export type ParcelDetailScreen = {
   readonly facts: ParcelDetailFacts | null;
   readonly feedback: ParcelDetailFeedback;
@@ -82,7 +60,25 @@ export type ParcelDetailController = {
   phase: ShallowRef<"loading" | "ready" | "error">;
   refreshing: ShallowRef<boolean>;
   screen: ParcelDetailScreen;
-  send(intent: ParcelDetailIntent): Promise<void>;
+  refresh(): Promise<void>;
+  reload(): void;
+  retryFeedback(): void;
+  openShip(): void;
+  openEdit(): void;
+  receive(): Promise<void>;
+  rescan(): void;
+  markDone(): Promise<void>;
+  toggleGoods(customerId: number, checked: boolean): Promise<void>;
+  toggleShipping(customerId: number): Promise<void>;
+  toggleItemPayment(itemId: number): Promise<void>;
+  toggleTracksComplete(itemId: number): Promise<void>;
+  toggleLost(itemId: number): Promise<void>;
+  openWizard(itemId: number | null, step: ItemFormStep): void;
+  openMove(itemId: number): void;
+  openDelete(itemId: number): void;
+  closeDelete(): void;
+  confirmDelete(): Promise<void>;
+  exportStatement(): void;
 };
 
 type RunOptions = {
@@ -203,6 +199,11 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     }
     feedback.value = { message: "", retry: null };
     ui.shipOpen = true;
+  }
+
+  function openEdit(): void {
+    feedback.value = { message: "", retry: null };
+    ui.editOpen = true;
   }
 
   const receive = (): Promise<void> =>
@@ -355,64 +356,6 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     ui.deleteTarget = null;
   }
 
-  /**
-   * One seam for every interaction. The view sends an intent; this module
-   * decides what state, write, refetch and feedback it means.
-   */
-  async function send(intent: ParcelDetailIntent): Promise<void> {
-    switch (intent.type) {
-      case "refresh":
-        return asyncView.refresh();
-      case "reload":
-        asyncView.reload();
-        return;
-      case "retryFeedback":
-        retryFeedback();
-        return;
-      case "openShip":
-        openShip();
-        return;
-      case "openEdit":
-        feedback.value = { message: "", retry: null };
-        ui.editOpen = true;
-        return;
-      case "receive":
-        return receive();
-      case "rescan":
-        rescan();
-        return;
-      case "markDone":
-        return markDone();
-      case "toggleGoods":
-        return toggleGoods(intent.customerId, intent.checked);
-      case "toggleShipping":
-        return toggleShipping(intent.customerId);
-      case "toggleItemPayment":
-        return toggleItemPayment(intent.itemId);
-      case "toggleTracksComplete":
-        return toggleTracksComplete(intent.itemId);
-      case "toggleLost":
-        return toggleLost(intent.itemId);
-      case "openWizard":
-        openWizard(intent.itemId, intent.step);
-        return;
-      case "openMove":
-        openMove(intent.itemId);
-        return;
-      case "openDelete":
-        openDelete(intent.itemId);
-        return;
-      case "closeDelete":
-        closeDelete();
-        return;
-      case "confirmDelete":
-        return confirmDelete();
-      case "exportStatement":
-        exportStatement();
-        return;
-    }
-  }
-
   const screen: ParcelDetailScreen = reactive({
     get facts() {
       return facts.value;
@@ -434,6 +377,24 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     phase: asyncView.phase,
     refreshing: asyncView.refreshing,
     screen,
-    send,
+    refresh: asyncView.refresh,
+    reload: asyncView.reload,
+    retryFeedback,
+    openShip,
+    openEdit,
+    receive,
+    rescan,
+    markDone,
+    toggleGoods,
+    toggleShipping,
+    toggleItemPayment,
+    toggleTracksComplete,
+    toggleLost,
+    openWizard,
+    openMove,
+    openDelete,
+    closeDelete,
+    confirmDelete,
+    exportStatement,
   };
 }

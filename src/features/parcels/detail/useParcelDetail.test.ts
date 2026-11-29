@@ -121,8 +121,8 @@ describe("useParcelDetail", () => {
     const scope = effectScope();
     view = scope.run(() => useParcelDetail(1, deps))!;
 
-    await view.send({ type: "refresh" });
-    await view.send({ type: "toggleTracksComplete", itemId: 11 });
+    await view.refresh();
+    await view.toggleTracksComplete(11);
 
     expect(deps.updateItem).toHaveBeenCalledWith(11, {
       tracksCompletedAt: expect.any(String),
@@ -140,10 +140,10 @@ describe("useParcelDetail", () => {
       throw new Error("сеть недоступна");
     });
     const { view, stop } = mount(deps);
-    await view.send({ type: "refresh" });
+    await view.refresh();
     const paidBefore = view.screen.facts!.settlement.paidItems.has(11);
 
-    await view.send({ type: "toggleGoods", customerId: 2, checked: true });
+    await view.toggleGoods(2, true);
 
     expect(deps.payment.writes.setGoods).toHaveBeenCalledWith(1, 2, [11], true);
     expect(view.screen.feedback.message).toBe("Не удалось изменить оплату");
@@ -156,10 +156,10 @@ describe("useParcelDetail", () => {
     const deps = makeDeps();
     deps.loadStatement = vi.fn<ParcelDetailDeps["loadStatement"]>(async () => statement("[]"));
     const { view, stop } = mount(deps);
-    await view.send({ type: "refresh" });
+    await view.refresh();
 
     expect(view.screen.facts?.finishHint).toBe("Взвесьте все треки или отметьте товар потерянным");
-    await view.send({ type: "markDone" });
+    await view.markDone();
 
     expect(deps.markAsDoneParcel).not.toHaveBeenCalled();
     expect(view.screen.feedback.message).toContain("Нельзя завершить");
@@ -174,15 +174,15 @@ describe("useParcelDetail", () => {
       }),
     });
     const { view, stop } = mount(deps);
-    await view.send({ type: "refresh" });
+    await view.refresh();
 
-    view.send({ type: "openDelete", itemId: 10 });
+    view.openDelete(10);
     expect(view.screen.drawer.deleteTarget).toBe(10);
-    await view.send({ type: "confirmDelete" });
+    await view.confirmDelete();
     expect(view.screen.drawer.deleteTarget).toBeNull();
     expect(view.screen.feedback.retry).toBeTypeOf("function");
 
-    view.send({ type: "retryFeedback" });
+    view.retryFeedback();
 
     expect(view.screen.drawer.deleteTarget).toBe(10);
     expect(view.screen.feedback.message).toBe("");
