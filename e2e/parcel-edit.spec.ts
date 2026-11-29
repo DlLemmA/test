@@ -8,7 +8,7 @@ test("saves an edited parcel weight", async ({ page }) => {
 
   await page.locator("#parcelBoxWeight").fill("750");
   await page.locator("#parcelCost").fill("12.5");
-  await page.locator("#parcelForm button[type='submit']").click();
+  await page.locator("#parcelFormSubmit").click();
 
   await expect(page.locator("#toastContainer .toast__message")).toHaveText("Посылка сохранена");
   await expect(page.locator(".app-drawer-content[data-state='open']")).toHaveCount(0);

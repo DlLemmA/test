@@ -79,7 +79,7 @@ test.describe("UpdateComment", () => {
 
     await test.step("fill and submit the drawer", async () => {
       await drawerNote.fill(note);
-      await page.locator("#parcelForm button[type='submit']").click();
+      await page.locator("#parcelFormSubmit").click();
       await expect(page.locator("#parcelForm")).toHaveCount(0);
       await expect(page.locator("#toastContainer .toast__message")).toHaveText("Посылка сохранена");
     });
@@ -98,7 +98,7 @@ test.describe("UpdateComment", () => {
       await page.locator("#editParcel").click();
       await expect(page.locator("#parcelCommentInput")).toHaveValue("Старая заметка");
       await page.locator("#parcelCommentInput").fill("");
-      await page.locator("#parcelForm button[type='submit']").click();
+      await page.locator("#parcelFormSubmit").click();
       await expect(page.locator("#toastContainer .toast__message")).toHaveText("Посылка сохранена");
     });
 

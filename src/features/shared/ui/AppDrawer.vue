@@ -57,6 +57,9 @@ function onOpenAutoFocus(event: Event): void {
             <div ref="content" class="drawer-content">
               <slot />
             </div>
+            <div v-if="$slots.footer" class="drawer-footer">
+              <slot name="footer" />
+            </div>
           </DrawerContent>
         </DrawerViewport>
       </DrawerPortal>
@@ -204,5 +207,12 @@ function onOpenAutoFocus(event: Event): void {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+/* Reka's keyboard provider keeps the focused field in the visible band but
+   cannot lift a control pinned to the sheet's bottom edge. Lift the footer
+   instead; the 0px fallback matters before the first keyboard alignment. */
+.drawer-footer {
+  flex-shrink: 0;
+  padding: 0.75rem 0 calc(0.75rem + var(--drawer-keyboard-inset, 0px));
 }
 </style>

@@ -142,11 +142,17 @@ async function submit(): Promise<void> {
           placeholder="Стоимость доставки карго"
         />
       </div>
-      <div class="actions">
-        <button type="submit" class="btn-primary w-full" :disabled="saving">
-          {{ saving ? "Сохраняем…" : "Сохранить" }}
-        </button>
-      </div>
     </form>
+    <template #footer>
+      <button
+        id="parcelFormSubmit"
+        form="parcelForm"
+        type="submit"
+        class="btn-primary w-full"
+        :disabled="saving"
+      >
+        {{ saving ? "Сохраняем…" : "Сохранить" }}
+      </button>
+    </template>
   </AppDrawer>
 </template>
