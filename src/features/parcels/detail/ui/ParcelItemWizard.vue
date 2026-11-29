@@ -11,6 +11,12 @@ import {
   UNIT_OPTIONS,
   type UnitValue,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
+import {
+  itemMainDraft,
+  itemSaveDraft,
+  itemTracksFailure,
+  itemWeightsFailure,
+} from "@/features/parcels/kernel/presentation/detailFormDrafts";
 import { pickerCaretHtml } from "@/features/shared/ui/pickerCaret";
 import type { FormSaveResult, ItemFormSaveInput } from "../useParcelDetail";
 
@@ -131,37 +137,45 @@ function focusStepPanel(): void {
     ?.focus();
 }
 
+const mainDraftRaw = () => ({
+  name: name.value,
+  customerId: Number(customerId.value),
+  priceCNY: priceCNY.value,
+  priceBYN: priceBYN.value,
+  quantity: quantity.value,
+  unit: unit.value,
+});
+const tracksDraftRaw = () => ({
+  canEditTracks: canEditTracks.value,
+  tracksCompleted: tracksCompleted.value,
+  tracks: tracks.value,
+});
+const weightsDraftRaw = () => ({ canEditWeights: canEditWeights.value, weights: weights.value });
+
 function validateMain(): boolean {
-  const issues: string[] = [];
-  if (!name.value.trim()) issues.push("Укажите название товара");
-  if (!customerId.value) issues.push("Выберите заказчика");
-  if (!(Number(priceCNY.value) > 0)) issues.push("Укажите цену в CNY");
-  if (!(Number(priceBYN.value) > 0)) issues.push("Укажите цену в BYN");
-  if (!(Number(quantity.value) >= 1)) issues.push("Укажите количество от 1");
-  if (issues.length === 0) return true;
-  error.value = `${issues.join(". ")}.`;
+  const draft = itemMainDraft(mainDraftRaw());
+  if (draft.ok) return true;
+  error.value = draft.message;
   form.value?.querySelector<HTMLElement>('[data-panel="main"] input')?.focus();
   return false;
 }
 
 function validateTracks(): boolean {
-  if (!canEditTracks.value || !tracksCompleted.value) return true;
-  const emptyIndex = tracks.value.findIndex((track) => !track.trim());
-  if (emptyIndex < 0) return true;
-  error.value = `Заполните трек-номер ${emptyIndex + 1}.`;
-  trackInputs.value?.[emptyIndex]?.focus();
+  const failure = itemTracksFailure(tracksDraftRaw());
+  if (!failure) return true;
+  error.value = failure.message;
+  const index = Number(failure.fields[0]?.split(":")[1]);
+  trackInputs.value?.[index]?.focus();
   return false;
 }
 
 function validateWeights(): boolean {
-  if (!canEditWeights.value) return true;
-  const bad = Object.entries(weights.value).find(
-    ([, value]) => value.trim() !== "" && (!Number.isFinite(Number(value)) || Number(value) < 0),
-  );
-  if (!bad) return true;
-  error.value = "Вес трека — число от 0 граммов.";
+  const failure = itemWeightsFailure(weightsDraftRaw());
+  if (!failure) return true;
+  error.value = failure.message;
+  const track = failure.fields[0]?.split(":")[1];
   form.value
-    ?.querySelector<HTMLElement>(`[data-panel="weights"] [data-track="${bad[0]}"] input`)
+    ?.querySelector<HTMLElement>(`[data-panel="weights"] [data-track="${track}"] input`)
     ?.focus();
   return false;
 }
@@ -205,34 +219,21 @@ function onCompleteChange(): void {
 
 async function submit(): Promise<void> {
   if (saving.value || props.loading || !validate()) return;
-
-  const input: ItemFormSaveInput = {
+  const draft = itemSaveDraft({
+    ...mainDraftRaw(),
+    ...tracksDraftRaw(),
+    ...weightsDraftRaw(),
     itemId: isNew.value ? null : item.value!.id,
-    fields: {
-      name: name.value.trim() || "",
-      customerId: Number(customerId.value),
-      priceCNY: Number(priceCNY.value) || 0,
-      priceBYN: Number(priceBYN.value) || 0,
-      quantity: Number(quantity.value) || 1,
-      unit: unit.value,
-    },
-  };
-  const cleanTracks = tracks.value.map((track) => track.trim()).filter(Boolean);
-
-  if (
-    canEditTracks.value &&
-    (cleanTracks.length > 0 || (item.value?.trackNumbers.length ?? 0) > 0)
-  ) {
-    input.trackNumbers = cleanTracks;
+    existingTracks: item.value?.trackNumbers ?? [],
+  });
+  if (!draft.ok) {
+    error.value = draft.message;
+    return;
   }
-  if (canEditWeights.value && item.value) {
-    input.weightsG = item.value.trackNumbers.map((track) => Number(weights.value[track] ?? 0) || 0);
-  }
-  if (canEditTracks.value && item.value) input.tracksCompleted = tracksCompleted.value;
 
   saving.value = true;
   try {
-    const result = await props.save(input);
+    const result = await props.save(draft.value as ItemFormSaveInput);
     if (!result.ok) {
       error.value = result.message;
       void nextTick(() => errorEl.value?.focus());

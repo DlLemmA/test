@@ -2,6 +2,7 @@
 import { nextTick, ref, useTemplateRef, watch } from "vue";
 import AppDrawer from "@/features/shared/ui/AppDrawer.vue";
 import type { Parcel, ParcelUpdateInput } from "@/features/parcels/kernel/domain";
+import { parcelEditDraft } from "@/features/parcels/kernel/presentation/detailFormDrafts";
 import type { FormSaveResult } from "../useParcelDetail";
 
 const props = defineProps<{
@@ -24,10 +25,6 @@ function showError(message: string): void {
   void nextTick(() => errorEl.value?.focus());
 }
 
-// Vue coerces v-model on type="number" to a number once the user types.
-const text = (value: unknown): string =>
-  value === null || value === undefined ? "" : String(value);
-
 watch(
   () => props.open,
   (open) => {
@@ -44,26 +41,21 @@ watch(
 
 async function submit(): Promise<void> {
   if (saving.value) return;
-  const weight = text(boxWeightG.value).trim();
-  const cost = text(shippingCostBYN.value).trim();
-  if (weight !== "" && (!Number.isFinite(Number(weight)) || Number(weight) < 0)) {
-    showError("Вес посылки — число от 0 граммов.");
-    return;
-  }
-  if (cost !== "" && (!Number.isFinite(Number(cost)) || Number(cost) < 0)) {
-    showError("Стоимость доставки — число от 0 BYN.");
+  const draft = parcelEditDraft({
+    name: name.value,
+    comment: comment.value,
+    boxWeightG: boxWeightG.value,
+    shippingCostBYN: shippingCostBYN.value,
+  });
+  if (!draft.ok) {
+    showError(draft.message);
     return;
   }
 
   saving.value = true;
   error.value = "";
   try {
-    const result = await props.save({
-      name: name.value.trim() || null,
-      comment: comment.value.trim() || null,
-      boxWeightG: weight === "" ? null : Number(weight),
-      shippingCostBYN: cost === "" ? null : Number(cost),
-    });
+    const result = await props.save(draft.value);
     if (!result.ok) showError(result.message);
   } finally {
     saving.value = false;

@@ -18,6 +18,10 @@ import {
   unitLabel,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { parcelStatusInfo } from "@/features/parcels/kernel/presentation/ParcelStatusInfo";
+import {
+  batchTotalsDraft,
+  batchUiItemDraft,
+} from "@/features/parcels/kernel/presentation/detailFormDrafts";
 import { parcelAddDeps } from "../ParcelAddDeps";
 
 const deps = parcelAddDeps();
@@ -98,9 +102,6 @@ const countMismatch = computed(
 );
 const overPaid = computed(() => review.value.kind === "overpayment");
 const hasDiff = computed(() => review.value.kind !== "balanced");
-// Vue coerces v-model on type="number" to a number; validation works with text.
-const text = (value: unknown): string =>
-  value === null || value === undefined ? "" : String(value);
 const diffLabel = computed(() =>
   review.value.distributed
     ? "Комиссия (распределится по товарам)"
@@ -193,34 +194,36 @@ function clearFieldError(event: Event): void {
 }
 
 function submitStep1(): void {
-  const expectedValue = text(expectedRaw.value).trim() === "" ? null : Number(expectedRaw.value);
-  const cnyValue = Number(cnyRaw.value);
-  const bynValue = Number(bynRaw.value);
+  const draft = batchTotalsDraft({
+    expected: expectedRaw.value,
+    cny: cnyRaw.value,
+    byn: bynRaw.value,
+  });
   const expectedValid = setFieldError(
     expectedInput.value,
-    expectedValue !== null && (!Number.isInteger(expectedValue) || expectedValue < 1),
+    draft.ok ? false : draft.fields.includes("expected"),
     "Укажите количество товаров целым числом от 1",
   );
   const cnyValid = setFieldError(
     cnyInput.value,
-    text(cnyRaw.value).trim() === "" || !Number.isFinite(cnyValue) || cnyValue <= 0,
+    draft.ok ? false : draft.fields.includes("cny"),
     "Укажите сумму заказа в CNY",
   );
   const bynValid = setFieldError(
     bynInput.value,
-    text(bynRaw.value).trim() === "" || !Number.isFinite(bynValue) || bynValue <= 0,
+    draft.ok ? false : draft.fields.includes("byn"),
     "Укажите сумму заказа в BYN",
   );
-  if (!expectedValid || !cnyValid || !bynValid) {
-    formError.value = "Проверьте выделенные поля";
+  if (!draft.ok || !expectedValid || !cnyValid || !bynValid) {
+    formError.value = draft.ok ? "Проверьте выделенные поля" : draft.message;
     (!expectedValid ? expectedInput.value : !cnyValid ? cnyInput.value : bynInput.value)?.focus();
     return;
   }
   formError.value = "";
 
-  expectedCount.value = expectedValue;
-  totalCNY.value = cnyValue;
-  totalBYN.value = bynValue;
+  expectedCount.value = draft.value.expectedCount;
+  totalCNY.value = draft.value.totalCNY;
+  totalBYN.value = draft.value.totalBYN;
   step.value = 2;
   focusNext("[data-autofocus]");
 }
@@ -299,32 +302,31 @@ async function addPlainBatch(): Promise<void> {
 async function submitUiItem(): Promise<void> {
   uiNameInput.value?.focus();
   if (!(await checkCustomer())) return;
-  const price = Number(csvUiDraft.value.priceCNY);
-  const qty = Number(csvUiDraft.value.quantity);
+  const draft = batchUiItemDraft(csvUiDraft.value);
   const nameValid = setFieldError(
     uiNameInput.value,
-    csvUiDraft.value.name.trim() === "",
+    draft.ok ? false : draft.fields.includes("name"),
     "Укажите название товара",
   );
   const priceValid = setFieldError(
     uiPriceInput.value,
-    text(csvUiDraft.value.priceCNY).trim() === "" || !Number.isFinite(price) || price <= 0,
+    draft.ok ? false : draft.fields.includes("priceCNY"),
     "Укажите цену в CNY",
   );
   const qtyValid = setFieldError(
     uiQtyInput.value,
-    text(csvUiDraft.value.quantity).trim() === "" || !Number.isInteger(qty) || qty < 1,
+    draft.ok ? false : draft.fields.includes("quantity"),
     "Укажите количество от 1",
   );
-  if (!nameValid || !priceValid || !qtyValid) {
-    formError.value = "Проверьте выделенные поля";
+  if (!draft.ok || !nameValid || !priceValid || !qtyValid) {
+    formError.value = draft.ok ? "Проверьте выделенные поля" : draft.message;
     (!nameValid ? uiNameInput.value : !priceValid ? uiPriceInput.value : uiQtyInput.value)?.focus();
     return;
   }
   formError.value = "";
 
   const unit = fromSelect(csvUiDraft.value.unit);
-  appendRows([{ name: csvUiDraft.value.name.trim(), priceCNY: price, quantity: qty, unit }]);
+  appendRows([{ ...draft.value, unit }]);
   csvUiDraft.value = { name: "", priceCNY: "", quantity: "1", unit };
   toastState.add({ message: "Добавлено в партию: 1", type: "success" });
   focusNext("[data-csv-ui-name]");

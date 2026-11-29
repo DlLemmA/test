@@ -3,6 +3,7 @@ import { nextTick, ref, useTemplateRef, watch } from "vue";
 import AppDrawer from "@/features/shared/ui/AppDrawer.vue";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import type { Parcel } from "@/features/parcels/kernel/domain";
+import { parcelShipDraft } from "@/features/parcels/kernel/presentation/detailFormDrafts";
 import type { FormSaveResult } from "../useParcelDetail";
 
 const props = defineProps<{
@@ -40,26 +41,22 @@ function clearValidity(input: HTMLInputElement | null): void {
   error.value = "";
 }
 
-// Vue coerces v-model on type="number" to a number once the user types.
-const text = (value: unknown): string =>
-  value === null || value === undefined ? "" : String(value);
-
 async function submit(): Promise<void> {
   if (saving.value) return;
-  const weight = Number(boxWeightG.value);
-  const amount = Number(shippingCostBYN.value);
-  const invalidWeight =
-    text(boxWeightG.value).trim() === "" || !Number.isFinite(weight) || weight <= 0;
-  const invalidAmount =
-    text(shippingCostBYN.value).trim() === "" || !Number.isFinite(amount) || amount <= 0;
+  const draft = parcelShipDraft({
+    boxWeightG: boxWeightG.value,
+    shippingCostBYN: shippingCostBYN.value,
+  });
   // Keep the field's validationMessage in Russian for assistive tech; the form
   // is novalidate, so no native bubble is shown.
-  weightInput.value?.setCustomValidity(invalidWeight ? "Укажите вес посылки" : "");
-  amountInput.value?.setCustomValidity(invalidAmount ? "Укажите сумму доставки" : "");
-  weightInput.value?.setAttribute("aria-invalid", String(invalidWeight));
-  amountInput.value?.setAttribute("aria-invalid", String(invalidAmount));
-  if (invalidWeight || invalidAmount) {
-    error.value = invalidWeight ? "Укажите вес посылки" : "Укажите сумму доставки";
+  if (!draft.ok) {
+    const invalidWeight = draft.fields.includes("boxWeightG");
+    const invalidAmount = draft.fields.includes("shippingCostBYN");
+    weightInput.value?.setCustomValidity(invalidWeight ? "Укажите вес посылки" : "");
+    amountInput.value?.setCustomValidity(invalidAmount ? "Укажите сумму доставки" : "");
+    weightInput.value?.setAttribute("aria-invalid", String(invalidWeight));
+    amountInput.value?.setAttribute("aria-invalid", String(invalidAmount));
+    error.value = draft.message;
     (invalidWeight ? weightInput.value : amountInput.value)?.focus();
     return;
   }
@@ -67,7 +64,7 @@ async function submit(): Promise<void> {
   saving.value = true;
   error.value = "";
   try {
-    const result = await props.save(weight, amount);
+    const result = await props.save(draft.value.boxWeightG, draft.value.shippingCostBYN);
     if (!result.ok) {
       error.value = result.message;
       void nextTick(() => errorEl.value?.focus());
