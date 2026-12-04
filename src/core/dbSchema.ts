@@ -59,6 +59,7 @@ export interface ParcelRow {
   shippedAt?: string;
   receivedAt?: string;
   completedAt?: string;
+  imagePath?: string;
   createdAt: string;
 }
 

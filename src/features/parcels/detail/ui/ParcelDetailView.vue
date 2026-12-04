@@ -8,6 +8,7 @@ import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
 import { parcelDetailDeps } from "../ParcelDetailDeps";
 import { useParcelDetail } from "../useParcelDetail";
 import ParcelComment from "./ParcelComment.vue";
+import ParcelImage from "./ParcelImage.vue";
 import ParcelItems from "./items/ParcelItems.vue";
 import ParcelTimeline from "./ParcelTimeline.vue";
 import ParcelTrackCopy from "./tracks/ParcelTrackCopy.vue";
@@ -44,6 +45,7 @@ const {
   closeDelete,
   confirmDelete,
   saveParcel,
+  saveImagePath,
   saveComment,
   shipParcel,
   moveItem,
@@ -213,6 +215,12 @@ watch(
           {{ screen.export.error }}
         </p>
       </div>
+
+      <ParcelImage
+        :parcel-id="screen.facts.parcel.id"
+        :image-path="screen.facts.parcel.imagePath"
+        :save-image-path="saveImagePath"
+      />
 
       <ParcelComment :comment="screen.comment" :save-comment="saveComment" />
 

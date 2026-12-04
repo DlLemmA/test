@@ -12,6 +12,7 @@ export const ParcelUpdateSchema = z.object({
   comment: z.string().max(20000, "Комментарий слишком длинный").optional().nullable(),
   boxWeightG: z.number().int().min(0, "Вес должен быть >= 0").optional().nullable(),
   shippingCostBYN: z.number().min(0, "Стоимость доставки должна быть >= 0").optional().nullable(),
+  imagePath: z.string().max(500, "Путь к картинке слишком длинный").optional().nullable(),
 });
 
 export type ParcelCreateInput = z.infer<typeof ParcelCreateSchema>;
@@ -31,6 +32,7 @@ export class Parcel {
   readonly shippedAt?: string;
   readonly receivedAt?: string;
   readonly completedAt?: string; // when all tracks filled
+  readonly imagePath?: string;
   readonly createdAt: string;
 
   private constructor(data: {
@@ -43,6 +45,7 @@ export class Parcel {
     shippedAt?: string;
     receivedAt?: string;
     completedAt?: string;
+    imagePath?: string;
     createdAt: string;
   }) {
     this.id = data.id;
@@ -54,6 +57,7 @@ export class Parcel {
     this.shippedAt = data.shippedAt;
     this.receivedAt = data.receivedAt;
     this.completedAt = data.completedAt;
+    this.imagePath = data.imagePath;
     this.createdAt = data.createdAt;
   }
 
@@ -77,6 +81,7 @@ export class Parcel {
       shippedAt: row.shippedAt,
       receivedAt: row.receivedAt,
       completedAt: row.completedAt,
+      imagePath: row.imagePath,
       createdAt: row.createdAt,
     });
   }
@@ -91,6 +96,7 @@ export class Parcel {
       shippedAt: this.shippedAt,
       receivedAt: this.receivedAt,
       completedAt: this.completedAt,
+      imagePath: this.imagePath,
       createdAt: this.createdAt,
     };
   }
@@ -109,6 +115,7 @@ export class Parcel {
       shippedAt: this.shippedAt,
       receivedAt: this.receivedAt,
       completedAt: this.completedAt,
+      imagePath: input.imagePath === null ? undefined : (input.imagePath ?? this.imagePath),
       createdAt: this.createdAt,
     });
   }

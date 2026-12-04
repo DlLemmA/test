@@ -121,6 +121,7 @@ export type ParcelDetailController = {
   confirmDelete(): Promise<void>;
   exportStatement(): void;
   saveParcel(input: ParcelUpdateInput): Promise<FormSaveResult>;
+  saveImagePath(path: string | null): Promise<FormSaveResult>;
   saveComment(text: string): Promise<boolean>;
   shipParcel(boxWeightG: number, shippingCostBYN: number): Promise<FormSaveResult>;
   moveItem(itemId: number, targetParcelId: number): Promise<FormSaveResult>;
@@ -225,6 +226,16 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
       ? buildParcelDetailFacts(asyncView.data.value, payment.pendingPayment.value)
       : null,
   );
+
+  function saveImagePath(path: string | null): Promise<FormSaveResult> {
+    const current = facts.value;
+    if (!current) return Promise.resolve({ ok: false, message: "Посылка не загружена" });
+    return runForm({
+      run: () => deps.updateParcel(current.parcel.id, { imagePath: path }),
+      errorCopy: "Не удалось сохранить фото. Проверьте соединение и попробуйте ещё раз.",
+      success: { message: path ? "Фото сохранено" : "Фото удалено", type: "success" },
+    });
+  }
 
   const comment = useParcelComment({
     parcelId: () => facts.value?.parcel.id ?? null,
@@ -585,6 +596,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     confirmDelete,
     exportStatement,
     saveParcel,
+    saveImagePath,
     saveComment: comment.save,
     shipParcel,
     moveItem,

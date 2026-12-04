@@ -108,6 +108,7 @@ export type Database = {
           completed_at: string | null;
           created_at: string;
           id: number;
+          image_path: string | null;
           name: string | null;
           received_at: string | null;
           shipped_at: string | null;
@@ -122,6 +123,7 @@ export type Database = {
           completed_at?: string | null;
           created_at?: string;
           id?: number;
+          image_path?: string | null;
           name?: string | null;
           received_at?: string | null;
           shipped_at?: string | null;
@@ -136,6 +138,7 @@ export type Database = {
           completed_at?: string | null;
           created_at?: string;
           id?: number;
+          image_path?: string | null;
           name?: string | null;
           received_at?: string | null;
           shipped_at?: string | null;
