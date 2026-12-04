@@ -141,6 +141,23 @@ describe("receiving flow", () => {
     expect(flow.state.value.step).toBe("finish");
   });
 
+  it("focuses the weight field again when the same track is rescanned", async () => {
+    const f = fixture([item(20, ["TRACK-1"])]);
+    const scanner = new ScriptedScanner();
+    const flowDeps = deps(f, scanner);
+    const onFocus = vi.mocked(flowDeps.onFocus);
+    const flow = useReceivingFlow(1, flowDeps);
+    await flow.ready;
+
+    flow.startScanning();
+    scanner.emit("track-1");
+    expect(onFocus).toHaveBeenCalledWith("weight");
+
+    flow.back();
+    scanner.emit("track-1");
+    expect(onFocus.mock.calls.filter(([target]) => target === "weight")).toHaveLength(2);
+  });
+
   it("shows unknown and duplicate codes without touching any item", async () => {
     const f = fixture([item(20, ["SAME"]), item(21, ["SAME"])]);
     const scanner = new ScriptedScanner();

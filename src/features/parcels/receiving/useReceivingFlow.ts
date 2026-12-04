@@ -310,9 +310,15 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     if (next === state.value) return;
     state.value = next;
     if (state.value.step === "scanning") hint.value = "Сканируйте трек-номер";
-    if (state.value.step === "ticket" && state.value.activeKey !== lastTicketKey) {
-      lastTicketKey = state.value.activeKey;
-      deps.onFocus("weight");
+    if (state.value.step === "ticket") {
+      if (state.value.activeKey !== lastTicketKey) {
+        lastTicketKey = state.value.activeKey;
+        deps.onFocus("weight");
+      }
+    } else {
+      // Forgetting the previous ticket makes a rescan of the same track focus
+      // the weight field again.
+      lastTicketKey = null;
     }
     syncCamera();
   }
@@ -392,6 +398,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
   }
 
   function clearTicketWeightError(): void {
+    if (!ticketWeight.value.touched && !ticketWeight.value.error) return;
     ticketWeight.value = { touched: false, error: false };
   }
 

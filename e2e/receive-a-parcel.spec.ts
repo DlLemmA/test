@@ -29,6 +29,71 @@ test.describe("ReceiveParcel", () => {
     await expect(row.locator(".parcel-entry__state")).toHaveCount(0);
   });
 
+  test("focuses the weight field after a scan and saves the typed weight", async ({ page }) => {
+    await seedReceiveFixture(page);
+    await openReceiveDialog(page);
+
+    await page.locator("#rfStart").click();
+    await expect(page.locator("#rfScanWeight")).toBeFocused();
+    await page.locator("#rfCodeInput").fill("RCV-1");
+    await page.locator('#rfScanForm button[type="submit"]').click();
+
+    await expect(page.locator("#rfWeight")).toBeVisible();
+    await expect(page.locator("#rfWeight")).toBeFocused();
+
+    await page.locator("#rfWeight").fill("150");
+    await expect(page.locator("#rfWeight")).toHaveValue("150");
+    await page.locator("#rfSaveWeight").click();
+
+    await expect(page.locator("#rfConfirm")).toBeVisible();
+    await expect(page.locator("#toastContainer")).toContainText("150 г сохранено");
+
+    await page.locator("#rfBackTracks").click();
+    await page.locator("#rfCodeInput").fill("RCV-1");
+    await page.locator("#rfCodeInput").press("Enter");
+    await expect(page.locator("#rfWeight")).toBeFocused();
+    await expect(page.locator("#rfWeight")).toHaveValue("150");
+  });
+
+  test("focuses the weight field on start and prefills the scanned ticket", async ({ page }) => {
+    await seedReceiveFixture(page);
+    await openReceiveDialog(page);
+
+    await page.locator("#rfStart").click();
+    await expect(page.locator("#rfScanWeight")).toBeFocused();
+    await page.locator("#rfScanWeight").fill("250");
+
+    await page.locator("#rfCodeInput").fill("RCV-1");
+    await page.locator('#rfScanForm button[type="submit"]').click();
+
+    await expect(page.locator("#rfWeight")).toHaveValue("250");
+    await page.locator("#rfSaveWeight").click();
+    await expect(page.locator("#toastContainer")).toContainText("250 г сохранено");
+  });
+
+  test("keeps a weight typed while scanning until a track is found", async ({ page }) => {
+    await seedReceiveFixture(page);
+    await openReceiveDialog(page);
+
+    await page.locator("#rfStart").click();
+    await expect(page.locator("#rfScanWeight")).toBeFocused();
+    await page.keyboard.type("250");
+    await page.locator("#rfCodeInput").fill("NO-SUCH-TRACK");
+    await page.locator('#rfScanForm button[type="submit"]').click();
+
+    await expect(page.locator("#rfSheet")).toContainText("Трек не найден");
+
+    await page.locator("#rfUnknownRetry").click();
+    await expect(page.locator("#rfScanWeight")).toBeFocused();
+    await expect(page.locator("#rfScanWeight")).toHaveValue("250");
+    await page.locator("#rfCodeInput").fill("RCV-1");
+    await page.locator('#rfScanForm button[type="submit"]').click();
+
+    await expect(page.locator("#rfWeight")).toHaveValue("250");
+    await page.locator("#rfSaveWeight").click();
+    await expect(page.locator("#toastContainer")).toContainText("250 г сохранено");
+  });
+
   test("marks a missing item as lost from the list without scanning", async ({ page }) => {
     await seedReceiveFixture(page);
     await openReceiveDialog(page);

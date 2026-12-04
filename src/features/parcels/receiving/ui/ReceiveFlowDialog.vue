@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { toastState } from "@/core/state";
 import { I, byn, kg, t } from "@/core/utils";
 import { ITEM_FORMS, TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
@@ -19,12 +19,14 @@ const videoEl = useTemplateRef<HTMLVideoElement>("videoEl");
 const flashEl = useTemplateRef<HTMLElement>("flashEl");
 const flowErrorEl = useTemplateRef<HTMLElement>("flowErrorEl");
 const codeInputEl = useTemplateRef<HTMLInputElement>("codeInputEl");
+const scanWeightEl = useTemplateRef<HTMLInputElement>("scanWeightEl");
 const weightInputEl = useTemplateRef<HTMLInputElement>("weightInputEl");
 const manualFormEl = useTemplateRef<HTMLFormElement>("manualFormEl");
 
 const loaded = ref(false);
 const lastCode = ref("");
 const announcement = ref("");
+const weightDraft = ref("");
 
 const flow = useReceivingFlow(props.parcelId, {
   store: props.store,
@@ -38,13 +40,17 @@ const flow = useReceivingFlow(props.parcelId, {
     announce(found ? `Трек ${code} найден` : `Трек ${code} не найден в посылке №${props.parcelId}`);
   },
   onFocus(target) {
-    // Keep focus inside the same user gesture so iOS opens the keyboard.
+    if (target === "error") {
+      void nextTick(() => flowErrorEl.value?.focus());
+      return;
+    }
+    // A weight typed while scanning belongs only to the ticket that opened.
+    const carriedWeight = weightDraft.value;
+    weightDraft.value = "";
     void nextTick(() => {
-      if (target === "error") flowErrorEl.value?.focus();
-      else {
-        weightInputEl.value?.focus();
-        weightInputEl.value?.select();
-      }
+      if (carriedWeight) ticketDraft.value = carriedWeight;
+      weightInputEl.value?.focus();
+      weightInputEl.value?.select();
     });
   },
   onComplete() {
@@ -69,7 +75,6 @@ const {
   startScanning,
   startManual,
   back,
-  backToScan,
   scan,
   choose,
   ticket,
@@ -85,6 +90,32 @@ const {
   toggleCamera,
   retry,
 } = flow;
+
+const ticketDraft = ref("");
+watch(
+  () => screen.value.activeUnit?.key,
+  () => {
+    ticketDraft.value =
+      screen.value.currentWeight != null ? String(screen.value.currentWeight) : "";
+  },
+);
+
+watch(
+  () => state.value.step,
+  (step) => {
+    if (step === "scanning") {
+      // Keep the numeric keyboard ready for the next weight after a ticket is
+      // saved, skipped or missed.
+      scanWeightEl.value?.focus({ preventScroll: true });
+      return;
+    }
+    if (step === "ticket" || step === "choose" || step === "unknown") return;
+    // The manual list or a finished flow must not inherit a weight typed for
+    // the scanner.
+    weightDraft.value = "";
+    if (document.activeElement === scanWeightEl.value) scanWeightEl.value?.blur();
+  },
+);
 
 const title = computed(() => (loaded.value ? `Посылка №${state.value.parcel.id}` : "Загрузка…"));
 const headerLabel = computed(() => (facts.value.isRescan ? "Сохранить" : "Принять товары"));
@@ -158,6 +189,28 @@ function onScanSubmit(event: Event): void {
   if (!code) return;
   input!.value = "";
   scan(code);
+}
+
+/** Keeps only digits so the draft matches the ticket weight input. */
+function onWeightDraftInput(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const digits = input.value.replace(/\D/gu, "");
+  if (input.value !== digits) input.value = digits;
+  weightDraft.value = digits;
+}
+
+/** The tap focuses the field synchronously, so iOS opens the keyboard. */
+function onStartScanning(): void {
+  scanWeightEl.value?.focus({ preventScroll: true });
+  startScanning();
+}
+
+/** Back to scanning is another tap, so reopen the keyboard for the draft. */
+function resetAndBack(): void {
+  back();
+  if (state.value.step === "scanning") {
+    scanWeightEl.value?.focus({ preventScroll: true });
+  }
 }
 
 function onWeightSubmit(event: Event): void {
@@ -255,6 +308,22 @@ onUnmounted(() => {
       </div>
       <section id="rfSheet" class="rf-sheet">
         <template v-if="loaded">
+          <div class="rf-prescan" :class="{ 'rf-prescan--parked': state.step !== 'scanning' }">
+            <label class="rf-weight-label" for="rfScanWeight">Вес трека, г</label>
+            <input
+              id="rfScanWeight"
+              ref="scanWeightEl"
+              class="rf-weight-input rf-prescan-input"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              enterkeyhint="done"
+              autocomplete="off"
+              :tabindex="state.step === 'scanning' ? undefined : -1"
+              :value="weightDraft"
+              @input="onWeightDraftInput"
+            />
+          </div>
           <template v-if="state.step === 'start'">
             <div class="rf-grab"></div>
             <h2 class="rf-title">Приёмка товаров</h2>
@@ -268,7 +337,7 @@ onUnmounted(() => {
               id="rfStart"
               data-action="startScanning"
               autofocus
-              @click="startScanning"
+              @click="onStartScanning"
               v-html="startScanLabel"
             ></button>
             <button
@@ -371,7 +440,7 @@ onUnmounted(() => {
                 step="1"
                 required
                 autocomplete="off"
-                :value="screen.currentWeight ?? ''"
+                v-model="ticketDraft"
                 :aria-invalid="
                   screen.ticketWeightTouched
                     ? screen.ticketWeightError
@@ -455,7 +524,7 @@ onUnmounted(() => {
               class="rf-link"
               id="rfChooseBack"
               data-action="back"
-              @click="back"
+              @click="resetAndBack"
             >
               ← Сканировать другой
             </button>
@@ -483,7 +552,7 @@ onUnmounted(() => {
               class="rf-secondary"
               id="rfUnknownRetry"
               data-action="back"
-              @click="back"
+              @click="resetAndBack"
             >
               Сканировать ещё
             </button>
@@ -572,7 +641,7 @@ onUnmounted(() => {
               class="rf-link"
               id="rfBackScan"
               data-action="backToScan"
-              @click="backToScan"
+              @click="onStartScanning"
             >
               ← К сканеру
             </button>
@@ -625,7 +694,7 @@ onUnmounted(() => {
               class="rf-link"
               id="rfBackTracks"
               data-action="back"
-              @click="back"
+              @click="resetAndBack"
             >
               ← Вернуться к трекам
             </button>

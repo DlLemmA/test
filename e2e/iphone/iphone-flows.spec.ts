@@ -149,6 +149,23 @@ test("falls back to manual receiving when the camera is unavailable", async ({ p
   await expect(page.locator(".rf-manual-item")).toHaveCount(1);
 });
 
+test("focuses the weight field on start and keeps it for the scanned track", async ({ page }) => {
+  await seedReceiveFixture(page);
+  await page.goto("/#/parcel/3");
+  await page.locator("#receiveParcel").click();
+
+  await page.locator("#rfStart").click();
+  await expect(page.locator("#rfScanWeight")).toBeFocused();
+  await page.locator("#rfScanWeight").fill("250");
+
+  await page.locator("#rfCodeInput").fill("RCV-1");
+  await page.locator('#rfScanForm button[type="submit"]').click();
+
+  await expect(page.locator("#rfWeight")).toHaveValue("250");
+  await page.locator("#rfSaveWeight").click();
+  await expect(page.locator("#toastContainer")).toContainText("250 г сохранено");
+});
+
 test("uses a cheap tab transition and one forward view transition", async ({ page }) => {
   await seedSmokeData(page);
   await page.goto("/#/parcels");

@@ -100,6 +100,126 @@ describe("receiving dialog shell", () => {
     expect(f.saveWeights).toHaveBeenCalledWith(20, [150]);
   });
 
+  it("focuses the weight field after a scan and keeps the typed draft", async () => {
+    const f = fixture([item(20, ["TRACK-1"])]);
+    await mountReceiveFlow(1, { ...f, scanner: new ScriptedScanner() });
+
+    await click("rfStart");
+    document.querySelector<HTMLInputElement>("#rfCodeInput")!.value = "TRACK-1";
+    await submit("rfScanForm");
+
+    const weight = document.querySelector<HTMLInputElement>("#rfWeight")!;
+    const error = document.querySelector<HTMLParagraphElement>("#rfWeightError")!;
+    await vi.waitFor(() => expect(document.activeElement).toBe(weight));
+
+    weight.value = "-1";
+    weight.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    await submit("rfWeightForm");
+    expect(weight.value).toBe("-1");
+    expect(error.hidden).toBe(false);
+
+    weight.value = "150";
+    weight.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(weight.value).toBe("150");
+    expect(error.hidden).toBe(true);
+
+    await submit("rfWeightForm");
+    await vi.waitFor(() => expect(f.saveWeights).toHaveBeenCalledWith(20, [150]));
+  });
+
+  it("focuses the weight field on start and prefills the scanned ticket", async () => {
+    const f = fixture([item(20, ["TRACK-1"])]);
+    await mountReceiveFlow(1, { ...f, scanner: new ScriptedScanner() });
+
+    await click("rfStart");
+    const scanWeight = document.querySelector<HTMLInputElement>("#rfScanWeight")!;
+    await vi.waitFor(() => expect(document.activeElement).toBe(scanWeight));
+
+    scanWeight.value = "250";
+    scanWeight.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+
+    document.querySelector<HTMLInputElement>("#rfCodeInput")!.value = "TRACK-1";
+    await submit("rfScanForm");
+
+    const weight = document.querySelector<HTMLInputElement>("#rfWeight")!;
+    await vi.waitFor(() => expect(weight.value).toBe("250"));
+    expect(scanWeight.parentElement!.classList.contains("rf-prescan--parked")).toBe(true);
+    expect(f.saveWeights).not.toHaveBeenCalled();
+
+    await submit("rfWeightForm");
+    await vi.waitFor(() => expect(f.saveWeights).toHaveBeenCalledWith(20, [250]));
+  });
+
+  it("keeps a weight typed while scanning until a track is found", async () => {
+    const f = fixture([item(20, ["TRACK-1"])]);
+    await mountReceiveFlow(1, { ...f, scanner: new ScriptedScanner() });
+
+    await click("rfStart");
+    const scanWeight = document.querySelector<HTMLInputElement>("#rfScanWeight")!;
+    scanWeight.value = "250";
+    scanWeight.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector<HTMLInputElement>("#rfCodeInput")!.value = "NOPE";
+    await submit("rfScanForm");
+    await nextTick();
+
+    expect(f.saveWeights).not.toHaveBeenCalled();
+
+    await click("rfUnknownRetry");
+    const retryWeight = document.querySelector<HTMLInputElement>("#rfScanWeight")!;
+    await vi.waitFor(() => expect(document.activeElement).toBe(retryWeight));
+    expect(retryWeight.value).toBe("250");
+
+    document.querySelector<HTMLInputElement>("#rfCodeInput")!.value = "TRACK-1";
+    await submit("rfScanForm");
+
+    const weight = document.querySelector<HTMLInputElement>("#rfWeight")!;
+    await vi.waitFor(() => expect(weight.value).toBe("250"));
+    await submit("rfWeightForm");
+    await vi.waitFor(() => expect(f.saveWeights).toHaveBeenCalledWith(20, [250]));
+  });
+
+  it("applies a weight typed while scanning only after an explicit choice", async () => {
+    const f = fixture([item(20, ["SAME"]), item(21, ["SAME"])]);
+    await mountReceiveFlow(1, { ...f, scanner: new ScriptedScanner() });
+
+    await click("rfStart");
+    const scanWeight = document.querySelector<HTMLInputElement>("#rfScanWeight")!;
+    scanWeight.value = "250";
+    scanWeight.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector<HTMLInputElement>("#rfCodeInput")!.value = "SAME";
+    await submit("rfScanForm");
+
+    // No track is chosen yet, so nothing is written.
+    expect(document.querySelector("#rfWeight")).toBeNull();
+    expect(f.saveWeights).not.toHaveBeenCalled();
+
+    document.querySelector<HTMLButtonElement>('[data-choose="21:0"]')!.click();
+    await nextTick();
+    const weight = document.querySelector<HTMLInputElement>("#rfWeight")!;
+    await vi.waitFor(() => expect(weight.value).toBe("250"));
+    await submit("rfWeightForm");
+    await vi.waitFor(() => expect(f.saveWeights).toHaveBeenCalledWith(21, [250]));
+    expect(f.saveWeights).not.toHaveBeenCalledWith(20, [250]);
+  });
+
+  it("focuses the weight field synchronously on the start tap", async () => {
+    const f = fixture([item(20, ["TRACK-1"])]);
+    await mountReceiveFlow(1, { ...f, scanner: new ScriptedScanner() });
+
+    expect(document.querySelector("#rfStartWeight")).toBeNull();
+    expect(document.querySelector("#rfWeightPrime")).toBeNull();
+    const scanWeight = document.querySelector<HTMLInputElement>("#rfScanWeight")!;
+
+    document.querySelector<HTMLButtonElement>("#rfStart")!.click();
+    expect(document.activeElement).toBe(scanWeight);
+
+    await nextTick();
+    expect(document.activeElement).toBe(scanWeight);
+  });
+
   it("keeps unfilled items above processed ones in the manual list", async () => {
     const f = fixture([item(20, ["DONE-1"]), item(21, ["OPEN-1"])]);
     await mountReceiveFlow(1, { ...f, scanner: new ScriptedScanner() });

@@ -1338,11 +1338,29 @@ select.picker__control {
   color: #fff;
 }
 .rf-weight-form,
-.rf-manual-form {
+.rf-manual-form,
+.rf-prescan {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin: 0;
+}
+.rf-prescan {
+  gap: 6px;
+}
+.rf-prescan-input {
+  min-height: 52px;
+  padding-block: 4px;
+  font-size: 24px;
+}
+/* Kept mounted so a tap can focus it before the scanning screen renders. */
+.rf-prescan--parked {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 .rf-weight-label {
   font-size: 13px;
