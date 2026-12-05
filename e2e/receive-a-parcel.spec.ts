@@ -4,16 +4,29 @@ import { seedReceiveFixture, seedUnweighedFixture } from "./seed";
 async function openReceiveDialog(page: Page): Promise<void> {
   await page.goto("/#/parcel/3");
   await page.locator("#receiveParcel").click();
+  await expect(page).toHaveURL(/#\/parcel\/3\/receive$/);
   await expect(page.locator("#receiveFlow")).toBeVisible();
 }
 
 test.describe("ReceiveParcel", () => {
+  test("opens the receiving screen from a direct link", async ({ page }) => {
+    await seedReceiveFixture(page);
+    await page.goto("/#/parcel/3/receive");
+
+    await expect(page.locator("#receiveFlow")).toBeVisible();
+    await expect(page.locator("#rfTitle")).toHaveText("Посылка №3");
+    await page.locator("#rfClose").click();
+    await expect(page).toHaveURL(/#\/parcel\/3$/);
+  });
+
   test("accepts weights and commits items", async ({ page }) => {
     await seedReceiveFixture(page);
     await openReceiveDialog(page);
     await expect(page.locator("#rfTitle")).toHaveText("Посылка №3");
+    await expect(page.locator("#rfVideo")).toBeHidden();
 
     await page.locator("#rfManualStart").click();
+    await expect(page.locator("#rfVideo")).toBeHidden();
     await page.locator('[data-weight-key="30:0"]').fill("150");
     await page.locator("#rfSaveAll").click();
     await expect(page.locator("#rfConfirm")).toBeVisible();
@@ -34,6 +47,7 @@ test.describe("ReceiveParcel", () => {
     await openReceiveDialog(page);
 
     await page.locator("#rfStart").click();
+    await expect(page.locator("#rfVideo")).toBeVisible();
     await expect(page.locator("#rfScanWeight")).toBeFocused();
     await page.locator("#rfCodeInput").fill("RCV-1");
     await page.locator('#rfScanForm button[type="submit"]').click();

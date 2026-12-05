@@ -1,13 +1,13 @@
 // ============================================
-// Receiving entry point — mounts the Vue dialog shell with real adapters.
-// The flow and its rendering live in useReceivingFlow and ui/ReceiveFlowDialog.
+// Receiving entry points — the routed view uses receiveFlowStore and
+// receiveFlowScanner. mountReceiveFlow mounts the dialog shell directly for
+// tests. Flow state and rendering live in useReceivingFlow and ui/.
 // ============================================
 
 import { createApp, nextTick, type App } from "vue";
 import { customerRepository } from "@/features/customers/kernel/infrastructure";
 import { parcelItemRepository, parcelRepository } from "@/features/parcels/kernel/infrastructure";
 import { parcelCommands } from "@/features/shared/wiring";
-import type { Parcel } from "@/features/parcels/kernel/domain";
 import type { ReceivingStore } from "./useReceivingFlow";
 import { cameraScanner, type Scanner } from "./adapters/scanner";
 import ReceiveFlowDialog from "./ui/ReceiveFlowDialog.vue";
@@ -20,7 +20,7 @@ export interface ReceiveFlowDeps {
   onComplete: () => void;
 }
 
-const defaultStore: ReceiveFlowStore = {
+export const receiveFlowStore: ReceiveFlowStore = {
   async load(parcelId) {
     const [parcel, items, customers] = await Promise.all([
       parcelRepository.findById(parcelId),
@@ -48,12 +48,8 @@ const defaultStore: ReceiveFlowStore = {
   },
 };
 
-export async function openReceiveFlow(parcel: Parcel, onComplete: () => void): Promise<void> {
-  await mountReceiveFlow(parcel.id, {
-    store: defaultStore,
-    scanner: cameraScanner(),
-    onComplete,
-  });
+export function receiveFlowScanner(): Scanner {
+  return cameraScanner();
 }
 
 /** Mount the dialog with any Store/Scanner pair — no camera needed in tests. */

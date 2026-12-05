@@ -247,6 +247,7 @@ function onLostChange(event: Event, itemId: number): void {
 
 onMounted(() => dialogEl.value?.showModal());
 onUnmounted(() => {
+  flow.close();
   if (flashTimer !== undefined) window.clearTimeout(flashTimer);
   closeAudio();
 });
@@ -296,7 +297,7 @@ onUnmounted(() => {
           {{ error?.label ?? "Повторить" }}
         </button>
       </div>
-      <div class="rf-camera">
+      <div v-show="state.step === 'scanning'" class="rf-camera">
         <video id="rfVideo" ref="videoEl" muted playsinline autoplay></video>
         <div class="rf-reticle" aria-hidden="true"></div>
         <div id="rfFlash" ref="flashEl" class="rf-flash" aria-hidden="true"></div>
@@ -306,7 +307,11 @@ onUnmounted(() => {
           {{ announcement }}
         </p>
       </div>
-      <section id="rfSheet" class="rf-sheet">
+      <section
+        id="rfSheet"
+        class="rf-sheet"
+        :class="{ 'rf-sheet--scanning': state.step === 'scanning' }"
+      >
         <template v-if="loaded">
           <div class="rf-prescan" :class="{ 'rf-prescan--parked': state.step !== 'scanning' }">
             <label class="rf-weight-label" for="rfScanWeight">Вес трека, г</label>
@@ -329,7 +334,7 @@ onUnmounted(() => {
             <h2 class="rf-title">Приёмка товаров</h2>
             <p class="rf-sub">
               {{ t(TRACK_FORMS, state.units.length) }} · {{ t(ITEM_FORMS, state.items.length) }}.
-              Сканируйте по одному — вес сохраняется сразу.
+              Сканируйте по одному — вес вводится на карточке трека.
             </p>
             <button
               type="button"

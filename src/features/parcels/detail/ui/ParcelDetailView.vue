@@ -52,7 +52,10 @@ const {
   saveItem,
 } = useParcelDetail(
   parcelId,
-  parcelDetailDeps(() => void router.push({ name: "parcels" })),
+  parcelDetailDeps(
+    () => void router.push({ name: "parcels" }),
+    (id) => void router.push({ name: "receive", params: { parcelId: String(id) } }),
+  ),
 );
 
 onMounted(() => void refresh());

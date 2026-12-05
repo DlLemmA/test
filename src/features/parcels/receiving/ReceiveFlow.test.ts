@@ -93,11 +93,29 @@ describe("receiving dialog shell", () => {
 
     expect(document.querySelector("#receiveFlow")).not.toBeNull();
     expect(document.querySelector("#rfStart")).not.toBeNull();
+    const camera = document.querySelector<HTMLElement>(".rf-camera")!;
+    expect(camera.style.display).toBe("none");
     await click("rfManualStart");
+    expect(camera.style.display).toBe("none");
 
     document.querySelector<HTMLInputElement>('[data-weight-key="20:0"]')!.value = "150";
     await submit("rfManualForm");
     expect(f.saveWeights).toHaveBeenCalledWith(20, [150]);
+  });
+
+  it("shows the camera only while scanning", async () => {
+    const f = fixture([item(20, ["TRACK-1"])]);
+    await mountReceiveFlow(1, { ...f, scanner: new ScriptedScanner() });
+
+    const camera = document.querySelector<HTMLElement>(".rf-camera")!;
+    expect(camera.style.display).toBe("none");
+
+    await click("rfStart");
+    expect(camera.style.display).toBe("");
+
+    document.querySelector<HTMLInputElement>("#rfCodeInput")!.value = "TRACK-1";
+    await submit("rfScanForm");
+    expect(camera.style.display).toBe("none");
   });
 
   it("focuses the weight field after a scan and keeps the typed draft", async () => {

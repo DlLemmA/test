@@ -57,7 +57,7 @@ export type ParcelDetailDeps = {
   payment: PaymentDeps;
   exportView(parcelId: number | null): ParcelExportView;
   exportParcel(parcel: Parcel): void;
-  openReceiveFlow(parcel: Parcel, onComplete: () => void): void;
+  navigateToReceive(parcelId: number): void;
   notify(message: string, type: ToastType): void;
   navigateToParcels(): void;
   setCurrentParcel(id: number | null): void;
@@ -313,7 +313,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
           current.parcel.boxWeightG || 0,
           current.parcel.shippingCostBYN || 0,
         );
-        deps.openReceiveFlow(received, () => void asyncView.refresh());
+        deps.navigateToReceive(received.id);
       },
       errorCopy: "Не удалось отметить получение",
       retry: () => void receive(),
@@ -321,7 +321,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
 
   function rescan(): void {
     const current = facts.value;
-    if (current) deps.openReceiveFlow(current.parcel, () => void asyncView.refresh());
+    if (current) deps.navigateToReceive(current.parcel.id);
   }
 
   const markDone = (): Promise<void> => {

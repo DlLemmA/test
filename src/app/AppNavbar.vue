@@ -9,7 +9,7 @@ const TAB_ROUTES = ["parcels", "add", "people"] as const;
 
 const activeRoute = computed<AppRoute>(() => {
   const name = route.name as AppRoute;
-  if (name === "parcel") return "parcels";
+  if (name === "parcel" || name === "receive") return "parcels";
   if (name === "customer") return "people";
   return name ?? "parcels";
 });

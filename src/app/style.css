@@ -1227,8 +1227,8 @@ select.picker__control {
 }
 
 .rf-sheet {
-  flex: 0 1 auto;
-  max-height: min(45dvh, 420px);
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   display: flex;
@@ -1239,6 +1239,12 @@ select.picker__control {
   background: var(--color-paper);
   color: var(--color-ink);
   box-shadow: 0 -12px 32px rgb(27 15 25 / 0.42);
+}
+/* The camera owns the free space while scanning; every other step is a page. */
+.rf-sheet--scanning {
+  flex: 0 1 auto;
+  margin-top: auto;
+  max-height: min(45dvh, 420px);
 }
 .rf-grab {
   flex: none;

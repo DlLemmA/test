@@ -145,6 +145,7 @@ test("falls back to manual receiving when the camera is unavailable", async ({ p
   await page.locator("#receiveParcel").click();
 
   await page.locator("#rfManualStart").click();
+  await expect(page.locator("#rfVideo")).toBeHidden();
   await expect(page.locator("#rfScanForm")).toHaveCount(0);
   await expect(page.locator(".rf-manual-item")).toHaveCount(1);
 });

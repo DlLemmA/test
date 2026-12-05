@@ -9,7 +9,7 @@ import { clearMainScroll, mainScrollTarget, takeMainScroll } from "./scroll";
 import SignInView from "./SignInView.vue";
 import { runViewTransition } from "./viewTransitions";
 
-export type AppRoute = "parcels" | "parcel" | "people" | "customer" | "add" | "sign-in";
+export type AppRoute = "parcels" | "parcel" | "receive" | "people" | "customer" | "add" | "sign-in";
 
 const routes: RouteRecordRaw[] = [
   {
@@ -27,6 +27,11 @@ const routes: RouteRecordRaw[] = [
     path: "/parcel/:parcelId",
     name: "parcel",
     component: () => import("@/features/parcels/detail/ui/ParcelDetailView.vue"),
+  },
+  {
+    path: "/parcel/:parcelId/receive",
+    name: "receive",
+    component: () => import("@/features/parcels/receiving/ui/ParcelReceiveView.vue"),
   },
   {
     path: "/people",

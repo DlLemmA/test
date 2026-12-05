@@ -10,12 +10,14 @@ import { parcelItemRepository, parcelRepository } from "@/features/parcels/kerne
 import { paymentDeps } from "@/features/payment/PaymentDeps";
 import { getParcelStatement } from "@/features/statements/service";
 import { parcelCommands } from "@/features/shared/wiring";
-import { openReceiveFlow } from "../receiving/ReceiveFlow";
 import type { ParcelDetailDeps } from "./useParcelDetail";
 import { exportParcel, parcelExport } from "../export/exportParcel";
 
 /** Navigation is the one adapter that belongs to the routed view. */
-export function parcelDetailDeps(navigateToParcels: () => void): ParcelDetailDeps {
+export function parcelDetailDeps(
+  navigateToParcels: () => void,
+  navigateToReceive: (parcelId: number) => void,
+): ParcelDetailDeps {
   return {
     loadStatement: (parcelId) => getParcelStatement(parcelId),
     receiveParcel: (parcelId, boxWeightG, shippingCostBYN) =>
@@ -34,7 +36,7 @@ export function parcelDetailDeps(navigateToParcels: () => void): ParcelDetailDep
     payment: paymentDeps(),
     exportView: (parcelId) => parcelExport.viewFor(parcelId),
     exportParcel: (parcel) => void exportParcel(parcel),
-    openReceiveFlow: (parcel, onComplete) => void openReceiveFlow(parcel, onComplete),
+    navigateToReceive,
     notify: (message, type) => toastState.add({ message, type }),
     navigateToParcels,
     setCurrentParcel: (id) => uiState.setCurrentParcelId(id),
