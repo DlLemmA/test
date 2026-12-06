@@ -78,7 +78,9 @@ export function buildParcelExportRows(statement: ParcelStatement): ExportRow[] {
     "Заказчик",
     "Товар",
     "Сумма юань",
-    "Сумма BYN",
+    "Стоимость, BYN",
+    "Доставка, BYN",
+    "Итоговая стоимость, BYN",
     "Кол-во",
     "Ед.",
     "Трек-номера",
@@ -86,11 +88,15 @@ export function buildParcelExportRows(statement: ParcelStatement): ExportRow[] {
     "Статус",
   ]);
   for (const item of items) {
+    const price = byn(item.totalPriceBYN);
+    const delivery = byn(balance.deliveryByItem.get(item.id));
     rows.push([
       customerNames.get(item.customerId) ?? "",
       item.name,
       item.priceCNY,
-      byn(item.totalPriceBYN),
+      price,
+      delivery,
+      Number((price + delivery).toFixed(2)),
       item.quantity,
       unitLabel(item.unit),
       item.trackNumbers.join(", ") || "—",

@@ -142,9 +142,29 @@ describe("Excel export rows", () => {
     const itemsHeader = rows.findIndex((row) => row[0] === "Заказчик" && row[1] === "Товар");
     const firstItem = rows[itemsHeader + 1]!;
     expect(numberAt(firstItem, 3)).toBe(100);
-    expect(firstItem[5]).toBe("шт");
-    expect(firstItem[6]).toBe("T-1");
-    expect(firstItem[8]).toBe("Получен");
+    expect(numberAt(firstItem, 4)).toBeCloseTo(9);
+    expect(numberAt(firstItem, 5)).toBeCloseTo(109);
+    expect(firstItem[7]).toBe("шт");
+    expect(firstItem[8]).toBe("T-1");
+    expect(firstItem[10]).toBe("Получен");
+  });
+
+  it("adds delivery to each item and keeps the three money columns coherent", () => {
+    const rows = buildParcelExportRows(buildParcelStatement(statementData(), 1)!);
+    const itemsHeader = rows.findIndex((row) => row[0] === "Заказчик" && row[1] === "Товар");
+    expect(rows[itemsHeader]!.slice(3, 6)).toEqual([
+      "Стоимость, BYN",
+      "Доставка, BYN",
+      "Итоговая стоимость, BYN",
+    ]);
+    const itemRows = rows.slice(itemsHeader + 1);
+
+    expect(itemRows.map((row) => numberAt(row, 4))).toEqual([9, 21]);
+    for (const row of itemRows) {
+      expect(numberAt(row, 3) + numberAt(row, 4)).toBeCloseTo(numberAt(row, 5));
+      expect(row.slice(3, 6).every((cell) => typeof cell === "number")).toBe(true);
+    }
+    expect(itemRows.reduce((sum, row) => sum + numberAt(row, 4), 0)).toBeCloseTo(30);
   });
 
   it("sizes every column from its content with a sane cap", () => {
@@ -157,7 +177,7 @@ describe("Excel export rows", () => {
     expect(widths.every((width) => width.wch >= 10 && width.wch <= 60)).toBe(true);
     expect(widths[1]!.wch).toBe(60);
     expect(widths[2]!.wch).toBeGreaterThanOrEqual("Сумма товаров, BYN".length);
-    expect(widths[6]!.wch).toBeGreaterThanOrEqual("Трек-номера".length);
+    expect(widths[8]!.wch).toBeGreaterThanOrEqual("Трек-номера".length);
     expect(autoColumnWidths([["a"], ["abcdefghijkl"]])[0]!.wch).toBe(14);
   });
 });
