@@ -7,7 +7,6 @@ import { createRouter, createWebHashHistory, type RouteRecordRaw } from "vue-rou
 import { authSession } from "@/core/auth";
 import { clearMainScroll, mainScrollTarget, takeMainScroll } from "./scroll";
 import SignInView from "./SignInView.vue";
-import { runViewTransition } from "./viewTransitions";
 
 export type AppRoute = "parcels" | "parcel" | "receive" | "people" | "customer" | "add" | "sign-in";
 
@@ -76,6 +75,4 @@ appRouter.beforeEach((to) => {
   return true;
 });
 
-// After lazy route components resolve, but before the navigation is confirmed.
-// Resolving this guard is the view-transition update callback.
-appRouter.beforeResolve((to, from) => runViewTransition(to, from));
+// View transitions disabled — they can cause blank screens on slow devices.

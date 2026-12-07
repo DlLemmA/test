@@ -4,7 +4,6 @@ import { RouterLink } from "vue-router";
 import AppDropdownMenu from "@/features/shared/ui/AppDropdownMenu.vue";
 import AppDropdownMenuItem from "@/features/shared/ui/AppDropdownMenuItem.vue";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
-import { markParcelTransition } from "@/app/viewTransitions";
 import { parcelReadModel } from "@/features/parcels/kernel/presentation/ParcelReadModel";
 import type { Parcel } from "@/features/parcels/kernel/domain";
 
@@ -21,7 +20,6 @@ function onOpen(event: MouseEvent): void {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
     return;
   }
-  markParcelTransition(props.parcel.id);
 }
 </script>
 

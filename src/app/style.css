@@ -474,8 +474,8 @@ select.picker__control {
 /* ============================================================
    From src/features/customers/customers.css — customers
    ============================================================ */
-/* Paired list/detail selectors stay global: viewTransitions.ts adds
-   .is-vt-source to the list row while the detail hero owns the other half. */
+/* Paired list/detail selectors stay global: .is-vt-source would be added to the
+   list row while the detail hero owns the other half (currently disabled). */
 .customer-line.is-vt-source .customer-row__name,
 .page-customer-detail .detail-hero h1 {
   view-transition-name: customer-title;

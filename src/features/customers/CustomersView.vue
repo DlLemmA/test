@@ -2,7 +2,6 @@
 import { computed, onMounted, shallowRef } from "vue";
 import { RouterLink } from "vue-router";
 import { toastState } from "@/core/state";
-import { markCustomerTransition } from "@/app/viewTransitions";
 import { byn, t } from "@/core/utils";
 import {
   ITEM_BARE_FORMS,
@@ -59,7 +58,6 @@ function onOpen(event: MouseEvent, customerId: number): void {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
     return;
   }
-  markCustomerTransition(customerId);
 }
 </script>
 
