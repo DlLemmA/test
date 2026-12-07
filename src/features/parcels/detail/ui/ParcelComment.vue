@@ -87,7 +87,7 @@ function blurComment(): void {
   display: block;
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: 32px;
+  min-block-size: 44px;
   padding: var(--space-1-5) var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
