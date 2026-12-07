@@ -64,10 +64,10 @@ function onOpen(event: MouseEvent, customerId: number): void {
 </script>
 
 <template>
-  <div class="page page-customers">
+  <div class="page page-customers pt-1">
     <RefreshBar v-if="asyncView.refreshing && phase === 'ready'" />
     <header class="page-head">
-      <div class="page-head__row">
+      <div class="flex items-baseline gap-2">
         <h1>Заказчики</h1>
       </div>
       <p class="page-head__note">Товары, посылки и остатки по каждому человеку</p>
@@ -86,12 +86,15 @@ function onOpen(event: MouseEvent, customerId: number): void {
       action-label="Повторить"
       @action="asyncView.refresh"
     />
-    <search v-else class="customer-filters">
+    <search
+      v-else
+      class="customer-filters sticky top-0 z-[var(--z-sticky)] -mx-4 mt-2 block border-b border-line bg-canvas px-4 pb-2.5 pt-2"
+    >
       <label class="visually-hidden" for="customerSearch">Найти заказчика</label>
       <input
         id="customerSearch"
         v-model="query"
-        class="customer-filters__search"
+        class="customer-filters__search min-h-12 w-full rounded-md border border-line-strong bg-paper px-3 py-2.5 text-base text-ink"
         type="search"
         autocomplete="off"
         autocorrect="off"
@@ -101,19 +104,28 @@ function onOpen(event: MouseEvent, customerId: number): void {
         placeholder="Имя заказчика"
       />
     </search>
-    <ul v-if="visible.length" class="customer-index">
+    <ul
+      v-if="visible.length"
+      class="customer-index m-0 list-none divide-y divide-line border-t border-line-strong p-0"
+    >
       <li v-for="statement in visible" :key="statement.customer.id">
-        <div class="customer-line">
-          <div class="customer-row">
+        <div class="customer-line flex items-center gap-1.5">
+          <div
+            class="customer-row grid min-w-0 flex-1 grid-cols-[34px_minmax(0,1fr)] items-start gap-2.5 px-0.5 py-2.5 [@media(pointer:coarse)]:py-3"
+          >
             <CustomerMark :customer="statement.customer" variant="list" />
-            <div class="customer-row__body">
-              <span class="customer-row__name">
+            <div class="customer-row__body flex min-w-0 flex-col gap-[3px]">
+              <span
+                class="customer-row__name overflow-hidden text-ellipsis whitespace-nowrap text-base font-bold leading-5 text-ink"
+              >
                 {{ statement.customer.name }}
-                <span v-if="statement.customer.isSelf" class="customer-row__self">{{
-                  SELF_SUFFIX
-                }}</span>
+                <span
+                  v-if="statement.customer.isSelf"
+                  class="customer-row__self font-semibold text-muted"
+                  >{{ SELF_SUFFIX }}</span
+                >
               </span>
-              <span class="customer-row__meta">
+              <span class="customer-row__meta text-xs text-muted">
                 {{ t(ITEM_BARE_FORMS, statement.items.length) }} ·
                 {{ t(PARCEL_FORMS, statement.parcelCount) }}
                 <template v-if="broughtWeight(statement.items)">
@@ -121,15 +133,19 @@ function onOpen(event: MouseEvent, customerId: number): void {
                 </template>
               </span>
               <span
-                class="customer-row__balance"
-                :class="statement.balance.remaining > 0 ? 'is-debt' : 'is-paid'"
+                class="customer-row__balance mt-px whitespace-nowrap text-sm font-bold tabular-nums"
+                :class="
+                  statement.balance.remaining > 0
+                    ? 'is-debt text-negative'
+                    : 'is-paid text-positive'
+                "
                 >{{ balanceAmount(statement) }}</span
               >
             </div>
           </div>
-          <div class="customer-actions">
+          <div class="customer-actions flex flex-none gap-1.5">
             <RouterLink
-              class="btn-icon btn-primary"
+              class="btn-icon btn-primary border-accent-line bg-accent-soft text-accent-strong"
               :data-open-customer="statement.customer.id"
               :aria-label="`Открыть карточку ${statement.customer.name}`"
               :to="{ name: 'customer', params: { customerId: String(statement.customer.id) } }"
@@ -139,7 +155,7 @@ function onOpen(event: MouseEvent, customerId: number): void {
             </RouterLink>
             <button
               type="button"
-              class="btn-icon btn-secondary customer-edit"
+              class="btn-icon btn-secondary customer-edit border-line bg-transparent text-ink-soft"
               :data-edit-customer="statement.customer.id"
               :aria-label="`Редактировать заказчика ${statement.customer.name}`"
               @click="formTarget = statement.customer.id"
@@ -181,121 +197,3 @@ function onOpen(event: MouseEvent, customerId: number): void {
     />
   </div>
 </template>
-
-<style scoped>
-/* Only the directory stacks its heading in a row; the page head itself is shared. */
-.page-head__row {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-/* Search stays under the masthead */
-.customer-filters {
-  display: block;
-  position: sticky;
-  top: 0;
-  z-index: var(--z-sticky);
-  margin: var(--space-2) -1rem 0;
-  padding: var(--space-2) var(--space-4) var(--space-2-5);
-  background: var(--color-canvas);
-  border-bottom: 1px solid var(--color-line);
-}
-.customer-filters__search {
-  inline-size: 100%;
-  min-block-size: 48px;
-  padding: var(--space-2-5) var(--space-3);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-size: 16px;
-}
-
-/* Customer directory — quiet rows, no stat tiles */
-.page-customers {
-  padding: var(--space-1) 0 0;
-}
-.customer-index {
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--color-line-strong);
-  list-style: none;
-}
-.customer-index li + li {
-  border-top: 1px solid var(--color-line);
-}
-.customer-line {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-}
-.customer-row {
-  display: grid;
-  flex: 1;
-  grid-template-columns: 34px minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-2-5);
-  min-width: 0;
-  padding: var(--space-2-5) var(--space-0-5);
-}
-.customer-row__body {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-}
-.customer-row__name {
-  overflow: hidden;
-  color: var(--color-ink);
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 20px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.customer-row__self {
-  color: var(--color-muted);
-  font-weight: 600;
-}
-.customer-row__meta {
-  color: var(--color-muted);
-  font-size: 12px;
-}
-.customer-row__balance {
-  margin-top: 1px;
-  color: var(--color-ink);
-  font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.customer-row__balance.is-debt {
-  color: var(--color-negative);
-}
-.customer-row__balance.is-paid {
-  color: var(--color-positive);
-}
-.customer-actions {
-  display: flex;
-  flex: 0 0 auto;
-  gap: var(--space-1-5);
-}
-.customer-actions > .btn-icon {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-color: var(--color-accent-line);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
-}
-.customer-actions > .btn-secondary {
-  border-color: var(--color-line);
-  background: transparent;
-  color: var(--color-ink-soft);
-}
-@media (pointer: coarse) {
-  .customer-row {
-    padding-block: var(--space-3);
-  }
-}
-</style>
