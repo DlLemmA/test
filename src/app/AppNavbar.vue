@@ -69,7 +69,7 @@ const activeIndex = computed(() => {
   left: max(12px, env(safe-area-inset-left, 0px));
   right: max(12px, env(safe-area-inset-right, 0px));
   bottom: max(10px, env(safe-area-inset-bottom, 0px));
-  z-index: 30;
+  z-index: var(--z-nav);
   max-width: 42rem;
   margin-inline: auto;
   /* Safari repaints a fixed backdrop-filter layer while the page scrolls.
@@ -105,7 +105,7 @@ const activeIndex = computed(() => {
    tap-target repaint that came from restyling the active anchor itself. */
 .bottombar-active {
   position: absolute;
-  z-index: 0;
+  z-index: var(--z-base);
   top: 6px;
   bottom: 6px;
   left: 8px;
@@ -126,7 +126,7 @@ const activeIndex = computed(() => {
 }
 .bottombar-item {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-raised);
   flex: 1;
   display: flex;
   flex-direction: column;

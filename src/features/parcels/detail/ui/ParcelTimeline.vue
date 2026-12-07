@@ -51,7 +51,7 @@ const steps = computed(() => parcelTimeline(props.parcel));
   border-left: 1px dotted var(--color-line-strong);
 }
 .status-rail__dot {
-  z-index: 1;
+  z-index: var(--z-raised);
   flex: none;
   width: 11px;
   height: 11px;

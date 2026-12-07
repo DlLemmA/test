@@ -54,7 +54,7 @@ async function signOutAndReset(): Promise<void> {
 .app-header {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: var(--z-header);
   display: flex;
   align-items: center;
   justify-content: space-between;

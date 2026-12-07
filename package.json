@@ -12,6 +12,7 @@
     "coverage": "vitest run --coverage",
     "lint": "oxlint .",
     "lint:fix": "oxlint . --fix",
+    "check:tokens": "node scripts/check-tokens.mjs",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "precommit": "lint-staged",

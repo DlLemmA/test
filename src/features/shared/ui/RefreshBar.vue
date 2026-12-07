@@ -6,7 +6,7 @@
 /* Refetch progress is an overlay: it must not add height or move the scroller. */
 .detail-refresh-bar {
   position: fixed;
-  z-index: 40;
+  z-index: var(--z-drawer);
   inset-block-start: 0;
   inset-inline: 0;
   block-size: 2px;

@@ -1,0 +1,695 @@
+/* Receive flow — full-screen scanner with per-track ticket.
+   Scoped to the receiving feature; imported from ReceiveFlowDialog.vue so the
+   styles only ship with the flow. */
+
+/* === Receive flow — full-screen scanner with per-track ticket === */
+.rf-dialog[open] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--color-night);
+  color: #fff8fa;
+  overscroll-behavior: contain;
+}
+.rf-dialog::backdrop {
+  background: rgb(27 15 25 / 0.68);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.rf {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+}
+.rf-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+  background: rgb(27 15 25 / 0.8);
+}
+.rf-icon-btn {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.12);
+  color: var(--color-paper);
+}
+.rf-heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.rf-heading b {
+  font-size: 15px;
+}
+#rfProgress {
+  font-size: 12px;
+  color: #e9c6d6;
+  font-variant-numeric: tabular-nums;
+}
+.rf-top-action {
+  flex: none;
+  min-height: 44px;
+  padding: 10px 8px;
+  background: transparent;
+  color: var(--color-accent-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+.rf-progress-track {
+  flex: none;
+  height: 3px;
+  background: rgb(255 255 255 / 0.14);
+}
+#rfProgressBar {
+  height: 100%;
+  width: 0;
+  background: var(--color-accent);
+  box-shadow: 0 0 10px rgb(216 27 96 / 0.7);
+}
+.rf-flow-error {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--color-negative);
+  color: #fff;
+  font-size: 13px;
+}
+.rf-flow-error button {
+  min-block-size: 44px;
+  padding: 8px 10px;
+  border: 1px solid rgb(255 255 255 / 0.6);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+}
+.rf-flow-error[hidden] {
+  display: none;
+}
+/* The dialog is in the top layer, so toasts render behind it. Mirror the
+   notification inside the flow where it is actually visible. */
+.rf-inline-notice {
+  flex: none;
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  background: var(--color-positive);
+  color: #fff;
+}
+.rf-inline-notice--info {
+  background: var(--color-accent-strong);
+}
+.rf-inline-notice--warn {
+  background: var(--color-warning);
+  color: #1b0f19;
+}
+.rf-inline-notice--error {
+  background: var(--color-negative);
+}
+.rf-camera {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #000;
+}
+#rfVideo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rf-reticle {
+  position: absolute;
+  /* Sized so the whole frame stays visible above the sheet on a 390pt phone. */
+  width: min(62vw, 240px);
+  max-width: calc(100% - 24px);
+  aspect-ratio: 1;
+  border: 2px solid rgb(255 228 239 / 0.92);
+  border-radius: var(--radius-2xl);
+  box-shadow:
+    0 0 0 9999px rgb(27 15 25 / 0.42),
+    inset 0 0 24px rgb(216 27 96 / 0.18);
+  pointer-events: none;
+}
+.rf-hint {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: rgb(27 15 25 / 0.74);
+  color: #fff8fa;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.rf-last {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #f3ccdc;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+/* Scan feedback is visible and audible — navigator.vibrate is a no-op on iOS. */
+.rf-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: rgb(15 123 90 / 0.38);
+}
+.rf-flash.is-unknown {
+  background: rgb(180 35 24 / 0.32);
+}
+.rf-flash.is-found,
+.rf-flash.is-unknown {
+  opacity: 0.7;
+}
+@keyframes rf-scan-flash {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rf-flash.is-found,
+  .rf-flash.is-unknown {
+    animation: rf-scan-flash var(--motion-flash) var(--ease-standard);
+  }
+}
+
+.rf-sheet {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 0 -12px 32px rgb(27 15 25 / 0.42);
+}
+/* The content scrolls; the primary action stays reachable under the thumb. */
+.rf-sheet__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+.rf-sheet__footer {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 16px calc(6px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-line);
+  background: var(--color-paper);
+}
+/* The camera owns the free space while scanning; every other step is a page. */
+.rf-sheet--scanning {
+  flex: 0 1 auto;
+  margin-top: auto;
+  max-height: min(45dvh, 420px);
+}
+.rf-grab {
+  flex: none;
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 2px;
+  border-radius: 3px;
+  background: var(--color-line-strong);
+}
+.rf-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.rf-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-ink-soft);
+}
+.rf-shipping {
+  padding-top: 8px;
+  border-top: 1px solid var(--color-line);
+}
+.rf-note,
+.rf-keyhint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.rf-keyhint {
+  text-align: center;
+}
+.rf-ticket-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rf-pill {
+  flex: none;
+  padding: 5px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-size: 11px;
+  font-weight: 700;
+}
+.rf-ticket-customer {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--color-ink-soft);
+}
+.rf-ticket-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.rf-track {
+  padding: 8px 10px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-wash);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.rf-scan-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  background: #e6f5ed;
+  color: var(--color-positive);
+  font-size: 13px;
+  font-weight: 700;
+}
+.rf-scan-status__icon {
+  display: inline-flex;
+  flex: none;
+}
+.rf-scan-status svg {
+  width: 16px;
+  height: 16px;
+}
+.rf-carried {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-accent-line);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-size: 13px;
+  font-weight: 600;
+}
+.rf-siblings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-paper);
+  color: var(--color-ink-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.rf-chip.is-done {
+  background: #e6f5ed;
+  color: var(--color-positive);
+}
+.rf-chip.is-current {
+  background: var(--color-accent);
+  color: #fff;
+}
+.rf-weight-form,
+.rf-manual-form,
+.rf-prescan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+.rf-prescan {
+  gap: 6px;
+}
+.rf-prescan-input {
+  min-height: 52px;
+  padding-block: 4px;
+  font-size: 24px;
+}
+/* Kept mounted so a tap can focus it before the scanning screen renders. */
+.rf-prescan--parked {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.rf-weight-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink-soft);
+}
+.rf-weight-input {
+  width: 100%;
+  min-height: 64px;
+  padding: 6px 12px;
+  border: 2px solid var(--color-line-strong);
+  border-radius: var(--radius-xl);
+  background: #fff;
+  color: var(--color-ink);
+  font-size: 28px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.rf-primary,
+.rf-secondary {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-radius: var(--radius-xl);
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.rf-primary {
+  background: var(--color-accent);
+  color: #fff;
+}
+.rf-primary:active {
+  background: var(--color-accent-strong);
+}
+.rf-primary:disabled {
+  background: var(--color-line-strong);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+.rf-secondary {
+  min-height: 48px;
+  border: 1px solid var(--color-accent-line);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+}
+.rf-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.rf-link {
+  min-height: 44px;
+  padding: 8px;
+  background: transparent;
+  color: var(--color-accent-strong);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rf-error {
+  margin: 0;
+  color: var(--color-negative);
+  font-size: 13px;
+  font-weight: 600;
+}
+.rf-warn {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: #fff7e8;
+  color: var(--color-warning);
+  font-size: 13px;
+}
+.rf-search,
+.rf-scanbar input {
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  color: var(--color-ink);
+  font-size: 16px;
+}
+.rf-scanbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rf-scanbar input {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 12px;
+}
+.rf-send {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-lg);
+  background: var(--color-accent);
+  color: #fff;
+}
+.rf-scan-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rf-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rf-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-accent-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-wash);
+  color: var(--color-ink);
+  text-align: left;
+}
+.rf-choice span {
+  font-size: 12px;
+  color: var(--color-ink-soft);
+}
+.rf-manual-item {
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-paper);
+}
+.rf-manual-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.rf-manual-name span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-ink-soft);
+}
+.rf-manual-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+.rf-manual-track {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-ink-soft);
+}
+.rf-manual-weight {
+  width: 88px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: #fff;
+  color: var(--color-ink);
+  font-size: 16px;
+  text-align: right;
+}
+.rf-manual-actions {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 44px;
+}
+.rf-manual-actions .rf-link {
+  min-height: 44px;
+  padding: 8px;
+  font-size: 13px;
+}
+.rf-lost-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+  min-block-size: 32px;
+  color: var(--color-negative);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rf-lost-check--button {
+  justify-content: center;
+  min-block-size: 48px;
+  border: 1px solid var(--color-accent-line);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  font-size: 13px;
+}
+.rf-lost-check--button:has(input:checked) {
+  background: var(--color-accent-wash);
+}
+.rf-manual-actions .rf-lost-check {
+  justify-content: flex-start;
+  min-block-size: 32px;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+}
+:is(.rf-weight-input, .rf-search, .rf-scanbar input, .rf-manual-weight)[aria-invalid="true"] {
+  border-color: var(--color-negative);
+  background: #fff0f0;
+}
+:is(
+  .rf-primary,
+  .rf-secondary,
+  .rf-icon-btn,
+  .rf-link,
+  .rf-send,
+  .rf-chip,
+  .rf-choice
+):focus-visible,
+:is(.rf-weight-input, .rf-search, .rf-scanbar input, .rf-manual-weight):focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.visually-hidden,
+.sr-only {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rf-primary,
+  .rf-secondary,
+  .rf-icon-btn,
+  .rf-send,
+  .rf-chip,
+  .rf-choice {
+    transition:
+      transform var(--motion-fast) var(--ease-standard),
+      background-color var(--motion-fast) var(--ease-standard);
+  }
+  .rf-primary:active,
+  .rf-secondary:active,
+  .rf-icon-btn:active,
+  .rf-send:active,
+  .rf-chip:active,
+  .rf-choice:active {
+    transform: scale(0.98);
+  }
+}
+@media (forced-colors: active) {
+  .rf-dialog[open] {
+    background: Canvas;
+    color: CanvasText;
+  }
+  .rf-primary {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  .rf-reticle {
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+}

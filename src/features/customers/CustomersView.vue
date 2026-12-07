@@ -194,7 +194,7 @@ function onOpen(event: MouseEvent, customerId: number): void {
   display: block;
   position: sticky;
   top: 0;
-  z-index: 5;
+  z-index: var(--z-sticky);
   margin: 8px -1rem 0;
   padding: 8px 1rem 10px;
   background: var(--color-canvas);

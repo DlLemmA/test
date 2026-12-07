@@ -115,7 +115,7 @@ function body(): string {
   border: 1px solid var(--color-line);
   border-left: 3px solid var(--color-negative);
   border-radius: 12px;
-  background: var(--color-red-50);
+  background: var(--color-negative-wash);
   text-align: left;
 }
 .screen-state__icon {

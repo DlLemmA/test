@@ -1,0 +1,312 @@
+/* Primitives — buttons, fields, surfaces, chips and feedback.
+   Page-specific layout stays in style.css; the receive flow owns its own
+   stylesheet next to the feature. */
+
+/* === Tailwind component overrides === */
+@layer components {
+  /* Buttons */
+  .btn-secondary {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+  }
+  .btn-secondary:active {
+    background: var(--color-accent-line);
+  }
+
+  .btn-danger {
+    background: var(--color-negative-wash);
+    color: var(--color-negative);
+  }
+  .btn-danger:active {
+    background: var(--color-negative-soft);
+  }
+
+  .btn-danger-solid {
+    background: var(--color-negative);
+    color: #fff;
+  }
+  .btn-danger-solid:active {
+    background: var(--color-negative-strong);
+  }
+
+  .btn-primary {
+    background: var(--color-accent);
+    color: #fff;
+  }
+  .btn-primary:active {
+    background: var(--color-accent-strong);
+  }
+
+  .btn-icon {
+    @apply p-2 w-11 h-11 rounded-xl flex items-center justify-center;
+  }
+  .btn-icon .icon {
+    @apply w-5 h-5;
+  }
+
+  /* Section — quiet white sheet on a neutral canvas */
+  .section {
+    @apply mb-0;
+    background: var(--color-paper);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    padding: 2px 14px 8px;
+  }
+  .section .section {
+    border: 0;
+    border-top: 1px solid var(--color-line);
+    border-radius: 0;
+    padding: 10px 0 0;
+    box-shadow: none;
+  }
+  /* Form fields */
+  label {
+    @apply block text-sm text-slate-600 font-semibold mb-1;
+  }
+  input,
+  select,
+  textarea {
+    @apply w-full border border-slate-300 rounded-xl px-3 py-2.5 bg-white text-slate-900 min-w-0;
+    /* iOS Safari zooms the page on focus when a field is smaller than 16px. */
+    font-size: 16px;
+  }
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px var(--color-accent-soft);
+  }
+
+  /* Item row */
+  .item {
+    @apply pt-3 pb-3 border-t;
+    border-color: var(--color-line);
+  }
+  .item:first-child {
+    @apply border-t-0;
+  }
+  .actions {
+    @apply flex items-center gap-2 flex-wrap;
+  }
+  .small {
+    @apply text-sm;
+  }
+  .muted {
+    color: var(--color-muted);
+  }
+
+  /* Empty state — quiet ledger copy, not a card */
+  .empty {
+    @apply text-slate-500;
+  }
+}
+
+/* === Interaction feedback — one physical response for every action === */
+@layer components {
+  :where(
+    .btn-primary,
+    .btn-secondary,
+    .btn-danger,
+    .btn-danger-solid,
+    .btn-icon,
+    .text-btn,
+    .header-btn,
+    .bottombar-item,
+    .entry-menu__trigger,
+    .item-search__filter,
+    .payment-bullet,
+    .customer-combo__option,
+    .batch-add__mode,
+    .entry-menu__list button
+  ) {
+    transition:
+      background-color var(--motion-base) var(--ease-standard),
+      border-color var(--motion-base) var(--ease-standard),
+      color var(--motion-base) var(--ease-standard),
+      box-shadow var(--motion-base) var(--ease-standard);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-accent-strong);
+    box-shadow: 0 4px 12px rgb(216 27 96 / 0.18);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--color-accent-line);
+  }
+  .text-btn:hover {
+    background: var(--color-accent-wash);
+    color: var(--color-accent-strong);
+  }
+  .entry-menu__trigger:hover {
+    border-color: var(--color-accent-line);
+    background: var(--color-accent-wash);
+    color: var(--color-accent-strong);
+  }
+  .parcel-entry__actions > .btn-icon:hover {
+    background: var(--color-accent-soft);
+    box-shadow: 0 2px 8px rgb(216 27 96 / 0.12);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(.btn-primary, .btn-secondary, .btn-icon):not(:disabled):active {
+    scale: 0.98;
+  }
+}
+
+/* --- Shared page head — editorial, no dashboard tiles --- */
+.page-head {
+  padding: 10px 2px 0;
+}
+.page-head h1,
+.detail-hero h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.page-head__note {
+  margin: 3px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+/* --- Empty states --- */
+.empty {
+  padding: 12px 2px;
+  border-top: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-size: 13px;
+  text-align: left;
+}
+
+/* Errors live next to the field or action that caused them. */
+.field-error,
+.inline-error {
+  color: var(--color-negative);
+  font-size: 13px;
+  font-weight: 600;
+}
+.inline-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-negative);
+  border-radius: var(--radius-md);
+  background: var(--color-negative-wash);
+}
+.inline-error .text-btn {
+  min-block-size: 44px;
+  color: var(--color-negative);
+}
+.inline-error:focus-visible,
+.field-error:focus-visible,
+.rf-flow-error:focus-visible {
+  outline: 2px solid var(--color-negative);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   From src/app/toast.css — toasts
+   ============================================================ */
+/* Above the dock, never over the masthead or Dynamic Island. */
+#toastContainer {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-toast);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast-viewport {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 360px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.625rem 1rem;
+  border-left: 4px solid rgb(255 255 255 / 0.35);
+  border-radius: 0.75rem;
+  box-shadow: 0 8px 24px rgb(42 29 39 / 0.22);
+  color: white;
+  font-size: 14px;
+  font-weight: 500;
+  pointer-events: auto;
+}
+
+.toast[data-toast-type="error"] {
+  background: var(--color-negative);
+}
+
+.toast[data-toast-type="warn"] {
+  background: var(--color-warning);
+}
+
+.toast[data-toast-type="info"],
+.toast[data-toast-type="success"] {
+  background: var(--color-positive);
+}
+
+.toast__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+}
+.toast__icon .icon {
+  inline-size: 18px;
+  block-size: 18px;
+  vertical-align: middle;
+}
+.toast__message {
+  min-width: 0;
+}
+
+.toast-action {
+  flex: none;
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border: 1px solid rgb(255 255 255 / 0.5);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@keyframes toast-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: toast-slide-in var(--motion-enter) var(--ease-standard);
+  }
+}

@@ -5,6 +5,8 @@ import { I, byn, kg, t } from "@/core/utils";
 import { ITEM_FORMS, TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { useReceivingFlow, type ReceivingStore } from "../useReceivingFlow";
 import type { Scanner } from "../adapters/scanner";
+// oxlint-disable-next-line import/no-unassigned-import
+import "./receiveFlow.css";
 
 const props = defineProps<{
   parcelId: number;

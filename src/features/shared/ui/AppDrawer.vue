@@ -71,7 +71,7 @@ function onOpenAutoFocus(event: Event): void {
 .app-drawer-overlay {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: var(--z-drawer);
   background: rgb(42 29 39 / 0.45);
 }
 
@@ -90,7 +90,7 @@ function onOpenAutoFocus(event: Event): void {
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 50;
+  z-index: var(--z-overlay);
   width: 100%;
   max-width: 620px;
   max-height: 92dvh;

@@ -1,173 +1,6 @@
-/* Tailwind v4 */
 @import "tailwindcss";
-
-/* IBM Plex, woff2 only. Explicit ranges keep Latin and Cyrillic in one face. */
-@font-face {
-  font-family: "IBM Plex Sans";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400;
-  src: url("@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "IBM Plex Sans";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400;
-  src: url("@fontsource/ibm-plex-sans/files/ibm-plex-sans-cyrillic-400-normal.woff2")
-    format("woff2");
-  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
-}
-@font-face {
-  font-family: "IBM Plex Sans";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 500;
-  src: url("@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2") format("woff2");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "IBM Plex Sans";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 500;
-  src: url("@fontsource/ibm-plex-sans/files/ibm-plex-sans-cyrillic-500-normal.woff2")
-    format("woff2");
-  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
-}
-@font-face {
-  font-family: "IBM Plex Sans";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 600;
-  src: url("@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "IBM Plex Sans";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 600;
-  src: url("@fontsource/ibm-plex-sans/files/ibm-plex-sans-cyrillic-600-normal.woff2")
-    format("woff2");
-  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
-}
-@font-face {
-  font-family: "IBM Plex Sans";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 700;
-  src: url("@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2") format("woff2");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "IBM Plex Sans";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 700;
-  src: url("@fontsource/ibm-plex-sans/files/ibm-plex-sans-cyrillic-700-normal.woff2")
-    format("woff2");
-  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400;
-  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400;
-  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-cyrillic-400-normal.woff2")
-    format("woff2");
-  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 600;
-  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 600;
-  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-cyrillic-600-normal.woff2")
-    format("woff2");
-  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 700;
-  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-700-normal.woff2") format("woff2");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 700;
-  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-cyrillic-700-normal.woff2")
-    format("woff2");
-  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
-}
-
-@theme {
-  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  /* Neutral paper first. Pink is a signal color, never a page background. */
-  --color-paper: #fdfbf6;
-  --color-canvas: #f7f4ed;
-  --color-ink: #20242c;
-  --color-ink-soft: #4a5261;
-  --color-muted: #626a78;
-  --color-night: #17151c;
-  --color-line: #e7e2d6;
-  --color-line-strong: #d8d1c1;
-  --color-accent: #d81b60;
-  --color-accent-strong: #9d1450;
-  --color-accent-soft: #ffe4ef;
-  --color-accent-wash: #fff4f8;
-  --color-accent-line: #f3ccdc;
-  --color-positive: #0f7b5a;
-  --color-warning: #92400e;
-  --color-negative: #b42318;
-  --color-slate-50: #f8f8f7;
-  --color-slate-100: #f2f2f0;
-  --color-slate-200: #e8e8e4;
-  --color-slate-300: #d7d7d1;
-  --color-slate-500: #626a78;
-  --color-slate-600: #5f6775;
-  --color-slate-900: #20242c;
-  --color-red-50: #fff0f0;
-  --color-red-600: #b42318;
-  --color-red-700: #8a1a11;
-}
+@import "./tokens.css";
+@import "./primitives.css";
 
 /* === Base reset & typography === */
 @layer base {
@@ -225,157 +58,6 @@
   }
 }
 
-/* === Tailwind component overrides === */
-@layer components {
-  /* Buttons */
-  .btn-secondary {
-    background: var(--color-accent-soft);
-    color: var(--color-accent-strong);
-  }
-  .btn-secondary:active {
-    background: var(--color-accent-line);
-  }
-
-  .btn-danger {
-    @apply bg-red-50 text-red-600;
-  }
-  .btn-danger:active {
-    @apply bg-red-100;
-  }
-
-  .btn-danger-solid {
-    @apply bg-red-600 text-white;
-  }
-  .btn-danger-solid:active {
-    @apply bg-red-700;
-  }
-
-  .btn-primary {
-    background: var(--color-accent);
-    color: #fff;
-  }
-  .btn-primary:active {
-    background: var(--color-accent-strong);
-  }
-
-  .btn-icon {
-    @apply p-2 w-11 h-11 rounded-xl flex items-center justify-center;
-  }
-  .btn-icon .icon {
-    @apply w-5 h-5;
-  }
-
-  /* Section — quiet white sheet on a neutral canvas */
-  .section {
-    @apply mb-0;
-    background: var(--color-paper);
-    border: 1px solid var(--color-line);
-    border-radius: 12px;
-    padding: 2px 14px 8px;
-  }
-  .section .section {
-    border: 0;
-    border-top: 1px solid var(--color-line);
-    border-radius: 0;
-    padding: 10px 0 0;
-    box-shadow: none;
-  }
-  /* Form fields */
-  label {
-    @apply block text-sm text-slate-600 font-semibold mb-1;
-  }
-  input,
-  select,
-  textarea {
-    @apply w-full border border-slate-300 rounded-xl px-3 py-2.5 bg-white text-slate-900 min-w-0;
-    /* iOS Safari zooms the page on focus when a field is smaller than 16px. */
-    font-size: 16px;
-  }
-  input:focus,
-  select:focus,
-  textarea:focus {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent-soft);
-  }
-
-  /* Item row */
-  .item {
-    @apply pt-3 pb-3 border-t;
-    border-color: var(--color-line);
-  }
-  .item:first-child {
-    @apply border-t-0;
-  }
-  .actions {
-    @apply flex items-center gap-2 flex-wrap;
-  }
-  .small {
-    @apply text-sm;
-  }
-  .muted {
-    color: var(--color-muted);
-  }
-
-  /* Empty state — quiet ledger copy, not a card */
-  .empty {
-    @apply text-slate-500;
-  }
-}
-
-/* === Interaction feedback — one physical response for every action === */
-@layer components {
-  :where(
-    .btn-primary,
-    .btn-secondary,
-    .btn-danger,
-    .btn-danger-solid,
-    .btn-icon,
-    .text-btn,
-    .header-btn,
-    .bottombar-item,
-    .entry-menu__trigger,
-    .item-search__filter,
-    .payment-bullet,
-    .customer-combo__option,
-    .batch-add__mode,
-    .entry-menu__list button
-  ) {
-    transition:
-      background-color 150ms ease-out,
-      border-color 150ms ease-out,
-      color 150ms ease-out,
-      box-shadow 150ms ease-out;
-  }
-
-  .btn-primary:hover:not(:disabled) {
-    background: var(--color-accent-strong);
-    box-shadow: 0 4px 12px rgb(216 27 96 / 0.18);
-  }
-  .btn-secondary:hover:not(:disabled) {
-    background: var(--color-accent-line);
-  }
-  .text-btn:hover {
-    background: var(--color-accent-wash);
-    color: var(--color-accent-strong);
-  }
-  .entry-menu__trigger:hover {
-    border-color: var(--color-accent-line);
-    background: var(--color-accent-wash);
-    color: var(--color-accent-strong);
-  }
-  .parcel-entry__actions > .btn-icon:hover {
-    background: var(--color-accent-soft);
-    box-shadow: 0 2px 8px rgb(216 27 96 / 0.12);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :where(.btn-primary, .btn-secondary, .btn-icon):not(:disabled):active {
-    scale: 0.98;
-  }
-}
-
 /* === Route motion — the page moves, the header and dock stay put === */
 ::view-transition-group(panel-root),
 ::view-transition-old(panel-root),
@@ -398,8 +80,8 @@
 ::view-transition-group(customer-facts),
 ::view-transition-old(customer-facts),
 ::view-transition-new(customer-facts) {
-  animation-duration: 260ms;
-  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-page);
 }
 
 /* Only the marked row/hero elements morph. Directional slide animations
@@ -409,8 +91,8 @@
 .panel-tab-enter-active,
 .panel-tab-leave-active {
   transition:
-    opacity 120ms ease,
-    transform 120ms ease;
+    opacity var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
 }
 .panel-tab-enter-from {
   opacity: 0;
@@ -441,169 +123,14 @@
    Neutral paper underneath; pink only marks status and action.
    ============================================================ */
 
-/* --- Shared page head — editorial, no dashboard tiles --- */
-.page-head {
-  padding: 10px 2px 0;
-}
-.page-head h1,
-.detail-hero h1 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-}
-.page-head__note {
-  margin: 3px 0 0;
-  color: var(--color-muted);
-  font-size: 13px;
-}
-
 /* === Misc === */
 [hidden] {
   display: none !important;
 }
 
-/* --- Empty states --- */
-.empty {
-  padding: 12px 2px;
-  border-top: 1px solid var(--color-line);
-  color: var(--color-muted);
-  font-size: 13px;
-  text-align: left;
-}
-
-/* Errors live next to the field or action that caused them. */
-.field-error,
-.inline-error {
-  color: var(--color-negative);
-  font-size: 13px;
-  font-weight: 600;
-}
-.inline-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-negative);
-  border-radius: 10px;
-  background: var(--color-red-50);
-}
-.inline-error .text-btn {
-  min-block-size: 44px;
-  color: var(--color-negative);
-}
-.inline-error:focus-visible,
-.field-error:focus-visible,
-.rf-flow-error:focus-visible {
-  outline: 2px solid var(--color-negative);
-  outline-offset: 2px;
-}
-
 /* ============================================================
    From src/app/app.css — app shell
    ============================================================ */
-/* ============================================================
-   From src/app/toast.css — toasts
-   ============================================================ */
-/* Above the dock, never over the masthead or Dynamic Island. */
-#toastContainer {
-  position: fixed;
-  left: max(12px, env(safe-area-inset-left, 0px));
-  right: max(12px, env(safe-area-inset-right, 0px));
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-  z-index: 60;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.toast-viewport {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  max-width: 360px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  pointer-events: none;
-}
-
-.toast {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.625rem 1rem;
-  border-left: 4px solid rgb(255 255 255 / 0.35);
-  border-radius: 0.75rem;
-  box-shadow: 0 8px 24px rgb(42 29 39 / 0.22);
-  color: white;
-  font-size: 14px;
-  font-weight: 500;
-  pointer-events: auto;
-}
-
-.toast[data-toast-type="error"] {
-  background: var(--color-negative);
-}
-
-.toast[data-toast-type="warn"] {
-  background: var(--color-warning);
-}
-
-.toast[data-toast-type="info"],
-.toast[data-toast-type="success"] {
-  background: var(--color-positive);
-}
-
-.toast__icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  inline-size: 18px;
-  block-size: 18px;
-}
-.toast__icon .icon {
-  inline-size: 18px;
-  block-size: 18px;
-  vertical-align: middle;
-}
-.toast__message {
-  min-width: 0;
-}
-
-.toast-action {
-  flex: none;
-  min-block-size: 44px;
-  padding: 8px 12px;
-  border: 1px solid rgb(255 255 255 / 0.5);
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-@keyframes toast-slide-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .toast {
-    animation: toast-slide-in 180ms ease-out;
-  }
-}
 
 /* ============================================================
    Shared drawer chrome — the sheet itself lives in AppDrawer.vue
@@ -731,7 +258,7 @@
   height: 44px;
   padding: 0;
   border: 1px solid var(--color-line);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-ink-soft);
   cursor: pointer;
@@ -740,11 +267,11 @@
   letter-spacing: 1px;
 }
 .entry-menu__list {
-  z-index: 20;
+  z-index: var(--z-menu);
   min-width: 172px;
   padding: 6px;
   border: 1px solid var(--color-line);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--color-paper);
   box-shadow: 0 12px 32px rgb(32 36 44 / 0.12);
 }
@@ -756,7 +283,7 @@
   min-block-size: 44px;
   padding: 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-ink);
   cursor: pointer;
@@ -814,14 +341,14 @@ select.picker__control {
 }
 .customer-combo__list {
   position: absolute;
-  z-index: 20;
+  z-index: var(--z-menu);
   inset-inline: 0;
   top: calc(100% - 6px);
   max-height: 220px;
   overflow-y: auto;
   padding: 4px;
   border: 1px solid var(--color-line-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--color-paper);
   box-shadow: 0 8px 24px rgb(42 29 39 / 0.12);
 }
@@ -834,7 +361,7 @@ select.picker__control {
   min-block-size: 40px;
   padding: 8px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -854,7 +381,7 @@ select.picker__control {
   margin-top: 4px;
   padding-top: 10px;
   border-top: 1px solid var(--color-line);
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
   color: var(--color-accent-strong);
 }
 .customer-combo__empty {
@@ -918,7 +445,7 @@ select.picker__control {
   min-block-size: 44px;
   padding: 6px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-muted);
   font-size: 13px;
@@ -1003,13 +530,13 @@ select.picker__control {
 .customer-mark--box {
   inline-size: 30px;
   block-size: 30px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
 }
 .customer-mark--list {
   inline-size: 28px;
   block-size: 28px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
 }
 /* The price base is shared with the batch-review rows; only item-row states
@@ -1028,701 +555,6 @@ select.picker__control {
 @media (max-width: 360px) {
   .detail-hero {
     grid-template-columns: max-content minmax(0, 1fr);
-  }
-}
-
-/* ============================================================
-   From src/features/parcels/ui/receiveFlow.css — receive flow
-   ============================================================ */
-/* === Receive flow — full-screen scanner with per-track ticket === */
-.rf-dialog[open] {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  max-width: none;
-  height: 100dvh;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  background: var(--color-night);
-  color: #fff8fa;
-  overscroll-behavior: contain;
-}
-.rf-dialog::backdrop {
-  background: rgb(27 15 25 / 0.68);
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-.rf {
-  display: flex;
-  flex-direction: column;
-  height: 100dvh;
-  min-height: 0;
-}
-.rf-topbar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
-  background: rgb(27 15 25 / 0.8);
-}
-.rf-icon-btn {
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.12);
-  color: var(--color-paper);
-}
-.rf-heading {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-}
-.rf-heading b {
-  font-size: 15px;
-}
-#rfProgress {
-  font-size: 12px;
-  color: #e9c6d6;
-  font-variant-numeric: tabular-nums;
-}
-.rf-top-action {
-  flex: none;
-  min-height: 44px;
-  padding: 10px 8px;
-  background: transparent;
-  color: var(--color-accent-soft);
-  font-size: 13px;
-  font-weight: 600;
-}
-.rf-progress-track {
-  flex: none;
-  height: 3px;
-  background: rgb(255 255 255 / 0.14);
-}
-#rfProgressBar {
-  height: 100%;
-  width: 0;
-  background: var(--color-accent);
-  box-shadow: 0 0 10px rgb(216 27 96 / 0.7);
-}
-.rf-flow-error {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 14px;
-  background: var(--color-negative);
-  color: #fff;
-  font-size: 13px;
-}
-.rf-flow-error button {
-  min-block-size: 44px;
-  padding: 8px 10px;
-  border: 1px solid rgb(255 255 255 / 0.6);
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 700;
-}
-.rf-flow-error[hidden] {
-  display: none;
-}
-/* The dialog is in the top layer, so toasts render behind it. Mirror the
-   notification inside the flow where it is actually visible. */
-.rf-inline-notice {
-  flex: none;
-  padding: 9px 14px;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: center;
-  background: var(--color-positive);
-  color: #fff;
-}
-.rf-inline-notice--info {
-  background: var(--color-accent-strong);
-}
-.rf-inline-notice--warn {
-  background: var(--color-warning);
-  color: #1b0f19;
-}
-.rf-inline-notice--error {
-  background: var(--color-negative);
-}
-.rf-camera {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: #000;
-}
-#rfVideo {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.rf-reticle {
-  position: absolute;
-  /* Sized so the whole frame stays visible above the sheet on a 390pt phone. */
-  width: min(62vw, 240px);
-  max-width: calc(100% - 24px);
-  aspect-ratio: 1;
-  border: 2px solid rgb(255 228 239 / 0.92);
-  border-radius: 24px;
-  box-shadow:
-    0 0 0 9999px rgb(27 15 25 / 0.42),
-    inset 0 0 24px rgb(216 27 96 / 0.18);
-  pointer-events: none;
-}
-.rf-hint {
-  position: absolute;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  margin: 0;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgb(27 15 25 / 0.74);
-  color: #fff8fa;
-  font-size: 13px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.rf-last {
-  position: absolute;
-  bottom: 12px;
-  left: 12px;
-  right: 12px;
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: #f3ccdc;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-}
-/* Scan feedback is visible and audible — navigator.vibrate is a no-op on iOS. */
-.rf-flash {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-  background: rgb(15 123 90 / 0.38);
-}
-.rf-flash.is-unknown {
-  background: rgb(180 35 24 / 0.32);
-}
-.rf-flash.is-found,
-.rf-flash.is-unknown {
-  opacity: 0.7;
-}
-@keyframes rf-scan-flash {
-  0% {
-    opacity: 0;
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .rf-flash.is-found,
-  .rf-flash.is-unknown {
-    animation: rf-scan-flash 320ms ease-out;
-  }
-}
-
-.rf-sheet {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  border-radius: 22px 22px 0 0;
-  background: var(--color-paper);
-  color: var(--color-ink);
-  box-shadow: 0 -12px 32px rgb(27 15 25 / 0.42);
-}
-/* The content scrolls; the primary action stays reachable under the thumb. */
-.rf-sheet__scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 6px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-}
-.rf-sheet__footer {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 16px calc(6px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--color-line);
-  background: var(--color-paper);
-}
-/* The camera owns the free space while scanning; every other step is a page. */
-.rf-sheet--scanning {
-  flex: 0 1 auto;
-  margin-top: auto;
-  max-height: min(45dvh, 420px);
-}
-.rf-grab {
-  flex: none;
-  width: 40px;
-  height: 5px;
-  margin: 0 auto 2px;
-  border-radius: 3px;
-  background: var(--color-line-strong);
-}
-.rf-title {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-}
-.rf-sub {
-  margin: 0;
-  font-size: 13px;
-  color: var(--color-ink-soft);
-}
-.rf-shipping {
-  padding-top: 8px;
-  border-top: 1px solid var(--color-line);
-}
-.rf-note,
-.rf-keyhint {
-  margin: 0;
-  font-size: 12px;
-  color: var(--color-muted);
-}
-.rf-keyhint {
-  text-align: center;
-}
-.rf-ticket-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.rf-pill {
-  flex: none;
-  padding: 5px 9px;
-  border-radius: 999px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
-  font-size: 11px;
-  font-weight: 700;
-}
-.rf-ticket-customer {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--color-ink-soft);
-}
-.rf-ticket-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-.rf-track {
-  padding: 8px 10px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 10px;
-  background: var(--color-accent-wash);
-  color: var(--color-ink);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.rf-scan-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 7px 10px;
-  border-radius: 10px;
-  background: #e6f5ed;
-  color: var(--color-positive);
-  font-size: 13px;
-  font-weight: 700;
-}
-.rf-scan-status__icon {
-  display: inline-flex;
-  flex: none;
-}
-.rf-scan-status svg {
-  width: 16px;
-  height: 16px;
-}
-.rf-carried {
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--color-accent-line);
-  border-radius: 10px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
-  font-size: 13px;
-  font-weight: 600;
-}
-.rf-siblings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.rf-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: var(--color-paper);
-  color: var(--color-ink-soft);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.rf-chip.is-done {
-  background: #e6f5ed;
-  color: var(--color-positive);
-}
-.rf-chip.is-current {
-  background: var(--color-accent);
-  color: #fff;
-}
-.rf-weight-form,
-.rf-manual-form,
-.rf-prescan {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-}
-.rf-prescan {
-  gap: 6px;
-}
-.rf-prescan-input {
-  min-height: 52px;
-  padding-block: 4px;
-  font-size: 24px;
-}
-/* Kept mounted so a tap can focus it before the scanning screen renders. */
-.rf-prescan--parked {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-.rf-weight-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-ink-soft);
-}
-.rf-weight-input {
-  width: 100%;
-  min-height: 64px;
-  padding: 6px 12px;
-  border: 2px solid var(--color-line-strong);
-  border-radius: 14px;
-  background: #fff;
-  color: var(--color-ink);
-  font-size: 28px;
-  font-weight: 700;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.rf-primary,
-.rf-secondary {
-  width: 100%;
-  min-height: 52px;
-  padding: 10px 16px;
-  border-radius: 14px;
-  font-size: 15px;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.rf-primary {
-  background: var(--color-accent);
-  color: #fff;
-}
-.rf-primary:active {
-  background: var(--color-accent-strong);
-}
-.rf-primary:disabled {
-  background: var(--color-line-strong);
-  color: var(--color-muted);
-  cursor: not-allowed;
-}
-.rf-secondary {
-  min-height: 48px;
-  border: 1px solid var(--color-accent-line);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
-}
-.rf-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.rf-link {
-  min-height: 44px;
-  padding: 8px;
-  background: transparent;
-  color: var(--color-accent-strong);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.rf-error {
-  margin: 0;
-  color: var(--color-negative);
-  font-size: 13px;
-  font-weight: 600;
-}
-.rf-warn {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: #fff7e8;
-  color: var(--color-warning);
-  font-size: 13px;
-}
-.rf-search,
-.rf-scanbar input {
-  min-height: 48px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 12px;
-  background: #fff;
-  color: var(--color-ink);
-  font-size: 16px;
-}
-.rf-scanbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.rf-scanbar input {
-  flex: 1;
-  min-width: 0;
-  padding-inline: 12px;
-}
-.rf-send {
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--color-accent);
-  color: #fff;
-}
-.rf-scan-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-.rf-choices {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.rf-choice {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-height: 56px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-accent-line);
-  border-radius: 12px;
-  background: var(--color-accent-wash);
-  color: var(--color-ink);
-  text-align: left;
-}
-.rf-choice span {
-  font-size: 12px;
-  color: var(--color-ink-soft);
-}
-.rf-manual-item {
-  padding: 8px 10px;
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
-  background: var(--color-paper);
-}
-.rf-manual-name {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--color-ink);
-}
-.rf-manual-name span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--color-ink-soft);
-}
-.rf-manual-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 0;
-}
-.rf-manual-track {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--color-ink-soft);
-}
-.rf-manual-weight {
-  width: 88px;
-  min-height: 44px;
-  padding: 6px 8px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--color-ink);
-  font-size: 16px;
-  text-align: right;
-}
-.rf-manual-actions {
-  display: flex;
-  justify-content: flex-end;
-  min-height: 44px;
-}
-.rf-manual-actions .rf-link {
-  min-height: 44px;
-  padding: 8px;
-  font-size: 13px;
-}
-.rf-lost-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  align-self: center;
-  min-block-size: 32px;
-  color: var(--color-negative);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.rf-lost-check--button {
-  justify-content: center;
-  min-block-size: 48px;
-  border: 1px solid var(--color-accent-line);
-  border-radius: 10px;
-  background: var(--color-accent-soft);
-  font-size: 13px;
-}
-.rf-lost-check--button:has(input:checked) {
-  background: var(--color-accent-wash);
-}
-.rf-manual-actions .rf-lost-check {
-  justify-content: flex-start;
-  min-block-size: 32px;
-  padding: 4px;
-  border: 0;
-  background: transparent;
-}
-:is(.rf-weight-input, .rf-search, .rf-scanbar input, .rf-manual-weight)[aria-invalid="true"] {
-  border-color: var(--color-negative);
-  background: #fff0f0;
-}
-:is(
-  .rf-primary,
-  .rf-secondary,
-  .rf-icon-btn,
-  .rf-link,
-  .rf-send,
-  .rf-chip,
-  .rf-choice
-):focus-visible,
-:is(.rf-weight-input, .rf-search, .rf-scanbar input, .rf-manual-weight):focus-visible {
-  outline: 3px solid var(--color-accent);
-  outline-offset: 2px;
-}
-.visually-hidden,
-.sr-only {
-  position: absolute;
-  clip-path: inset(50%);
-  overflow: hidden;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  white-space: nowrap;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .rf-primary,
-  .rf-secondary,
-  .rf-icon-btn,
-  .rf-send,
-  .rf-chip,
-  .rf-choice {
-    transition:
-      transform 120ms ease,
-      background-color 120ms ease;
-  }
-  .rf-primary:active,
-  .rf-secondary:active,
-  .rf-icon-btn:active,
-  .rf-send:active,
-  .rf-chip:active,
-  .rf-choice:active {
-    transform: scale(0.98);
-  }
-}
-@media (forced-colors: active) {
-  .rf-dialog[open] {
-    background: Canvas;
-    color: CanvasText;
-  }
-  .rf-primary {
-    border: 1px solid ButtonText;
-    background: ButtonFace;
-    color: ButtonText;
-  }
-  .rf-reticle {
-    border-color: CanvasText;
-    box-shadow: none;
   }
 }
 
@@ -1754,7 +586,7 @@ select.picker__control {
   flex: none;
   padding: 3px 8px;
   border: 1px solid var(--color-line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--color-ink-soft);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -1825,7 +657,7 @@ select.picker__control {
   margin: 0;
   padding: 0;
   border: 1px solid var(--color-line-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--color-paper);
   cursor: pointer;
 }

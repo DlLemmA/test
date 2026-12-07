@@ -28,6 +28,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Check design tokens
+        run: npm run check:tokens
+
       - name: Check formatting
         run: npm run format:check
 
