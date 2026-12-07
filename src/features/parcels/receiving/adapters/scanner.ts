@@ -10,6 +10,37 @@ export interface Scanner {
   stop(): void;
 }
 
+/**
+ * Turns the DOMException a camera start rejects with into copy the user can act
+ * on. The browser gives a precise name; the flow must not collapse them all
+ * into "camera unavailable".
+ */
+export function describeCameraError(error: unknown): string {
+  const name =
+    typeof error === "object" && error !== null && "name" in error
+      ? String((error as { name?: unknown }).name ?? "")
+      : "";
+  switch (name) {
+    case "NotAllowedError":
+    case "PermissionDeniedError":
+      return "Доступ к камере запрещён. Разрешите камеру в настройках Safari или введите трек вручную.";
+    case "NotFoundError":
+    case "DevicesNotFoundError":
+    case "OverconstrainedError":
+    case "ConstraintNotSatisfiedError":
+      return "Камера не найдена. Введите трек вручную.";
+    case "NotReadableError":
+    case "TrackStartError":
+      return "Камера занята другим приложением. Закройте его и попробуйте ещё раз.";
+    case "SecurityError":
+      return "Камера доступна только по HTTPS.";
+    case "AbortError":
+      return "Камера не запустилась. Попробуйте ещё раз или введите трек вручную.";
+    default:
+      return "Камера недоступна. Попробуйте ещё раз или введите трек вручную.";
+  }
+}
+
 export function cameraScanner(): Scanner {
   let reader: import("@zxing/browser").BrowserMultiFormatReader | null = null;
   let controls: IScannerControls | null = null;

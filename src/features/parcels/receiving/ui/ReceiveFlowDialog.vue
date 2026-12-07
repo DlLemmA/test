@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
-import { toastState } from "@/core/state";
+import { toastState, type ToastType } from "@/core/state";
 import { I, byn, kg, t } from "@/core/utils";
 import { ITEM_FORMS, TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { useReceivingFlow, type ReceivingStore } from "../useReceivingFlow";
@@ -27,11 +27,31 @@ const loaded = ref(false);
 const lastCode = ref("");
 const announcement = ref("");
 const weightDraft = ref("");
+/** Weight typed before the scan that opened the current ticket. */
+const carriedWeight = ref<number | null>(null);
+const inlineNotice = ref("");
+const inlineNoticeType = ref<ToastType>("info");
+let inlineNoticeTimer: number | undefined;
+
+function showNotice(message: string, type: ToastType): void {
+  inlineNotice.value = message;
+  inlineNoticeType.value = type;
+  if (inlineNoticeTimer !== undefined) window.clearTimeout(inlineNoticeTimer);
+  inlineNoticeTimer = window.setTimeout(() => {
+    inlineNotice.value = "";
+    inlineNoticeTimer = undefined;
+  }, 2800);
+}
 
 const flow = useReceivingFlow(props.parcelId, {
   store: props.store,
   scanner: props.scanner,
-  notify: (message, type) => toastState.add({ message, type }),
+  notify: (message, type) => {
+    toastState.add({ message, type });
+    // The dialog lives in the top layer, so a fixed toast renders behind it.
+    // Mirror every notification inside the dialog where the user can see it.
+    showNotice(message, type);
+  },
   video: () => videoEl.value,
   onScan(found, code) {
     lastCode.value = code;
@@ -45,10 +65,16 @@ const flow = useReceivingFlow(props.parcelId, {
       return;
     }
     // A weight typed while scanning belongs only to the ticket that opened.
-    const carriedWeight = weightDraft.value;
+    const carried = weightDraft.value;
     weightDraft.value = "";
+    carriedWeight.value = carried ? Number(carried) : null;
     void nextTick(() => {
-      if (carriedWeight) ticketDraft.value = carriedWeight;
+      if (carried) {
+        ticketDraft.value = carried;
+        // Leave focus alone: the keyboard would cover the confirmation. The
+        // carried-weight notice tells the user the value is already applied.
+        return;
+      }
       weightInputEl.value?.focus();
       weightInputEl.value?.select();
     });
@@ -103,6 +129,7 @@ watch(
 watch(
   () => state.value.step,
   (step) => {
+    if (step !== "ticket") carriedWeight.value = null;
     if (step === "scanning") {
       // Keep the numeric keyboard ready for the next weight after a ticket is
       // saved, skipped or missed.
@@ -118,6 +145,12 @@ watch(
 );
 
 const title = computed(() => (loaded.value ? `Посылка №${state.value.parcel.id}` : "Загрузка…"));
+/** A ticket can only be reached from a matched track, so the active unit proves it. */
+const scanStatus = computed(() =>
+  state.value.step === "ticket" && screen.value.activeUnit
+    ? `Трек найден: ${screen.value.activeUnit.track}`
+    : null,
+);
 const headerLabel = computed(() => (facts.value.isRescan ? "Сохранить" : "Принять товары"));
 const startScanLabel = `${I.scan} Начать сканирование`;
 const saveAllLabel = `${I.check} Сохранить веса`;
@@ -221,6 +254,7 @@ function onWeightSubmit(event: Event): void {
 }
 
 function onWeightInput(): void {
+  carriedWeight.value = null;
   clearTicketWeightError();
 }
 
@@ -249,6 +283,7 @@ onMounted(() => dialogEl.value?.showModal());
 onUnmounted(() => {
   flow.close();
   if (flashTimer !== undefined) window.clearTimeout(flashTimer);
+  if (inlineNoticeTimer !== undefined) window.clearTimeout(inlineNoticeTimer);
   closeAudio();
 });
 </script>
@@ -283,6 +318,15 @@ onUnmounted(() => {
       </header>
       <div class="rf-progress-track" aria-hidden="true">
         <div id="rfProgressBar" :style="{ width: screen.progressWidth }"></div>
+      </div>
+      <div
+        v-if="inlineNotice"
+        id="rfInlineNotice"
+        class="rf-inline-notice"
+        :class="`rf-inline-notice--${inlineNoticeType}`"
+        role="status"
+      >
+        {{ inlineNotice }}
       </div>
       <div
         id="rfFlowError"
@@ -403,6 +447,10 @@ onUnmounted(() => {
 
           <template v-else-if="state.step === 'ticket' && screen.activeUnit && screen.activeItem">
             <div class="rf-grab"></div>
+            <p v-if="scanStatus" id="rfScanStatus" class="rf-scan-status" role="status">
+              <span class="rf-scan-status__icon" aria-hidden="true" v-html="I.check"></span>
+              <span>{{ scanStatus }}</span>
+            </p>
             <div class="rf-ticket-head">
               <span class="rf-pill">
                 Трек {{ screen.activeUnit.idx + 1 }} из {{ screen.itemUnitCount }}
@@ -411,6 +459,9 @@ onUnmounted(() => {
             </div>
             <h2 class="rf-ticket-title">{{ screen.activeItem.name }}</h2>
             <div class="rf-track">{{ screen.activeUnit.track }}</div>
+            <p v-if="carriedWeight !== null" id="rfCarriedWeight" class="rf-carried" role="status">
+              Вес {{ carriedWeight }} г перенесён из поля сканера. Проверьте и сохраните.
+            </p>
             <div
               v-if="screen.siblings.length > 1"
               class="rf-siblings"

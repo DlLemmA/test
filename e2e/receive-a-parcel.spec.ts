@@ -54,6 +54,7 @@ test.describe("ReceiveParcel", () => {
 
     await expect(page.locator("#rfWeight")).toBeVisible();
     await expect(page.locator("#rfWeight")).toBeFocused();
+    await expect(page.locator("#rfCarriedWeight")).toHaveCount(0);
 
     await page.locator("#rfWeight").fill("150");
     await expect(page.locator("#rfWeight")).toHaveValue("150");
@@ -61,6 +62,7 @@ test.describe("ReceiveParcel", () => {
 
     await expect(page.locator("#rfConfirm")).toBeVisible();
     await expect(page.locator("#toastContainer")).toContainText("150 г сохранено");
+    await expect(page.locator("#rfInlineNotice")).toContainText("150 г сохранено");
 
     await page.locator("#rfBackTracks").click();
     await page.locator("#rfCodeInput").fill("RCV-1");
@@ -81,8 +83,13 @@ test.describe("ReceiveParcel", () => {
     await page.locator('#rfScanForm button[type="submit"]').click();
 
     await expect(page.locator("#rfWeight")).toHaveValue("250");
+    await expect(page.locator("#rfScanStatus")).toContainText("RCV-1");
+    await expect(page.locator("#rfCarriedWeight")).toContainText("250 г");
+    // The keyboard must not cover the confirmation; focus stays on the page.
+    await expect(page.locator("#rfWeight")).not.toBeFocused();
     await page.locator("#rfSaveWeight").click();
     await expect(page.locator("#toastContainer")).toContainText("250 г сохранено");
+    await expect(page.locator("#rfInlineNotice")).toContainText("250 г сохранено");
   });
 
   test("keeps a weight typed while scanning until a track is found", async ({ page }) => {
@@ -104,8 +111,27 @@ test.describe("ReceiveParcel", () => {
     await page.locator('#rfScanForm button[type="submit"]').click();
 
     await expect(page.locator("#rfWeight")).toHaveValue("250");
+    await expect(page.locator("#rfScanStatus")).toContainText("RCV-1");
+    await expect(page.locator("#rfCarriedWeight")).toContainText("250 г");
     await page.locator("#rfSaveWeight").click();
     await expect(page.locator("#toastContainer")).toContainText("250 г сохранено");
+    await expect(page.locator("#rfInlineNotice")).toContainText("250 г сохранено");
+  });
+
+  test("explains why the camera cannot start", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (!navigator.mediaDevices) return;
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException("denied", "NotAllowedError"));
+    });
+    await seedReceiveFixture(page);
+    await openReceiveDialog(page);
+
+    await page.locator("#rfStart").click();
+
+    await expect(page.locator("#rfFlowError")).toBeVisible();
+    await expect(page.locator("#rfFlowError")).toContainText("Доступ к камере запрещён");
+    await expect(page.locator("#rfHint")).toContainText("Камера недоступна");
   });
 
   test("marks a missing item as lost from the list without scanning", async ({ page }) => {

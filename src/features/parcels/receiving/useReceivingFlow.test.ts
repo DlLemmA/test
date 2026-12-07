@@ -5,6 +5,14 @@ import { Parcel, ParcelItem } from "@/features/parcels/kernel/domain";
 import { ScriptedScanner } from "./adapters/scanner";
 import { useReceivingFlow, type ReceivingFlowDeps, type ReceivingStore } from "./useReceivingFlow";
 
+class FailingScanner extends ScriptedScanner {
+  override async start(): Promise<void> {
+    const error = new Error("denied");
+    error.name = "NotAllowedError";
+    throw error;
+  }
+}
+
 const CREATED_AT = "2026-01-01T00:00:00.000Z";
 const customers = [Customer.fromPersistence({ id: 2, name: "Катя", isSelf: false })];
 const parcel = Parcel.fromPersistence({
@@ -139,6 +147,61 @@ describe("receiving flow", () => {
     expect(f.saveWeights).toHaveBeenCalledWith(20, [120]);
     expect(scanner.stops).toBeGreaterThan(0);
     expect(flow.state.value.step).toBe("finish");
+  });
+
+  it("surfaces the real camera failure reason instead of a generic message", async () => {
+    const f = fixture([item(20, ["TRACK-1"])]);
+    const flow = useReceivingFlow(1, deps(f, new FailingScanner()));
+    await flow.ready;
+
+    flow.startScanning();
+    await vi.waitFor(() => {
+      expect(flow.error.value?.message).toContain("запрещён");
+    });
+    expect(flow.hint.value).toBe("Камера недоступна");
+    expect(flow.cameraWanted.value).toBe(false);
+    expect(flow.cameraOn.value).toBe(false);
+  });
+
+  it("warns when the camera started but never paints frames", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = fixture([item(20, ["TRACK-1"])]);
+      const flowDeps: ReceivingFlowDeps = {
+        ...deps(f, new ScriptedScanner()),
+        video: () => ({ videoWidth: 0 }) as HTMLVideoElement,
+      };
+      const flow = useReceivingFlow(1, flowDeps);
+      await flow.ready;
+
+      flow.startScanning();
+      await vi.advanceTimersByTimeAsync(2500);
+
+      expect(flow.error.value?.message).toContain("кадры не приходят");
+      expect(flow.cameraWanted.value).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("suggests a closer scan when frames arrive but no code decodes", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = fixture([item(20, ["TRACK-1"])]);
+      const flowDeps: ReceivingFlowDeps = {
+        ...deps(f, new ScriptedScanner()),
+        video: () => ({ videoWidth: 640 }) as HTMLVideoElement,
+      };
+      const flow = useReceivingFlow(1, flowDeps);
+      await flow.ready;
+
+      flow.startScanning();
+      await vi.advanceTimersByTimeAsync(12_000);
+
+      expect(flow.hint.value).toContain("Не вижу штрихкод");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("focuses the weight field again when the same track is rescanned", async () => {

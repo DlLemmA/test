@@ -22,7 +22,7 @@ import {
   type ReceivingState,
   type ReceivingUnit,
 } from "./model/Receiving";
-import type { Scanner } from "./adapters/scanner";
+import { describeCameraError, type Scanner } from "./adapters/scanner";
 
 export interface ReceivingStore {
   load(parcelId: number): Promise<{ parcel: Parcel; items: ParcelItem[]; customers: Customer[] }>;
@@ -273,6 +273,32 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     retry = null;
   }
 
+  const FRAME_CHECK_MS = 2500;
+  const NO_DECODE_HINT_MS = 12_000;
+  let frameCheckTimer: number | undefined;
+  let noDecodeTimer: number | undefined;
+
+  function clearCameraTimers(): void {
+    if (frameCheckTimer !== undefined) {
+      window.clearTimeout(frameCheckTimer);
+      frameCheckTimer = undefined;
+    }
+    if (noDecodeTimer !== undefined) {
+      window.clearTimeout(noDecodeTimer);
+      noDecodeTimer = undefined;
+    }
+  }
+
+  /** Retry is a user gesture: ask for the camera again and re-arm the checks. */
+  function retryCamera(): void {
+    hideError();
+    deps.scanner.stop();
+    clearCameraTimers();
+    cameraOn.value = false;
+    cameraWanted.value = true;
+    syncCamera();
+  }
+
   function syncCamera(): void {
     const shouldRun =
       !closed &&
@@ -280,6 +306,16 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
       state.value.mode === "camera" &&
       cameraWanted.value;
     if (shouldRun && !cameraOn.value) {
+      // `isSecureContext` is absent in jsdom; only fail when it is explicitly false.
+      if (typeof window !== "undefined" && window.isSecureContext === false) {
+        cameraWanted.value = false;
+        hint.value = "Камера недоступна";
+        showError("Камера доступна только по HTTPS. Введите трек вручную.", "Списком", () => {
+          hideError();
+          startManual();
+        });
+        return;
+      }
       cameraOn.value = true;
       hint.value = "Наведите камеру на штрихкод";
       const video = deps.video();
@@ -288,18 +324,46 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
           .start(video, (code) => {
             if (cameraOn.value) scan(code);
           })
-          .then(() => hideError())
-          .catch(() => {
+          .then(() => {
+            hideError();
+            clearCameraTimers();
+            if (!cameraOn.value || state.value.step !== "scanning") return;
+            noDecodeTimer = window.setTimeout(() => {
+              noDecodeTimer = undefined;
+              if (cameraOn.value && state.value.step === "scanning") {
+                hint.value = "Не вижу штрихкод — поднесите ближе или введите трек";
+              }
+            }, NO_DECODE_HINT_MS);
+            frameCheckTimer = window.setTimeout(() => {
+              frameCheckTimer = undefined;
+              if (!cameraOn.value || state.value.step !== "scanning") return;
+              // A resolved start with no frames means the stream never painted.
+              if (video.videoWidth === 0) {
+                cameraWanted.value = false;
+                deps.scanner.stop();
+                cameraOn.value = false;
+                hint.value = "Камера включена, но кадры не приходят";
+                showError(
+                  "Камера включена, но кадры не приходят. Перезапустите камеру или введите трек вручную.",
+                  "Перезапустить",
+                  retryCamera,
+                );
+              }
+            }, FRAME_CHECK_MS);
+          })
+          .catch((err: unknown) => {
+            clearCameraTimers();
             cameraOn.value = false;
             cameraWanted.value = false;
-            hint.value = "Камера недоступна — введите трек вручную";
-            showError("Камера недоступна — введите трек вручную", "Списком", () => {
+            hint.value = "Камера недоступна";
+            showError(describeCameraError(err), "Списком", () => {
               hideError();
               startManual();
             });
           });
       }
     } else if (!shouldRun && cameraOn.value) {
+      clearCameraTimers();
       deps.scanner.stop();
       cameraOn.value = false;
     }
@@ -460,6 +524,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
       for (const item of itemsToFinish(state.value)) await deps.store.finishItem(item.id);
       dispatch({ type: "commitDone" });
       closed = true;
+      clearCameraTimers();
       deps.scanner.stop();
       deps.notify(
         state.value.parcel.status === "received" ? "Веса обновлены" : "Товары приняты",
@@ -518,6 +583,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
   function toggleCamera(): void {
     cameraWanted.value = !cameraWanted.value;
     if (!cameraWanted.value) {
+      clearCameraTimers();
       deps.scanner.stop();
       cameraOn.value = false;
     }
@@ -526,6 +592,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
 
   function close(): void {
     closed = true;
+    clearCameraTimers();
     deps.scanner.stop();
     cameraOn.value = false;
   }
