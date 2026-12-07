@@ -183,7 +183,7 @@ function onOpen(event: MouseEvent, customerId: number): void {
       @action="formTarget = 'new'"
     />
 
-    <div class="form-actions form-actions--final">
+    <div v-if="statements.length" class="form-actions form-actions--final">
       <button type="button" class="btn-primary w-full" id="addCustomer" @click="formTarget = 'new'">
         <AppIcon name="plus" /> Добавить заказчика
       </button>

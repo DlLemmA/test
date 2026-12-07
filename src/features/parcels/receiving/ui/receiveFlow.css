@@ -145,15 +145,25 @@
 }
 .rf-reticle {
   position: absolute;
-  /* Sized so the whole frame stays visible above the sheet on a 390pt phone. */
-  width: min(62vw, 240px);
+  /* Wide enough for a 1D barcode, tall enough for a QR code. The decoder reads
+     the whole frame, so this is an aiming guide, not a crop. */
+  width: min(78vw, 300px);
   max-width: calc(100% - 24px);
-  aspect-ratio: 1;
-  border: 2px solid rgb(255 228 239 / 0.92);
-  border-radius: var(--radius-2xl);
-  box-shadow:
-    0 0 0 9999px rgb(27 15 25 / 0.42),
-    inset 0 0 24px rgb(216 27 96 / 0.18);
+  aspect-ratio: 4 / 3;
+  border: 1px solid rgb(255 228 239 / 0.32);
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 24px rgb(216 27 96 / 0.12);
+  /* Four bright brackets: readable on a busy shelf without darkening the feed. */
+  background:
+    linear-gradient(rgb(255 228 239 / 0.95) 0 0) 0 0 / 28px 3px,
+    linear-gradient(rgb(255 228 239 / 0.95) 0 0) 0 0 / 3px 28px,
+    linear-gradient(rgb(255 228 239 / 0.95) 0 0) 100% 0 / 28px 3px,
+    linear-gradient(rgb(255 228 239 / 0.95) 0 0) 100% 0 / 3px 28px,
+    linear-gradient(rgb(255 228 239 / 0.95) 0 0) 0 100% / 28px 3px,
+    linear-gradient(rgb(255 228 239 / 0.95) 0 0) 0 100% / 3px 28px,
+    linear-gradient(rgb(255 228 239 / 0.95) 0 0) 100% 100% / 28px 3px,
+    linear-gradient(rgb(255 228 239 / 0.95) 0 0) 100% 100% / 3px 28px;
+  background-repeat: no-repeat;
   pointer-events: none;
 }
 .rf-hint {
@@ -182,16 +192,23 @@
   overflow-wrap: anywhere;
   pointer-events: none;
 }
-/* Scan feedback is visible and audible — navigator.vibrate is a no-op on iOS. */
+/* Scan feedback is visible and audible — navigator.vibrate is a no-op on iOS.
+   The dialog edge glows so the result still reads after the ticket opens and
+   the camera is hidden. */
 .rf-flash {
-  position: absolute;
+  position: fixed;
   inset: 0;
+  z-index: 30;
   opacity: 0;
   pointer-events: none;
-  background: rgb(15 123 90 / 0.38);
+  box-shadow:
+    inset 0 0 0 4px rgb(15 123 90 / 0.9),
+    inset 0 0 72px rgb(15 123 90 / 0.3);
 }
 .rf-flash.is-unknown {
-  background: rgb(180 35 24 / 0.32);
+  box-shadow:
+    inset 0 0 0 4px rgb(180 35 24 / 0.9),
+    inset 0 0 72px rgb(180 35 24 / 0.3);
 }
 .rf-flash.is-found,
 .rf-flash.is-unknown {
@@ -211,7 +228,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .rf-flash.is-found,
   .rf-flash.is-unknown {
-    animation: rf-scan-flash var(--motion-flash) var(--ease-standard);
+    animation: rf-scan-flash var(--motion-flash) var(--ease-standard) both;
   }
 }
 

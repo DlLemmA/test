@@ -360,13 +360,15 @@ onUnmounted(() => {
       <div v-show="state.step === 'scanning'" class="rf-camera">
         <video id="rfVideo" ref="videoEl" muted playsinline autoplay></video>
         <div class="rf-reticle" aria-hidden="true"></div>
-        <div id="rfFlash" ref="flashEl" class="rf-flash" aria-hidden="true"></div>
         <p class="rf-hint" id="rfHint">{{ hint }}</p>
         <div class="rf-last" id="rfLast" aria-hidden="true">{{ lastCode }}</div>
         <p class="visually-hidden" id="rfAnnouncement" aria-live="polite" aria-atomic="true">
           {{ announcement }}
         </p>
       </div>
+      <!-- Lives outside the camera so the found / unknown tint survives the
+           ticket opening and the camera being hidden. -->
+      <div id="rfFlash" ref="flashEl" class="rf-flash" aria-hidden="true"></div>
       <section
         id="rfSheet"
         class="rf-sheet"

@@ -132,7 +132,7 @@ async function submit(): Promise<void> {
           @input="clearValidity(amountInput)"
         />
       </div>
-      <div class="actions">
+      <div class="form-actions">
         <button type="submit" class="btn-primary w-full" :disabled="saving">
           <AppIcon name="package" /> {{ saving ? "Отправляем…" : "Отправить" }}
         </button>
