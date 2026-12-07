@@ -241,10 +241,10 @@ function onFoldToggle(event: Event): void {
 }
 .settle-entry__checks .pay-summary__label,
 .settle-entry__checks .pay-summary__amount {
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .settle-entry__checks .pay-summary__note {
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 .settle-entry__checks .pay-summary.is-locked {
   color: var(--color-muted);

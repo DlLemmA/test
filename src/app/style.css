@@ -115,7 +115,7 @@
 .parcel-entry__date span {
   margin-top: 3px;
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -159,7 +159,7 @@
   flex: none;
   padding-left: 9px;
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 650;
   white-space: nowrap;
 }
@@ -501,7 +501,7 @@ select.picker__control {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
   color: var(--color-ink-soft);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   font-weight: 650;
   white-space: nowrap;
@@ -544,7 +544,7 @@ select.picker__control {
 }
 .pay-summary__note {
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .pay-summary__amount {
   font-family: var(--font-mono);

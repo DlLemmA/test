@@ -257,14 +257,14 @@ function hasTracks(row: ItemRowView): boolean {
   margin-inline-start: auto;
 }
 .item-entry .parcel-entry__state {
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 .item-entry .parcel-entry__state.state-bad {
   color: var(--color-danger);
 }
 .item-entry .parcel-entry__hint {
   margin-top: var(--space-0-5);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.5;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -301,7 +301,7 @@ function hasTracks(row: ItemRowView): boolean {
 }
 .item-entry__without-delivery {
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -309,7 +309,7 @@ function hasTracks(row: ItemRowView): boolean {
   margin-top: var(--space-1-5);
   color: var(--color-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 .item-row__tracks {
@@ -321,7 +321,7 @@ function hasTracks(row: ItemRowView): boolean {
 }
 .item-entry__no-tracks {
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .item-entry.is-missing-tracks .item-entry__no-tracks {
   color: var(--color-warning);
@@ -355,19 +355,19 @@ button.track-value-row:active {
 .track-index {
   color: var(--color-muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 .track-code {
   color: var(--color-ink);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 .track-weight {
   color: var(--color-muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -375,7 +375,7 @@ button.track-value-row:active {
   min-block-size: 22px;
   padding: 1px var(--space-1);
   color: var(--color-muted);
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 .item-entry .parcel-entry__actions > .btn-icon {
   width: 30px;
@@ -425,7 +425,7 @@ button.track-value-row:active {
 }
 .item-flag .pay-summary__label {
   color: var(--color-ink-soft);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 500;
 }
 .item-flag.is-locked {

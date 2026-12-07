@@ -80,9 +80,9 @@ watch(authSession, (session) => {
                  delay the new DOM past the View Transition snapshot and make
                  the row → hero morph compare the row with itself. -->
             <Transition v-if="tabTransition" name="panel-tab" mode="out-in">
-              <component :is="Component" />
+              <component :is="Component" :key="route.path" />
             </Transition>
-            <component v-else :is="Component" />
+            <component v-else :is="Component" :key="route.path" />
           </RouterView>
         </div>
       </main>

@@ -99,7 +99,7 @@ async function confirmDelete(): Promise<void> {
 </script>
 
 <template>
-  <div class="page page-parcels">
+  <div class="page page-parcels pt-1 [container-type:inline-size]">
     <RefreshBar v-if="asyncView.refreshing && phase === 'ready'" />
     <header class="page-head">
       <h1>Посылки</h1>
@@ -120,24 +120,32 @@ async function confirmDelete(): Promise<void> {
       @action="asyncView.refresh"
     />
     <template v-else>
-      <search class="parcel-filters">
+      <search
+        class="parcel-filters sticky top-0 z-[var(--z-sticky)] -mx-4 mt-2 block border-b border-line bg-canvas px-4 pb-2.5 pt-2"
+      >
         <label class="visually-hidden" for="parcelSearch">Найти посылку</label>
         <input
           id="parcelSearch"
           v-model="query"
-          class="parcel-filters__search"
+          class="parcel-filters__search min-h-12 w-full rounded-md border border-line-strong bg-paper px-3 py-2.5 text-base text-ink"
           type="search"
           autocomplete="off"
           enterkeyhint="search"
           placeholder="Название, № или трек"
         />
-        <div class="parcel-filters__chips" role="group" aria-label="Фильтр посылок">
+        <div
+          class="parcel-filters__chips mt-2 flex gap-1.5 overflow-x-auto pb-0.5 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          role="group"
+          aria-label="Фильтр посылок"
+        >
           <button
             v-for="chip in PARCEL_FILTERS"
             :key="chip.id"
             type="button"
-            class="parcel-chip"
-            :class="{ 'is-active': filter === chip.id }"
+            class="parcel-chip min-h-11 flex-none whitespace-nowrap rounded-[var(--radius-sheet)] border border-line-strong bg-paper px-3.5 py-2 text-sm font-semibold text-muted"
+            :class="{
+              'is-active border-accent bg-accent-wash text-accent-strong': filter === chip.id,
+            }"
             :data-filter="chip.id"
             :aria-pressed="filter === chip.id"
             @click="filter = chip.id"
@@ -147,7 +155,10 @@ async function confirmDelete(): Promise<void> {
         </div>
       </search>
 
-      <section v-if="visible.length" class="section parcel-index">
+      <section
+        v-if="visible.length"
+        class="section parcel-index border-0 bg-transparent p-0 shadow-none"
+      >
         <ParcelListItem
           v-for="row in visible"
           :key="row.parcel.id"
@@ -183,69 +194,3 @@ async function confirmDelete(): Promise<void> {
     />
   </div>
 </template>
-
-<style scoped>
-/* The index owns the ledger container; parcel rows keep their global treatment
-   because the same markup appears inside customer detail. */
-.page-parcels {
-  container: ledger / inline-size;
-  padding: var(--space-1) 0 0;
-}
-.page-parcels .section.parcel-index {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-/* Search and filters stay under the masthead */
-.parcel-filters {
-  display: block;
-  position: sticky;
-  top: 0;
-  z-index: var(--z-sticky);
-  margin: var(--space-2) -1rem 0;
-  padding: var(--space-2) var(--space-4) var(--space-2-5);
-  background: var(--color-canvas);
-  border-bottom: 1px solid var(--color-line);
-}
-.parcel-filters__search {
-  inline-size: 100%;
-  min-block-size: 48px;
-  padding: var(--space-2-5) var(--space-3);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-size: 16px;
-}
-.parcel-filters__chips {
-  display: flex;
-  gap: var(--space-1-5);
-  overflow-x: auto;
-  margin-top: var(--space-2);
-  padding-bottom: var(--space-0-5);
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-.parcel-filters__chips::-webkit-scrollbar {
-  display: none;
-}
-.parcel-chip {
-  flex: none;
-  min-block-size: 44px;
-  padding: var(--space-2) var(--space-3-5);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-sheet);
-  background: var(--color-paper);
-  color: var(--color-muted);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.parcel-chip.is-active {
-  border-color: var(--color-accent);
-  background: var(--color-accent-wash);
-  color: var(--color-accent-strong);
-}
-</style>

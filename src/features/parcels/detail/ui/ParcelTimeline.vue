@@ -81,7 +81,7 @@ const steps = computed(() => parcelTimeline(props.parcel));
 .status-rail__date {
   color: var(--color-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 </style>

@@ -319,7 +319,7 @@ watch(
 .detail-hero__date span {
   margin-top: 3px;
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;

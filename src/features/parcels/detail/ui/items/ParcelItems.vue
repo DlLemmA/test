@@ -368,7 +368,7 @@ function openDelete(itemId: number): void {
   flex: 0 0 100%;
   padding-inline-start: var(--space-0-5);
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

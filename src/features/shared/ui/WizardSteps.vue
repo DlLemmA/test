@@ -101,7 +101,7 @@ function select(step: WizardStep): void {
   border-radius: var(--radius-circle);
   color: var(--color-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 .wizard-step.is-active {

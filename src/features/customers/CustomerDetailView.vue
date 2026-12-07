@@ -387,7 +387,7 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
 }
 .item-check__weight {
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
 }
@@ -407,7 +407,7 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
 }
 .item-check__without-delivery {
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

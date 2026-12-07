@@ -900,7 +900,7 @@ async function saveBatch(): Promise<void> {
 .import-preview__ok,
 .import-preview__error {
   grid-column: 2;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .import-preview__ok {
   color: var(--color-positive);
