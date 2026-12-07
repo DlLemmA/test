@@ -138,13 +138,13 @@ async function submit(): Promise<void> {
 .field-check {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 .field-check input {
   width: 20px;
   min-height: 0;
   padding: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   accent-color: var(--color-accent);
 }
 .field-check label {

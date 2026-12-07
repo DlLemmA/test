@@ -257,13 +257,13 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
 <style scoped>
 /* Customer account statement — quiet lines, no cards */
 .page-customer-detail {
-  gap: 4px;
-  padding-top: 4px;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
 }
 .customer-mark--avatar {
   inline-size: 40px;
   block-size: 40px;
-  border-radius: 13px;
+  border-radius: var(--radius-avatar);
   background: var(--color-slate-100);
   color: var(--color-ink-soft);
   font-size: 14px;
@@ -271,7 +271,7 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
 .detail-hero .customer-mark--avatar {
   inline-size: 48px;
   block-size: 48px;
-  border-radius: 14px;
+  border-radius: var(--radius-xl);
   font-size: 17px;
 }
 .detail-hero.is-self .customer-mark--avatar {
@@ -284,10 +284,10 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
   white-space: nowrap;
 }
 .customer-summary {
-  margin-top: 10px;
+  margin-top: var(--space-2-5);
 }
 .customer-summary__title {
-  margin: 14px 2px 0;
+  margin: var(--space-3-5) var(--space-0-5) 0;
   color: var(--color-muted);
   font-size: 12px;
   font-weight: 600;
@@ -316,18 +316,18 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
   color: var(--color-positive);
 }
 .customer-note {
-  margin: 6px 2px 0;
+  margin: var(--space-1-5) var(--space-0-5) 0;
   color: var(--color-muted);
   font-size: 12px;
 }
 .customer-statement + .customer-statement {
-  margin-top: 8px;
-  padding-top: 8px;
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
   border-top: 1px solid var(--color-line);
 }
 .parcel-line {
-  padding-top: 12px;
-  padding-bottom: 6px;
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-1-5);
 }
 .parcel-line .btn-icon {
   align-self: center;
@@ -346,7 +346,7 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .customer-parcel-hint__text {
   min-width: 0;
@@ -360,9 +360,9 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   min-height: 44px;
-  padding: 7px 2px;
+  padding: 7px var(--space-0-5);
   border-bottom: 1px solid var(--color-line);
   color: var(--color-ink);
   cursor: pointer;

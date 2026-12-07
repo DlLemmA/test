@@ -287,13 +287,13 @@ watch(
 /* Parcel detail — a waybill on the desk, not a dashboard */
 .page-parcel-detail {
   container: ledger / inline-size;
-  gap: 4px;
-  padding-top: 4px;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
 }
 .detail-topbar__actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 /* The copy button is the root of a multi-root child component, so it carries
    no scope attribute; :deep keeps both topbar buttons on the same rhythm. */
@@ -305,7 +305,7 @@ watch(
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding-inline-end: 12px;
+  padding-inline-end: var(--space-3);
   border-inline-end: 1px solid var(--color-line);
   line-height: 1;
 }
@@ -330,9 +330,9 @@ watch(
 .detail-action {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
-  padding: 12px 0;
+  padding: var(--space-3) 0;
   border-bottom: 1px solid var(--color-line);
 }
 .detail-action__hint {
@@ -344,8 +344,8 @@ watch(
 }
 .btn-action {
   min-block-size: 44px;
-  padding-inline: 16px;
-  border-radius: 10px;
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-md);
   font-size: 14px;
 }
 
@@ -355,8 +355,8 @@ watch(
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px 16px;
-  padding: 10px 0;
+  gap: var(--space-1-5) var(--space-4);
+  padding: var(--space-2-5) 0;
   border-bottom: 1px solid var(--color-line);
 }
 .parcel-calc__primary {
@@ -375,7 +375,7 @@ watch(
   display: inline-flex;
   flex-direction: row;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
   padding: 0;
   border: 0;
@@ -392,7 +392,7 @@ watch(
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 4px 16px;
+  gap: var(--space-1) var(--space-4);
   margin: 0;
 }
 .parcel-calc__meta dd {

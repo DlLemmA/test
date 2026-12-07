@@ -95,12 +95,12 @@ function onOpenAutoFocus(event: Event): void {
   max-width: 620px;
   max-height: 92dvh;
   margin: 0 auto;
-  padding-inline: 1rem;
+  padding-inline: var(--space-4);
   padding-bottom: env(safe-area-inset-bottom);
   display: flex;
   flex-direction: column;
   background: var(--color-paper);
-  border-radius: 1.25rem 1.25rem 0 0;
+  border-radius: var(--radius-drawer) var(--radius-drawer) 0 0;
   box-shadow: 0 -8px 32px rgb(42 29 39 / 0.16);
   transform: translateY(var(--drawer-swipe-movement-y, 0px));
 }
@@ -152,7 +152,7 @@ function onOpenAutoFocus(event: Event): void {
   flex-shrink: 0;
   display: flex;
   justify-content: center;
-  padding: 12px 0 8px;
+  padding: var(--space-3) 0 var(--space-2);
   cursor: grab;
   touch-action: none;
   -webkit-user-select: none;
@@ -166,14 +166,14 @@ function onOpenAutoFocus(event: Event): void {
   width: 40px;
   height: 5px;
   background: var(--color-line-strong);
-  border-radius: 3px;
+  border-radius: var(--radius-grab);
 }
 .drawer-header {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 0 0.5rem;
+  padding: 0 0 var(--space-2);
 }
 .drawer-header h2 {
   margin: 0;
@@ -191,7 +191,7 @@ function onOpenAutoFocus(event: Event): void {
   padding: 0;
   background: var(--color-accent-wash);
   color: var(--color-accent-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: none;
   cursor: pointer;
 }
@@ -203,16 +203,16 @@ function onOpenAutoFocus(event: Event): void {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  padding: 0 0 0.75rem;
+  padding: 0 0 var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 /* Reka's keyboard provider keeps the focused field in the visible band but
    cannot lift a control pinned to the sheet's bottom edge. Lift the footer
    instead; the 0px fallback matters before the first keyboard alignment. */
 .drawer-footer {
   flex-shrink: 0;
-  padding: 0.75rem 0 calc(0.75rem + var(--drawer-keyboard-inset, 0px));
+  padding: var(--space-3) 0 calc(var(--space-3) + var(--drawer-keyboard-inset, 0px));
 }
 </style>

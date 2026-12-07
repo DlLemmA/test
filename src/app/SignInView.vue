@@ -109,15 +109,15 @@ async function submit(): Promise<void> {
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: var(--space-6);
   background: var(--color-canvas);
 }
 .sign-in__card {
   width: min(100%, 420px);
-  padding: 28px;
+  padding: var(--space-7);
   border: 1px solid var(--color-line-strong);
   border-top: 3px solid var(--color-accent);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--color-paper);
   box-shadow: none;
 }
@@ -126,9 +126,9 @@ async function submit(): Promise<void> {
   place-items: center;
   width: 40px;
   height: 40px;
-  margin-bottom: 14px;
+  margin-bottom: var(--space-3-5);
   border: 1px solid var(--color-accent-line);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--color-accent-wash);
   color: var(--color-accent-strong);
 }
@@ -143,23 +143,23 @@ async function submit(): Promise<void> {
   letter-spacing: -0.03em;
 }
 .sign-in__lead {
-  margin: 6px 0 20px;
+  margin: var(--space-1-5) 0 var(--space-5);
   color: var(--color-muted);
   font-size: 14px;
 }
 .sign-in__form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .sign-in__form label {
   font-weight: 600;
 }
 .sign-in__form input {
   min-height: 48px;
-  padding: 10px 12px;
+  padding: var(--space-2-5) var(--space-3);
   border: 1px solid var(--color-line-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: #fff;
   color: var(--color-ink);
   font-size: max(1rem, 1em);
@@ -168,16 +168,16 @@ async function submit(): Promise<void> {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 48px;
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 .sign-in__sent {
   margin-top: 18px;
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-3-5);
   border: 1px solid var(--color-line-strong);
   border-inline-start: 3px solid var(--color-positive);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--color-paper);
 }
 .sign-in__sent strong {
@@ -186,15 +186,15 @@ async function submit(): Promise<void> {
   font-size: 14px;
 }
 .sign-in__sent p {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--color-muted);
   font-size: 13px;
 }
 .sign-in__dev {
   display: grid;
-  gap: 6px;
-  margin-top: 20px;
-  padding-top: 14px;
+  gap: var(--space-1-5);
+  margin-top: var(--space-5);
+  padding-top: var(--space-3-5);
   border-top: 1px dashed var(--color-line-strong);
 }
 .sign-in__dev-label,
@@ -214,7 +214,7 @@ async function submit(): Promise<void> {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
 }
 .sign-in__hint,
@@ -225,7 +225,7 @@ async function submit(): Promise<void> {
 }
 .sign-in__status {
   min-height: 1.25em;
-  margin-top: 10px;
+  margin-top: var(--space-2-5);
 }
 .sign-in .is-error {
   color: var(--color-negative);

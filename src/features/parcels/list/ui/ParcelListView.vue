@@ -189,7 +189,7 @@ async function confirmDelete(): Promise<void> {
    because the same markup appears inside customer detail. */
 .page-parcels {
   container: ledger / inline-size;
-  padding: 4px 0 0;
+  padding: var(--space-1) 0 0;
 }
 .page-parcels .section.parcel-index {
   padding: 0;
@@ -204,27 +204,27 @@ async function confirmDelete(): Promise<void> {
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
-  margin: 8px -1rem 0;
-  padding: 8px 1rem 10px;
+  margin: var(--space-2) -1rem 0;
+  padding: var(--space-2) var(--space-4) var(--space-2-5);
   background: var(--color-canvas);
   border-bottom: 1px solid var(--color-line);
 }
 .parcel-filters__search {
   inline-size: 100%;
   min-block-size: 48px;
-  padding: 10px 12px;
+  padding: var(--space-2-5) var(--space-3);
   border: 1px solid var(--color-line-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--color-paper);
   color: var(--color-ink);
   font-size: 16px;
 }
 .parcel-filters__chips {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1-5);
   overflow-x: auto;
-  margin-top: 8px;
-  padding-bottom: 2px;
+  margin-top: var(--space-2);
+  padding-bottom: var(--space-0-5);
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
@@ -234,9 +234,9 @@ async function confirmDelete(): Promise<void> {
 .parcel-chip {
   flex: none;
   min-block-size: 44px;
-  padding: 8px 14px;
+  padding: var(--space-2) var(--space-3-5);
   border: 1px solid var(--color-line-strong);
-  border-radius: 22px;
+  border-radius: var(--radius-sheet);
   background: var(--color-paper);
   color: var(--color-muted);
   font-size: 13px;

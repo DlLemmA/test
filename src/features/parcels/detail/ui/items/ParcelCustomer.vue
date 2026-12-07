@@ -186,8 +186,8 @@ function onFoldToggle(event: Event): void {
 .settle-entry {
   grid-template-columns: 38px minmax(0, 1fr);
   align-items: start;
-  gap: 10px;
-  padding: 12px 0;
+  gap: var(--space-2-5);
+  padding: var(--space-3) 0;
 }
 .item-group__head.settle-entry {
   padding-bottom: 0;
@@ -202,12 +202,12 @@ function onFoldToggle(event: Event): void {
 }
 .settle-entry__checks {
   grid-column: 1 / -1;
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 
 @media (max-width: 480px) {
   .item-group + .item-group {
-    margin-top: 14px;
+    margin-top: var(--space-3-5);
   }
 }
 
@@ -228,14 +228,14 @@ function onFoldToggle(event: Event): void {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .pay-summary-row > .pay-summary:first-child {
-  padding-right: 8px;
+  padding-right: var(--space-2);
   border-right: 1px solid var(--color-line);
 }
 .pay-summary-row > .pay-summary:last-child {
-  padding-left: 8px;
+  padding-left: var(--space-2);
 }
 .settle-entry__checks .pay-summary {
-  gap: 6px;
+  gap: var(--space-1-5);
   min-block-size: 44px;
   padding: 5px 0;
 }
@@ -258,12 +258,12 @@ function onFoldToggle(event: Event): void {
 
 @media (max-width: 360px) {
   .item-group + .item-group {
-    margin-top: 14px;
+    margin-top: var(--space-3-5);
   }
 }
 @container ledger (max-width: 430px) {
   .item-group + .item-group {
-    margin-top: 14px;
+    margin-top: var(--space-3-5);
   }
 }
 @media (max-width: 480px) {
@@ -271,11 +271,11 @@ function onFoldToggle(event: Event): void {
     grid-template-columns: minmax(0, 1fr);
   }
   .pay-summary-row > .pay-summary:first-child {
-    padding-right: 2px;
+    padding-right: var(--space-0-5);
     border-right: 0;
   }
   .pay-summary-row > .pay-summary:last-child {
-    padding-left: 2px;
+    padding-left: var(--space-0-5);
   }
 }
 </style>

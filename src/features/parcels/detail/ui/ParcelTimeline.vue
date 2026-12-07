@@ -28,16 +28,16 @@ const steps = computed(() => parcelTimeline(props.parcel));
 <style scoped>
 .status-rail {
   list-style: none;
-  margin: 10px 0 0;
-  padding: 0 0 0 2px;
+  margin: var(--space-2-5) 0 0;
+  padding: 0 0 0 var(--space-0-5);
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 .status-rail__step {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-block-size: 28px;
   color: var(--color-muted);
   font-size: 12px;
@@ -56,7 +56,7 @@ const steps = computed(() => parcelTimeline(props.parcel));
   width: 11px;
   height: 11px;
   border: 1px solid var(--color-line-strong);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--color-paper);
 }
 .is-done .status-rail__dot {

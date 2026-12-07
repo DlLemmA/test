@@ -11,7 +11,15 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SRC = join(ROOT, "src");
 const EXTENSIONS = new Set([".css", ".vue"]);
-const TOKEN_PREFIXES = ["--color-", "--font-", "--radius-", "--motion-", "--ease-", "--z-"];
+const TOKEN_PREFIXES = [
+  "--color-",
+  "--font-",
+  "--radius-",
+  "--space-",
+  "--motion-",
+  "--ease-",
+  "--z-",
+];
 
 const DEFINITION = /(--[a-zA-Z0-9-]+)\s*:/g;
 const USAGE = /var\(\s*(--[a-zA-Z0-9-]+)/g;

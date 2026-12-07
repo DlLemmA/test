@@ -58,8 +58,8 @@ async function signOutAndReset(): Promise<void> {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 11px;
+  gap: var(--space-3);
+  padding: calc(var(--space-2-5) + env(safe-area-inset-top, 0px)) var(--space-4) 11px;
   background: var(--color-canvas);
   border-bottom: 1px solid var(--color-line-strong);
 }
@@ -70,8 +70,8 @@ async function signOutAndReset(): Promise<void> {
   min-width: 0;
   min-height: 44px;
   margin-inline: -6px;
-  padding: 4px 6px;
-  border-radius: 10px;
+  padding: var(--space-1) var(--space-1-5);
+  border-radius: var(--radius-md);
   color: inherit;
   text-decoration: none;
 }
@@ -85,7 +85,7 @@ async function signOutAndReset(): Promise<void> {
   display: grid;
   place-items: center;
   border: 1px solid var(--color-accent-line);
-  border-radius: 7px;
+  border-radius: var(--radius-mark);
   background: var(--color-paper);
   color: var(--color-accent);
 }
@@ -112,15 +112,15 @@ async function signOutAndReset(): Promise<void> {
 }
 .header-actions {
   display: flex;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 .header-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   min-height: 44px;
-  padding: 6px 10px;
-  border-radius: 10px;
+  padding: var(--space-1-5) var(--space-2-5);
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-ink-soft);
   font-size: 12px;

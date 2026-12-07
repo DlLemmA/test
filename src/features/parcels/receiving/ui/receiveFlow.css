@@ -33,8 +33,8 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+  gap: var(--space-3);
+  padding: calc(var(--space-2-5) + env(safe-area-inset-top, 0px)) var(--space-3-5) var(--space-2-5);
   background: rgb(27 15 25 / 0.8);
 }
 .rf-icon-btn {
@@ -66,7 +66,7 @@
 .rf-top-action {
   flex: none;
   min-height: 44px;
-  padding: 10px 8px;
+  padding: var(--space-2-5) var(--space-2);
   background: transparent;
   color: var(--color-accent-soft);
   font-size: 13px;
@@ -88,15 +88,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 14px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3-5);
   background: var(--color-negative);
   color: #fff;
   font-size: 13px;
 }
 .rf-flow-error button {
   min-block-size: 44px;
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-2-5);
   border: 1px solid rgb(255 255 255 / 0.6);
   border-radius: var(--radius-md);
   background: transparent;
@@ -111,7 +111,7 @@
    notification inside the flow where it is actually visible. */
 .rf-inline-notice {
   flex: none;
-  padding: 9px 14px;
+  padding: 9px var(--space-3-5);
   font-size: 13px;
   font-weight: 600;
   text-align: center;
@@ -162,7 +162,7 @@
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
-  padding: 6px 12px;
+  padding: var(--space-1-5) var(--space-3);
   border-radius: var(--radius-pill);
   background: rgb(27 15 25 / 0.74);
   color: #fff8fa;
@@ -234,15 +234,15 @@
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 6px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  gap: var(--space-2-5);
+  padding: var(--space-1-5) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
 }
 .rf-sheet__footer {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 16px calc(6px + env(safe-area-inset-bottom, 0px));
+  gap: var(--space-2);
+  padding: var(--space-2-5) var(--space-4) calc(var(--space-1-5) + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--color-line);
   background: var(--color-paper);
 }
@@ -256,8 +256,8 @@
   flex: none;
   width: 40px;
   height: 5px;
-  margin: 0 auto 2px;
-  border-radius: 3px;
+  margin: 0 auto var(--space-0-5);
+  border-radius: var(--radius-grab);
   background: var(--color-line-strong);
 }
 .rf-title {
@@ -273,7 +273,7 @@
   color: var(--color-ink-soft);
 }
 .rf-shipping {
-  padding-top: 8px;
+  padding-top: var(--space-2);
   border-top: 1px solid var(--color-line);
 }
 .rf-note,
@@ -289,7 +289,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .rf-pill {
   flex: none;
@@ -315,7 +315,7 @@
   line-height: 1.2;
 }
 .rf-track {
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-2-5);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-md);
   background: var(--color-accent-wash);
@@ -327,9 +327,9 @@
 .rf-scan-status {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   margin: 0;
-  padding: 7px 10px;
+  padding: 7px var(--space-2-5);
   border-radius: var(--radius-md);
   background: #e6f5ed;
   color: var(--color-positive);
@@ -346,7 +346,7 @@
 }
 .rf-carried {
   margin: 0;
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-2-5);
   border: 1px solid var(--color-accent-line);
   border-radius: var(--radius-md);
   background: var(--color-accent-soft);
@@ -357,14 +357,14 @@
 .rf-siblings {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .rf-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   min-height: 44px;
-  padding: 6px 10px;
+  padding: var(--space-1-5) var(--space-2-5);
   border-radius: var(--radius-pill);
   background: var(--color-paper);
   color: var(--color-ink-soft);
@@ -384,15 +384,15 @@
 .rf-prescan {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
 }
 .rf-prescan {
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .rf-prescan-input {
   min-height: 52px;
-  padding-block: 4px;
+  padding-block: var(--space-1);
   font-size: 24px;
 }
 /* Kept mounted so a tap can focus it before the scanning screen renders. */
@@ -412,7 +412,7 @@
 .rf-weight-input {
   width: 100%;
   min-height: 64px;
-  padding: 6px 12px;
+  padding: var(--space-1-5) var(--space-3);
   border: 2px solid var(--color-line-strong);
   border-radius: var(--radius-xl);
   background: #fff;
@@ -426,14 +426,14 @@
 .rf-secondary {
   width: 100%;
   min-height: 52px;
-  padding: 10px 16px;
+  padding: var(--space-2-5) var(--space-4);
   border-radius: var(--radius-xl);
   font-size: 15px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .rf-primary {
   background: var(--color-accent);
@@ -456,11 +456,11 @@
 .rf-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .rf-link {
   min-height: 44px;
-  padding: 8px;
+  padding: var(--space-2);
   background: transparent;
   color: var(--color-accent-strong);
   font-size: 13px;
@@ -475,7 +475,7 @@
   font-weight: 600;
 }
 .rf-warn {
-  padding: 10px 12px;
+  padding: var(--space-2-5) var(--space-3);
   border-radius: var(--radius-md);
   background: #fff7e8;
   color: var(--color-warning);
@@ -484,7 +484,7 @@
 .rf-search,
 .rf-scanbar input {
   min-height: 48px;
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-2-5);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-lg);
   background: #fff;
@@ -494,12 +494,12 @@
 .rf-scanbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .rf-scanbar input {
   flex: 1;
   min-width: 0;
-  padding-inline: 12px;
+  padding-inline: var(--space-3);
 }
 .rf-send {
   flex: 0 0 48px;
@@ -515,20 +515,20 @@
 .rf-scan-actions {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .rf-choices {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .rf-choice {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-height: 56px;
-  padding: 10px 12px;
+  padding: var(--space-2-5) var(--space-3);
   border: 1px solid var(--color-accent-line);
   border-radius: var(--radius-lg);
   background: var(--color-accent-wash);
@@ -540,7 +540,7 @@
   color: var(--color-ink-soft);
 }
 .rf-manual-item {
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-2-5);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
   background: var(--color-paper);
@@ -548,8 +548,8 @@
 .rf-manual-name {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1-5);
   font-size: 14px;
   font-weight: 700;
   color: var(--color-ink);
@@ -566,7 +566,7 @@
 .rf-manual-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   padding: 3px 0;
 }
 .rf-manual-track {
@@ -582,7 +582,7 @@
 .rf-manual-weight {
   width: 88px;
   min-height: 44px;
-  padding: 6px 8px;
+  padding: var(--space-1-5) var(--space-2);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-md);
   background: #fff;
@@ -597,13 +597,13 @@
 }
 .rf-manual-actions .rf-link {
   min-height: 44px;
-  padding: 8px;
+  padding: var(--space-2);
   font-size: 13px;
 }
 .rf-lost-check {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   align-self: center;
   min-block-size: 32px;
   color: var(--color-negative);
@@ -625,7 +625,7 @@
 .rf-manual-actions .rf-lost-check {
   justify-content: flex-start;
   min-block-size: 32px;
-  padding: 4px;
+  padding: var(--space-1);
   border: 0;
   background: transparent;
 }

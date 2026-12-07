@@ -533,7 +533,7 @@ async function submit(): Promise<void> {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .track-remove {
   display: grid;
@@ -542,7 +542,7 @@ async function submit(): Promise<void> {
   block-size: 40px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-muted);
   cursor: pointer;
@@ -557,14 +557,14 @@ async function submit(): Promise<void> {
   border: 0;
 }
 .item-wizard__tracks legend {
-  padding: 0 0 6px;
+  padding: 0 0 var(--space-1-5);
   color: var(--color-ink-soft);
   font-size: 12px;
   font-weight: 650;
 }
 .item-wizard__tracks .text-btn {
   min-block-size: 32px;
-  padding-inline: 2px;
+  padding-inline: var(--space-0-5);
   background: transparent;
   color: var(--color-accent-strong);
   font-size: 12px;
@@ -577,7 +577,7 @@ async function submit(): Promise<void> {
   border: 0;
 }
 .item-wizard__weights legend {
-  padding: 0 0 6px;
+  padding: 0 0 var(--space-1-5);
   color: var(--color-ink-soft);
   font-size: 12px;
   font-weight: 650;
@@ -586,8 +586,8 @@ async function submit(): Promise<void> {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(96px, 0.7fr);
   align-items: end;
-  gap: 8px;
-  padding-block: 8px;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
   border-bottom: 1px solid var(--color-line);
 }
 .weight-row__code {
@@ -597,7 +597,7 @@ async function submit(): Promise<void> {
   font-size: 12px;
 }
 .item-wizard__panel {
-  padding-top: 14px;
+  padding-top: var(--space-3-5);
 }
 .item-wizard__panel.is-locked .item-wizard__context b {
   color: var(--color-muted);
@@ -616,9 +616,9 @@ async function submit(): Promise<void> {
 .item-wizard__context {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 10px;
-  padding-bottom: 8px;
+  gap: var(--space-1-5);
+  margin: 0 0 var(--space-2-5);
+  padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--color-line);
   color: var(--color-ink);
   font-size: 12px;
@@ -637,13 +637,13 @@ async function submit(): Promise<void> {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
-  margin-top: 14px;
+  margin-top: var(--space-3-5);
 }
 .item-wizard__actions .text-btn {
   min-block-size: 36px;
-  padding-inline: 8px;
+  padding-inline: var(--space-2);
   background: transparent;
   color: var(--color-muted);
 }

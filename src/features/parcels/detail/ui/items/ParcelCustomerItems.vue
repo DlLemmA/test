@@ -235,12 +235,12 @@ function hasTracks(row: ItemRowView): boolean {
 .item-entry {
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 6px 10px;
-  padding: 11px 0 10px;
+  gap: var(--space-1-5) var(--space-2-5);
+  padding: 11px 0 var(--space-2-5);
 }
 .item-entry .parcel-entry__head {
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .item-entry .parcel-entry__head b {
   flex: 1;
@@ -263,7 +263,7 @@ function hasTracks(row: ItemRowView): boolean {
   color: var(--color-danger);
 }
 .item-entry .parcel-entry__hint {
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   font-size: 11px;
   line-height: 1.5;
   white-space: normal;
@@ -287,7 +287,7 @@ function hasTracks(row: ItemRowView): boolean {
   min-block-size: 0;
   padding: 0;
   border-bottom: 0;
-  gap: 8px;
+  gap: var(--space-2);
   grid-template-columns: 16px auto auto;
   justify-self: start;
 }
@@ -306,7 +306,7 @@ function hasTracks(row: ItemRowView): boolean {
   white-space: nowrap;
 }
 .item-entry__weight {
-  margin-top: 6px;
+  margin-top: var(--space-1-5);
   color: var(--color-muted);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -316,7 +316,7 @@ function hasTracks(row: ItemRowView): boolean {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px 6px;
+  gap: 5px var(--space-1-5);
   margin-top: 7px;
 }
 .item-entry__no-tracks {
@@ -331,9 +331,9 @@ function hasTracks(row: ItemRowView): boolean {
   align-items: baseline;
   gap: 5px;
   min-block-size: 22px;
-  padding: 2px 7px;
+  padding: var(--space-0-5) 7px;
   border: 1px solid var(--color-line);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: var(--color-paper);
   font-variant-numeric: tabular-nums;
 }
@@ -373,7 +373,7 @@ button.track-value-row:active {
 }
 .item-row__tracks .text-btn {
   min-block-size: 22px;
-  padding: 1px 4px;
+  padding: 1px var(--space-1);
   color: var(--color-muted);
   font-size: 10px;
 }
@@ -381,7 +381,7 @@ button.track-value-row:active {
   width: 30px;
   height: 30px;
   border-color: var(--color-line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-muted);
 }
@@ -399,21 +399,21 @@ button.track-value-row:active {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 0;
-  margin-top: 6px;
+  gap: var(--space-0-5) 0;
+  margin-top: var(--space-1-5);
 }
 .item-flag.pay-summary {
   display: inline-grid;
   grid-template-columns: 16px auto;
   justify-self: auto;
-  gap: 6px;
+  gap: var(--space-1-5);
   min-block-size: 44px;
-  padding: 4px 0;
+  padding: var(--space-1) 0;
   border-bottom: 0;
 }
 /* Facts sit in one wrapping ledger line; hairlines separate the cells. */
 .item-flags > .pay-summary {
-  padding-inline: 10px;
+  padding-inline: var(--space-2-5);
   border-inline-start: 1px solid var(--color-line);
 }
 .item-flags > .pay-summary:first-child {
@@ -463,7 +463,7 @@ button.track-value-row:active {
     grid-template-columns: minmax(0, 1fr);
   }
   .item-row__tracks {
-    gap: 4px 10px;
+    gap: var(--space-1) var(--space-2-5);
   }
 }
 </style>

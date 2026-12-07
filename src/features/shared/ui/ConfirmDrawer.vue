@@ -28,17 +28,17 @@ const emit = defineEmits<{ "update:open": [value: boolean]; confirm: [] }>();
 <style scoped>
 /* Only the confirm drawer renders a notice; the drawer chrome itself is shared. */
 .notice {
-  border-radius: 0.75rem;
-  padding: 0.75rem;
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
   font-size: 0.875rem;
   line-height: 1.25rem;
 }
 .drawer-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
-  padding-top: 0.75rem;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--color-line);
 }
 </style>

@@ -809,23 +809,23 @@ async function saveBatch(): Promise<void> {
 <style scoped>
 /* Batch wizard — a ledger worksheet, not a card stack */
 .page-batch form .field + .field {
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }
 .batch-add {
-  margin-top: 14px;
-  padding-top: 12px;
+  margin-top: var(--space-3-5);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--color-line);
 }
 .batch-add__modes {
   display: flex;
-  gap: 16px;
-  margin: 8px 0 4px;
+  gap: var(--space-4);
+  margin: var(--space-2) 0 var(--space-1);
   border-bottom: 1px solid var(--color-line);
 }
 .batch-add__mode {
   min-width: 44px;
   min-height: 44px;
-  padding: 0 2px 8px;
+  padding: 0 var(--space-0-5) var(--space-2);
   border: 0;
   border-radius: 0;
   border-bottom: 2px solid transparent;
@@ -840,12 +840,12 @@ async function saveBatch(): Promise<void> {
   color: var(--color-accent-strong);
 }
 .batch-add__group + .batch-add__group {
-  margin-top: 14px;
-  padding-top: 14px;
+  margin-top: var(--space-3-5);
+  padding-top: var(--space-3-5);
   border-top: 1px solid var(--color-line);
 }
 .batch-add__label {
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-1);
   color: var(--color-ink);
   font-size: 14px;
   font-weight: 650;
@@ -853,22 +853,22 @@ async function saveBatch(): Promise<void> {
 .csv-file-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   flex-wrap: wrap;
-  margin: 10px 0;
+  margin: var(--space-2-5) 0;
 }
 .csv-file-row .btn-secondary {
   min-height: 44px;
 }
 .import-preview {
-  margin-top: 10px;
-  padding: 8px 10px;
+  margin-top: var(--space-2-5);
+  padding: var(--space-2) var(--space-2-5);
   border: 1px solid var(--color-line);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--color-paper);
 }
 .import-preview__title {
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-1);
   color: var(--color-muted);
   font-size: 12px;
   font-weight: 650;
@@ -881,8 +881,8 @@ async function saveBatch(): Promise<void> {
 .import-preview__line {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr);
-  gap: 0 8px;
-  padding: 6px 0;
+  gap: 0 var(--space-2);
+  padding: var(--space-1-5) 0;
   border-top: 1px solid var(--color-line);
   font-size: 12px;
 }
@@ -909,7 +909,7 @@ async function saveBatch(): Promise<void> {
   color: var(--color-negative);
 }
 .csv-ui-form {
-  padding-top: 10px;
+  padding-top: var(--space-2-5);
   border-top: 1px solid var(--color-line);
 }
 .batch-add textarea {
@@ -936,10 +936,10 @@ async function saveBatch(): Promise<void> {
   }
 }
 .check-notice {
-  margin: 12px 0 0;
-  padding: 10px 12px;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2-5) var(--space-3);
   border-left: 3px solid var(--color-warning);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--color-paper);
   color: var(--color-ink-soft);
   font-size: 13px;
@@ -951,8 +951,8 @@ async function saveBatch(): Promise<void> {
 .batch-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 12px;
+  gap: var(--space-2-5);
+  margin-top: var(--space-3);
 }
 .batch-grid .field + .field {
   margin-top: 0;
@@ -960,7 +960,7 @@ async function saveBatch(): Promise<void> {
 .rate-strip {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px 16px;
+  gap: var(--space-2) var(--space-4);
   padding: 11px 0;
   border-top: 1px solid var(--color-line);
   border-bottom: 1px solid var(--color-line);
@@ -969,7 +969,7 @@ async function saveBatch(): Promise<void> {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .rate-strip span {
   color: var(--color-muted);
@@ -985,7 +985,7 @@ async function saveBatch(): Promise<void> {
   height: 3px;
   margin-top: 3px;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: var(--radius-2xs);
   background: var(--color-slate-200);
 }
 .rate-fill {
@@ -1004,8 +1004,8 @@ async function saveBatch(): Promise<void> {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 11px 2px;
+  gap: var(--space-2-5);
+  padding: 11px var(--space-0-5);
   border-top: 1px solid var(--color-line);
   border-bottom: 0;
 }

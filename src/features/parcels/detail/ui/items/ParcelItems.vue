@@ -256,7 +256,7 @@ function openDelete(itemId: number): void {
 /* Only the goods section uses this heading; the .section chrome is shared. */
 .section-title {
   margin: 0;
-  padding: 0.75rem 0;
+  padding: var(--space-3) 0;
   border-bottom: 1px solid var(--color-line);
   font-size: 1rem;
   font-weight: 700;
@@ -279,8 +279,8 @@ function openDelete(itemId: number): void {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 8px;
-  padding-block: 8px 10px;
+  gap: var(--space-0-5) var(--space-2);
+  padding-block: var(--space-2) var(--space-2-5);
   border-bottom: 1px solid var(--color-line);
 }
 .item-search__field {
@@ -317,7 +317,7 @@ function openDelete(itemId: number): void {
   appearance: none;
   inline-size: 24px;
   block-size: 24px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--color-slate-100)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a5261' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
     center / 12px 12px no-repeat;
@@ -329,9 +329,9 @@ function openDelete(itemId: number): void {
   gap: 5px;
   flex: 0 0 auto;
   min-block-size: 40px;
-  padding: 6px 10px;
+  padding: var(--space-1-5) var(--space-2-5);
   border: 1px solid var(--color-line-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-paper);
   color: var(--color-ink-soft);
   font-size: 12px;
@@ -355,7 +355,7 @@ function openDelete(itemId: number): void {
   inline-size: 16px;
   block-size: 16px;
   margin-inline-start: 1px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   font-size: 14px;
   line-height: 1;
 }
@@ -366,13 +366,13 @@ function openDelete(itemId: number): void {
 }
 .item-search__count {
   flex: 0 0 100%;
-  padding-inline-start: 2px;
+  padding-inline-start: var(--space-0-5);
   color: var(--color-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .item-search__empty {
-  padding-block: 14px 4px;
+  padding-block: var(--space-3-5) var(--space-1);
 }
 </style>

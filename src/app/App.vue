@@ -124,7 +124,7 @@ watch(authSession, (session) => {
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  padding-inline: 1rem;
+  padding-inline: var(--space-4);
   padding-bottom: 7rem;
   scroll-padding-top: calc(3.5rem + env(safe-area-inset-top, 0px));
   scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));

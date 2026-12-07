@@ -52,12 +52,12 @@ function select(step: WizardStep): void {
 <style scoped>
 /* One step navigation for the batch wizard and the item wizard */
 .wizard-steps {
-  padding: 4px 0;
+  padding: var(--space-1) 0;
 }
 .item-wizard__steps {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -77,12 +77,12 @@ function select(step: WizardStep): void {
 .wizard-step {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   min-block-size: 32px;
   margin: 0;
-  padding: 4px;
+  padding: var(--space-1);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-muted);
   cursor: pointer;
@@ -98,7 +98,7 @@ function select(step: WizardStep): void {
   inline-size: 22px;
   block-size: 22px;
   border: 1px solid var(--color-line-strong);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   color: var(--color-muted);
   font-family: var(--font-mono);
   font-size: 11px;

@@ -80,7 +80,7 @@ function blurComment(): void {
 <style scoped>
 /* Inline one-line note, editable on click */
 .parcel-comment {
-  padding: 6px 0;
+  padding: var(--space-1-5) 0;
   border-bottom: 1px solid var(--color-line);
 }
 .parcel-comment__text {
@@ -88,9 +88,9 @@ function blurComment(): void {
   inline-size: 100%;
   min-inline-size: 0;
   min-block-size: 32px;
-  padding: 6px 8px;
+  padding: var(--space-1-5) var(--space-2);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--color-slate-50);
   color: var(--color-ink-soft);
   font-family: var(--font-mono);
@@ -106,8 +106,8 @@ function blurComment(): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding-block: 4px 8px;
+  gap: var(--space-2);
+  padding-block: var(--space-1) var(--space-2);
 }
 .parcel-comment__text::placeholder {
   color: var(--color-muted);

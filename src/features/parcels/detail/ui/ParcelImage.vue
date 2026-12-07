@@ -150,14 +150,14 @@ async function removeImage(): Promise<void> {
 
 <style scoped>
 .parcel-image {
-  padding: 10px 0;
+  padding: var(--space-2-5) 0;
   border-bottom: 1px solid var(--color-line);
 }
 .parcel-image__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 .parcel-image__title {
@@ -170,14 +170,14 @@ async function removeImage(): Promise<void> {
 .parcel-image__actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .parcel-image__remove {
   color: var(--color-negative);
 }
 .parcel-image__preview {
   display: block;
-  margin-top: 8px;
+  margin-top: var(--space-2);
   text-decoration: none;
 }
 .parcel-image__img {
@@ -187,16 +187,16 @@ async function removeImage(): Promise<void> {
   max-height: 240px;
   object-fit: cover;
   border: 1px solid var(--color-line);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--color-slate-50);
 }
 .parcel-image__hint {
   display: inline-block;
-  margin-top: 4px;
+  margin-top: var(--space-1);
   color: var(--color-muted);
   font-size: 12px;
 }
 .parcel-image__empty {
-  margin: 6px 0 0;
+  margin: var(--space-1-5) 0 0;
 }
 </style>

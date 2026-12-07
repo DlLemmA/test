@@ -80,7 +80,7 @@ const activeIndex = computed(() => {
 .bottombar-shadow {
   position: absolute;
   inset: 0;
-  border-radius: 26px;
+  border-radius: var(--radius-nav);
   box-shadow:
     0 10px 30px rgb(42 29 39 / 0.12),
     0 2px 6px rgb(42 29 39 / 0.06);
@@ -90,9 +90,9 @@ const activeIndex = computed(() => {
   position: relative;
   display: flex;
   align-items: center;
-  padding: 6px 8px;
+  padding: var(--space-1-5) var(--space-2);
   border: 1px solid rgb(253 251 246 / 0.78);
-  border-radius: 26px;
+  border-radius: var(--radius-nav);
   background: rgb(253 251 246 / 0.86);
   background: linear-gradient(to bottom in oklab, rgb(253 251 246 / 0.92), rgb(247 244 237 / 0.86));
   -webkit-backdrop-filter: blur(22px) saturate(180%);
@@ -110,7 +110,7 @@ const activeIndex = computed(() => {
   bottom: 6px;
   left: 8px;
   inline-size: calc((100% - 16px) / 3);
-  border-radius: 18px;
+  border-radius: var(--radius-nav-item);
   background: var(--color-accent-soft);
   box-shadow:
     inset 0 0 0 1px rgb(216 27 96 / 0.18),
@@ -135,10 +135,10 @@ const activeIndex = computed(() => {
   gap: 3px;
   min-block-size: 44px;
   min-inline-size: 44px;
-  padding: 6px 2px 5px;
+  padding: var(--space-1-5) var(--space-0-5) 5px;
   background: none;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--radius-nav-item);
   color: var(--color-ink-soft);
   font-size: 11px;
   font-weight: 600;

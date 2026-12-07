@@ -187,7 +187,7 @@ function onOpen(event: MouseEvent, customerId: number): void {
 .page-head__row {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--space-2);
 }
 /* Search stays under the masthead */
 .customer-filters {
@@ -195,17 +195,17 @@ function onOpen(event: MouseEvent, customerId: number): void {
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
-  margin: 8px -1rem 0;
-  padding: 8px 1rem 10px;
+  margin: var(--space-2) -1rem 0;
+  padding: var(--space-2) var(--space-4) var(--space-2-5);
   background: var(--color-canvas);
   border-bottom: 1px solid var(--color-line);
 }
 .customer-filters__search {
   inline-size: 100%;
   min-block-size: 48px;
-  padding: 10px 12px;
+  padding: var(--space-2-5) var(--space-3);
   border: 1px solid var(--color-line-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--color-paper);
   color: var(--color-ink);
   font-size: 16px;
@@ -213,7 +213,7 @@ function onOpen(event: MouseEvent, customerId: number): void {
 
 /* Customer directory — quiet rows, no stat tiles */
 .page-customers {
-  padding: 4px 0 0;
+  padding: var(--space-1) 0 0;
 }
 .customer-index {
   margin: 0;
@@ -227,16 +227,16 @@ function onOpen(event: MouseEvent, customerId: number): void {
 .customer-line {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .customer-row {
   display: grid;
   flex: 1;
   grid-template-columns: 34px minmax(0, 1fr);
   align-items: start;
-  gap: 10px;
+  gap: var(--space-2-5);
   min-width: 0;
-  padding: 10px 2px;
+  padding: var(--space-2-5) var(--space-0-5);
 }
 .customer-row__body {
   display: flex;
@@ -278,7 +278,7 @@ function onOpen(event: MouseEvent, customerId: number): void {
 .customer-actions {
   display: flex;
   flex: 0 0 auto;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .customer-actions > .btn-icon {
   width: 44px;
@@ -295,7 +295,7 @@ function onOpen(event: MouseEvent, customerId: number): void {
 }
 @media (pointer: coarse) {
   .customer-row {
-    padding-block: 12px;
+    padding-block: var(--space-3);
   }
 }
 </style>

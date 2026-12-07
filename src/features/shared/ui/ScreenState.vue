@@ -96,25 +96,25 @@ function body(): string {
 .screen-state {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .screen-state[data-kind="loading"] {
   align-items: stretch;
-  padding: 4px 0 12px;
+  padding: var(--space-1) 0 var(--space-3);
   text-align: left;
 }
 .screen-state[data-kind="empty"] {
   align-items: flex-start;
-  padding: 16px 2px 12px;
+  padding: var(--space-4) var(--space-0-5) var(--space-3);
   border-top: 1px solid var(--color-line);
   text-align: left;
 }
 .screen-state[data-kind="error"] {
   align-items: flex-start;
-  padding: 14px 16px;
+  padding: var(--space-3-5) var(--space-4);
   border: 1px solid var(--color-line);
   border-left: 3px solid var(--color-negative);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--color-negative-wash);
   text-align: left;
 }
@@ -146,21 +146,21 @@ function body(): string {
 .screen-state__skeleton {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2-5);
   inline-size: 100%;
 }
 .screen-state__skeleton-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 2px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-0-5);
   border-bottom: 1px solid var(--color-line);
 }
 .screen-state__skeleton-mark {
   flex: none;
   inline-size: 36px;
   block-size: 36px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--color-slate-200);
 }
 .screen-state__skeleton-body {
@@ -172,7 +172,7 @@ function body(): string {
 .screen-state__skeleton-line,
 .screen-state__skeleton-field,
 .screen-state__skeleton-action {
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-slate-200);
 }
 .screen-state__skeleton-line {
@@ -197,12 +197,12 @@ function body(): string {
 .screen-state__skeleton-field {
   inline-size: 100%;
   block-size: 48px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .screen-state__skeleton-action {
   inline-size: 140px;
   block-size: 44px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .screen-state__skeleton[data-skeleton="detail"] .screen-state__skeleton-line.is-title {
   inline-size: 56%;
