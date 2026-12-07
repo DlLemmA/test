@@ -75,15 +75,7 @@ watch(authSession, (session) => {
         class="app-main min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-28"
       >
         <div id="panel-container" class="view-panel" tabindex="-1">
-          <RouterView v-slot="{ Component }">
-            <!-- Only tabs get a Vue <Transition>. Wrapping every route would
-                 delay the new DOM past the View Transition snapshot and make
-                 the row → hero morph compare the row with itself. -->
-            <Transition v-if="tabTransition" name="panel-tab" mode="out-in">
-              <component :is="Component" :key="route.path" />
-            </Transition>
-            <component v-else :is="Component" :key="route.path" />
-          </RouterView>
+          <RouterView />
         </div>
       </main>
 
