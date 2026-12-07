@@ -5,6 +5,7 @@ import { I, byn, kg, t } from "@/core/utils";
 import { ITEM_FORMS, TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { useReceivingFlow, type ReceivingStore } from "../useReceivingFlow";
 import type { Scanner } from "../adapters/scanner";
+import TrackCombo from "./TrackCombo.vue";
 // oxlint-disable-next-line import/no-unassigned-import
 import "./receiveFlow.css";
 
@@ -20,7 +21,7 @@ const dialogEl = useTemplateRef<HTMLDialogElement>("dialogEl");
 const videoEl = useTemplateRef<HTMLVideoElement>("videoEl");
 const flashEl = useTemplateRef<HTMLElement>("flashEl");
 const flowErrorEl = useTemplateRef<HTMLElement>("flowErrorEl");
-const codeInputEl = useTemplateRef<HTMLInputElement>("codeInputEl");
+const trackComboEl = useTemplateRef<InstanceType<typeof TrackCombo>>("trackComboEl");
 const scanWeightEl = useTemplateRef<HTMLInputElement>("scanWeightEl");
 const weightInputEl = useTemplateRef<HTMLInputElement>("weightInputEl");
 const manualFormEl = useTemplateRef<HTMLFormElement>("manualFormEl");
@@ -133,9 +134,8 @@ watch(
   (step) => {
     if (step !== "ticket") carriedWeight.value = null;
     if (step === "scanning") {
-      // Keep the numeric keyboard ready for the next weight after a ticket is
-      // saved, skipped or missed.
-      scanWeightEl.value?.focus({ preventScroll: true });
+      // Focus the track combobox for track entry when entering scanning mode.
+      trackComboEl.value?.focus();
       return;
     }
     if (step === "ticket" || step === "choose" || step === "unknown") return;
@@ -231,12 +231,14 @@ function onDialogClose(): void {
   props.onClosed();
 }
 
-function onScanSubmit(event: Event): void {
+async function onScanSubmit(event: Event): void {
   event.preventDefault();
-  const input = codeInputEl.value;
-  const code = input?.value.trim() ?? "";
+  const combo = trackComboEl.value;
+  if (!combo) return;
+  const committed = await combo.commit();
+  if (!committed) return;
+  const code = combo.selectedTrack() ?? "";
   if (!code) return;
-  input!.value = "";
   scan(code);
 }
 
@@ -250,7 +252,7 @@ function onWeightDraftInput(event: Event): void {
 
 /** The tap focuses the field synchronously, so iOS opens the keyboard. */
 function onStartScanning(): void {
-  scanWeightEl.value?.focus({ preventScroll: true });
+  trackComboEl.value?.focus();
   startScanning();
 }
 
@@ -258,7 +260,7 @@ function onStartScanning(): void {
 function resetAndBack(): void {
   back();
   if (state.value.step === "scanning") {
-    scanWeightEl.value?.focus({ preventScroll: true });
+    trackComboEl.value?.focus();
   }
 }
 
@@ -413,18 +415,12 @@ onUnmounted(() => {
 
             <template v-else-if="state.step === 'scanning'">
               <form class="rf-scanbar" id="rfScanForm" @submit="onScanSubmit">
-                <label class="visually-hidden" for="rfCodeInput">Трек-номер</label>
-                <input
-                  id="rfCodeInput"
-                  ref="codeInputEl"
-                  name="code"
-                  type="text"
-                  autocomplete="off"
-                  autocorrect="off"
-                  autocapitalize="characters"
-                  spellcheck="false"
-                  enterkeyhint="done"
-                  placeholder="Ввести трек вручную"
+                <label class="visually-hidden" for="rfTrackCombo">Трек-номер</label>
+                <TrackCombo
+                  id="rfTrackCombo"
+                  ref="trackComboEl"
+                  :units="state.units"
+                  :selected-track="null"
                 />
                 <button
                   type="submit"

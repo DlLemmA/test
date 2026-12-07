@@ -73,14 +73,14 @@ const activeIndex = computed(() => {
 /* Glass dock. Safari clips an outer shadow on a backdrop-filtered element, so
    the shadow lives on a sibling layer in the template. */
 .bottombar {
-  border: 1px solid rgb(253 251 246 / 0.78);
-  background: rgb(253 251 246 / 0.86);
-  background: linear-gradient(to bottom in oklab, rgb(253 251 246 / 0.92), rgb(247 244 237 / 0.86));
+  border: 1px solid color-mix(in oklab, var(--color-paper) 78%, transparent);
+  background: color-mix(in oklab, var(--color-paper) 86%, transparent);
+  background: linear-gradient(to bottom in oklab, color-mix(in oklab, var(--color-paper) 92%, transparent), color-mix(in oklab, var(--color-canvas) 86%, transparent));
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   backdrop-filter: blur(22px) saturate(180%);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.95),
-    inset 0 -1px 0 rgb(216 27 96 / 0.08);
+    inset 0 1px 0 color-mix(in oklab, var(--color-paper) 95%, transparent),
+    inset 0 -1px 0 color-mix(in oklab, var(--color-accent) 8%, transparent);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .bottombar {
@@ -91,8 +91,8 @@ const activeIndex = computed(() => {
    tap-target repaint that came from restyling the active anchor itself. */
 .bottombar-active {
   box-shadow:
-    inset 0 0 0 1px rgb(216 27 96 / 0.18),
-    0 1px 2px rgb(42 29 39 / 0.05);
+    inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 18%, transparent),
+    0 1px 2px color-mix(in oklab, var(--color-ink) 5%, transparent);
   transform: translateX(calc(var(--active-index, 0) * 100%));
 }
 </style>

@@ -23,8 +23,9 @@ import {
 } from "@/features/parcels/kernel/presentation/ParcelReadModel";
 import { paymentRead, type PaymentCustomerRead } from "@/features/payment/paymentFacts";
 import type { CustomerParcelStatement, CustomerStatement } from "@/features/statements/service";
-import { useAsyncView, type AsyncPhase } from "@/features/shared/useAsyncView";
+import type { AsyncPhase } from "@/features/shared/useAsyncView";
 import type { CustomerDetailDeps } from "./CustomerDetailDeps";
+import { useCustomerReadQuery } from "./useCustomerReadQuery";
 
 export type CustomerItemRead = {
   item: ParcelItem;
@@ -119,26 +120,28 @@ function buildScreen(statement: CustomerStatement): CustomerScreen {
 /** Owns the load lifecycle and the screen read model, nothing else. */
 export function useCustomerRead(customerId: number, deps: CustomerDetailDeps): CustomerRead {
   const missing = shallowRef(false);
+  const query = useCustomerReadQuery(customerId);
 
-  const asyncView = useAsyncView<CustomerStatement>(
-    async () => {
-      if (!Number.isInteger(customerId) || customerId <= 0) {
-        deps.navigateToPeople();
-        return null;
-      }
-      const statement = await deps.loadStatement(customerId);
-      missing.value = !statement;
-      return statement;
-    },
-    (error) => console.error(error),
+  // Wrap the query to match the expected interface
+  function refresh(): Promise<void> {
+    return query.refresh();
+  }
+
+  function reload(): void {
+    query.refetch();
+  }
+
+  const phase = computed<AsyncPhase>(() =>
+    query.status.value === "pending" ? "loading" : query.status.value === "error" ? "error" : "ready",
   );
+  const refreshing = shallowRef(false);
 
   return {
-    phase: asyncView.phase,
-    refreshing: asyncView.refreshing,
+    phase,
+    refreshing,
     missing,
-    facts: computed(() => (asyncView.data.value ? buildScreen(asyncView.data.value) : null)),
-    refresh: asyncView.refresh,
-    reload: asyncView.reload,
+    facts: computed(() => (query.data.value ? buildScreen(query.data.value) : null)),
+    refresh,
+    reload,
   };
 }

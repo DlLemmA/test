@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, shallowRef } from "vue";
+import type { AsyncPhase } from "@/features/shared/useAsyncView";
 import { RouterLink } from "vue-router";
 import { toastState } from "@/core/state";
 import { byn, t } from "@/core/utils";
@@ -12,7 +13,7 @@ import type { CustomerStatement } from "@/features/statements/service";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
-import { useAsyncView } from "@/features/shared/useAsyncView";
+import { useCustomersQuery } from "./useCustomersQuery";
 import CustomerForm from "./ui/CustomerForm.vue";
 import {
   broughtWeight,
@@ -21,12 +22,12 @@ import {
 import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
 import { filterCustomerStatements } from "./ui/customerListFilter";
 
-const asyncView = useAsyncView(
-  () => getCustomerStatements(),
-  (error) => console.error(error),
+const { data, status, refresh } = useCustomersQuery();
+const statements = computed(() => data.value ?? []);
+const phase = computed<AsyncPhase>(() =>
+  status.value === "pending" ? "loading" : status.value === "error" ? "error" : "ready",
 );
-const statements = computed(() => asyncView.data.value ?? []);
-const phase = asyncView.phase;
+const refreshing = shallowRef(false);
 const formTarget = shallowRef<number | "new" | null>(null);
 const query = shallowRef("");
 
@@ -41,11 +42,11 @@ const formCustomer = computed(
   () => statements.value.find((statement) => statement.customer.id === formTarget.value)?.customer,
 );
 
-onMounted(() => void asyncView.refresh());
+onMounted(() => void refresh());
 
-function onSaved(): void {
+async function onSaved(): Promise<void> {
   formTarget.value = null;
-  void asyncView.refresh();
+  await refresh();
   toastState.add({ message: "Заказчик сохранён", type: "success" });
 }
 
@@ -63,7 +64,7 @@ function onOpen(event: MouseEvent, customerId: number): void {
 
 <template>
   <div class="page page-customers pt-1">
-    <RefreshBar v-if="asyncView.refreshing && phase === 'ready'" />
+    <RefreshBar v-if="refreshing && phase === 'ready'" />
     <header class="page-head">
       <div class="flex items-baseline gap-2">
         <h1>Заказчики</h1>
@@ -82,7 +83,7 @@ function onOpen(event: MouseEvent, customerId: number): void {
       kind="error"
       message="Не удалось загрузить заказчиков. Проверьте соединение и попробуйте ещё раз."
       action-label="Повторить"
-      @action="asyncView.refresh"
+      @action="refresh"
     />
     <search
       v-else

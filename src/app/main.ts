@@ -3,6 +3,8 @@
 // ============================================
 
 import { createApp } from "vue";
+import { createPinia } from "pinia";
+import { PiniaColada } from "@pinia/colada";
 import { authReady, authSession, initAuth, isTestSession, signOut } from "@/core/auth";
 import { assertWorkspaceMember, refreshCache } from "@/core/cache";
 import { toastState } from "@/core/state";
@@ -42,6 +44,8 @@ async function init(): Promise<void> {
   }
 
   const app = createApp(App);
+  app.use(createPinia());
+  app.use(PiniaColada);
   app.use(appRouter);
   app.mount("#app");
   await appRouter.isReady();

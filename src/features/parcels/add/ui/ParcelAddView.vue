@@ -919,7 +919,7 @@ async function saveBatch(): Promise<void> {
 }
 .batch-add textarea[aria-invalid="true"] {
   border-color: var(--color-negative);
-  background: #fff0f0;
+  background: var(--color-negative-wash);
 }
 .page-batch :is(input, select) {
   min-height: 48px;
@@ -927,7 +927,7 @@ async function saveBatch(): Promise<void> {
 }
 .page-batch :is(input, select)[aria-invalid="true"] {
   border-color: var(--color-negative);
-  background: #fff0f0;
+  background: var(--color-negative-wash);
 }
 /* Keep the coarse-pointer override after the base rule so it still wins. */
 @media (pointer: coarse) {

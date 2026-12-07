@@ -12,7 +12,6 @@ import type { PaymentDeps } from "@/features/payment/PaymentDeps";
 import { paymentRead } from "@/features/payment/paymentFacts";
 import { usePayment } from "@/features/payment/usePayment";
 import type { ParcelStatement } from "@/features/statements/service";
-import { useAsyncView } from "@/features/shared/useAsyncView";
 import type {
   Parcel,
   ParcelItem,
@@ -24,6 +23,7 @@ import { buildParcelDetailFacts, type ParcelDetailFacts } from "./model/ParcelDe
 import type { ItemFormStep } from "./model/ItemRowFacts";
 import { useParcelComment, type ParcelCommentUseCase } from "./useParcelComment";
 import type { ParcelExportView } from "../export/ParcelExport";
+import { useParcelDetailQuery } from "./useParcelDetailQuery";
 
 export type { ItemFormStep } from "./model/ItemRowFacts";
 
@@ -184,13 +184,16 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     deleteTarget: null,
   });
 
+  const query = useParcelDetailQuery(parcelId);
+
+  // Wrap the query to match the expected interface
   async function loadStatement(): Promise<ParcelStatement | null> {
     if (!Number.isInteger(parcelId) || parcelId <= 0) {
       deps.navigateToParcels();
       return null;
     }
     deps.setCurrentParcel(parcelId);
-    const result = await deps.loadStatement(parcelId);
+    const result = await query.data.value;
     if (result === null) {
       deps.setCurrentParcel(null);
       deps.navigateToParcels();
@@ -198,7 +201,18 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     return result;
   }
 
-  const asyncView = useAsyncView(loadStatement, (error) => console.error(error));
+  function refresh(): Promise<void> {
+    return query.refresh();
+  }
+
+  function reload(): void {
+    query.refetch();
+  }
+
+  const phase = computed<"loading" | "ready" | "error">(() =>
+    query.status.value === "pending" ? "loading" : query.status.value === "error" ? "error" : "ready",
+  );
+  const refreshing = shallowRef(false);
 
   const payment = usePayment({
     ...deps.payment,
@@ -208,10 +222,10 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     clearFeedback: () => {
       feedback.value = { message: "", retry: null };
     },
-    refresh: asyncView.refresh,
-    reload: asyncView.reload,
+    refresh,
+    reload,
     snapshot: () => {
-      const current = asyncView.data.value;
+      const current = query.data.value;
       return current ? paymentRead(current, null).snapshot() : null;
     },
     copy: {
@@ -222,8 +236,8 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
   });
 
   const facts = computed(() =>
-    asyncView.data.value
-      ? buildParcelDetailFacts(asyncView.data.value, payment.pendingPayment.value)
+    query.data.value
+      ? buildParcelDetailFacts(query.data.value, payment.pendingPayment.value)
       : null,
   );
 
@@ -242,7 +256,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     saved: () => facts.value?.parcel.comment ?? "",
     updateParcel: deps.updateParcel,
     notify: deps.notify,
-    refresh: asyncView.refresh,
+    refresh,
   });
   const commentView = commentScreen(comment);
 
@@ -262,7 +276,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
       await options.run();
       // Every successful mutation refetches quietly: the rendered subtree and
       // its scroll offset survive, and the thin progress bar reports the wait.
-      await asyncView.refresh();
+      await refresh();
       feedback.value = { message: "", retry: null };
       if (options.success) deps.notify(options.success.message, options.success.type);
     } catch (error) {
@@ -277,7 +291,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
       options.close?.();
       deps.notify(options.success.message, options.success.type);
       // The form is already closed; the refetch stays quiet behind it.
-      await asyncView.refresh();
+      await refresh();
       return { ok: true };
     } catch (error) {
       console.error(error);
@@ -573,11 +587,11 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
   });
 
   return {
-    phase: asyncView.phase,
-    refreshing: asyncView.refreshing,
+    phase,
+    refreshing,
     screen,
-    refresh: asyncView.refresh,
-    reload: asyncView.reload,
+    refresh,
+    reload,
     retryFeedback,
     openShip,
     openEdit,

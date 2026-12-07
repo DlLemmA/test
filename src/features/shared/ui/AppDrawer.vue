@@ -72,7 +72,7 @@ function onOpenAutoFocus(event: Event): void {
   position: fixed;
   inset: 0;
   z-index: var(--z-drawer);
-  background: rgb(42 29 39 / 0.45);
+  background: color-mix(in oklab, var(--color-ink) 45%, transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -101,7 +101,7 @@ function onOpenAutoFocus(event: Event): void {
   flex-direction: column;
   background: var(--color-paper);
   border-radius: var(--radius-drawer) var(--radius-drawer) 0 0;
-  box-shadow: 0 -8px 32px rgb(42 29 39 / 0.16);
+  box-shadow: 0 -8px 32px color-mix(in oklab, var(--color-ink) 16%, transparent);
   transform: translateY(var(--drawer-swipe-movement-y, 0px));
 }
 

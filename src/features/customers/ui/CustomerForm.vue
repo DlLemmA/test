@@ -153,6 +153,6 @@ async function submit(): Promise<void> {
 }
 #customerName[aria-invalid="true"] {
   border-color: var(--color-negative);
-  background: #fff0f0;
+  background: var(--color-negative-wash);
 }
 </style>
