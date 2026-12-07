@@ -19,6 +19,8 @@ const capabilityImports = {
 };
 
 export default defineConfig({
+  // Vendored agent skills are not application code.
+  ignorePatterns: [".opencode/**"],
   plugins: ["typescript", "unicorn", "oxc", "import", "vitest", "vue"],
   categories: {
     correctness: "error",
