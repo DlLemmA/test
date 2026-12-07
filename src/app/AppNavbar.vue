@@ -44,7 +44,7 @@ const activeIndex = computed(() => {
         :to="{ name: 'parcels' }"
         :aria-current="activeRoute === 'parcels' ? 'page' : undefined"
       >
-        <AppIcon name="package" />
+        <AppIcon name="package" class="size-5" />
         <span>Посылки</span>
       </RouterLink>
       <RouterLink
@@ -53,7 +53,7 @@ const activeIndex = computed(() => {
         :to="{ name: 'add' }"
         :aria-current="activeRoute === 'add' ? 'page' : undefined"
       >
-        <AppIcon name="plus" />
+        <AppIcon name="plus" class="size-5" />
         <span>Создать</span>
       </RouterLink>
       <RouterLink
@@ -62,7 +62,7 @@ const activeIndex = computed(() => {
         :to="{ name: 'people' }"
         :aria-current="activeRoute === 'people' ? 'page' : undefined"
       >
-        <AppIcon name="users" />
+        <AppIcon name="users" class="size-5" />
         <span>Заказчики</span>
       </RouterLink>
     </nav>
