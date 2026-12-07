@@ -39,19 +39,28 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <main class="sign-in">
-    <section class="sign-in__card" aria-labelledby="signInTitle">
-      <span class="sign-in__mark" aria-hidden="true">
+  <main class="grid min-h-dvh place-items-center bg-canvas p-6">
+    <section
+      class="w-[min(100%,420px)] rounded-lg border border-line-strong border-t-[3px] border-t-accent bg-paper p-7 shadow-none"
+      aria-labelledby="signInTitle"
+    >
+      <span
+        class="mb-3.5 grid size-10 place-items-center rounded-md border border-accent-line bg-accent-wash text-accent-strong [&_.icon]:size-5"
+        aria-hidden="true"
+      >
         <AppIcon name="package" />
       </span>
-      <h1 id="signInTitle">Pindoчет</h1>
-      <p class="sign-in__lead">Посылки, товары и расчёты — в одном журнале и без лишних полей.</p>
+      <h1 id="signInTitle" class="m-0 text-3xl tracking-tighter">Pindoчет</h1>
+      <p class="mb-5 mt-1.5 text-sm text-muted">
+        Посылки, товары и расчёты — в одном журнале и без лишних полей.
+      </p>
 
-      <form class="sign-in__form" @submit.prevent="submit">
-        <label for="signInEmail">Email</label>
+      <form class="flex flex-col gap-2" @submit.prevent="submit">
+        <label for="signInEmail" class="font-semibold">Email</label>
         <input
           id="signInEmail"
           v-model="email"
+          class="min-h-12 rounded-md border-line-strong bg-white px-3 py-2.5 text-base"
           type="email"
           name="email"
           autocomplete="email"
@@ -64,12 +73,12 @@ async function submit(): Promise<void> {
           autofocus
           required
         />
-        <p id="signInHint" class="sign-in__hint">
+        <p id="signInHint" class="m-0 text-sm text-muted">
           Ссылка придёт на почту. Доступ только у приглашённых.
         </p>
         <button
           id="sendMagicLink"
-          class="btn-primary sign-in__submit"
+          class="btn-primary mt-1 inline-flex min-h-12 items-center justify-center gap-2"
           type="submit"
           :disabled="sending"
         >
@@ -78,156 +87,40 @@ async function submit(): Promise<void> {
         </button>
       </form>
 
-      <div v-if="message" id="signInSent" class="sign-in__sent" role="status" aria-live="polite">
-        <strong>Проверьте почту</strong>
-        <p>{{ message }} Затем вернитесь в приложение на главном экране.</p>
+      <div
+        v-if="message"
+        id="signInSent"
+        class="mt-[18px] rounded-md border border-line-strong border-s-[3px] border-s-positive bg-paper px-3.5 py-3"
+        role="status"
+        aria-live="polite"
+      >
+        <strong class="block text-sm text-positive">Проверьте почту</strong>
+        <p class="mb-0 mt-1 text-sm text-muted">
+          {{ message }} Затем вернитесь в приложение на главном экране.
+        </p>
       </div>
 
-      <div v-if="isDev" class="sign-in__dev">
-        <span class="sign-in__dev-label">Для разработки</span>
+      <div v-if="isDev" class="mt-5 grid gap-1.5 border-t border-dashed border-line-strong pt-3.5">
+        <span class="text-xs font-semibold uppercase tracking-wide text-muted">Для разработки</span>
         <button
           id="enterTestMode"
           type="button"
-          class="btn-secondary sign-in__test"
+          class="btn-secondary inline-flex min-h-11 items-center justify-center gap-2"
           @click="enterTestMode"
         >
           <AppIcon name="flaskConical" /> Войти в тестовом режиме
         </button>
-        <span class="sign-in__dev-hint">Без письма — на локальных данных.</span>
+        <span class="text-xs text-muted">Без письма — на локальных данных.</span>
       </div>
 
-      <p id="signInStatus" class="sign-in__status" role="status" aria-live="polite">
-        <span v-if="error" class="is-error">{{ error }}</span>
+      <p
+        id="signInStatus"
+        class="mb-0 mt-2.5 min-h-[1.25em] text-sm text-muted"
+        role="status"
+        aria-live="polite"
+      >
+        <span v-if="error" class="text-negative">{{ error }}</span>
       </p>
     </section>
   </main>
 </template>
-
-<style scoped>
-/* Sign-in — the same paper slip, no SaaS card */
-.sign-in {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  padding: var(--space-6);
-  background: var(--color-canvas);
-}
-.sign-in__card {
-  width: min(100%, 420px);
-  padding: var(--space-7);
-  border: 1px solid var(--color-line-strong);
-  border-top: 3px solid var(--color-accent);
-  border-radius: var(--radius-lg);
-  background: var(--color-paper);
-  box-shadow: none;
-}
-.sign-in__mark {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  margin-bottom: var(--space-3-5);
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-md);
-  background: var(--color-accent-wash);
-  color: var(--color-accent-strong);
-}
-/* The SVG is injected by AppIcon via v-html, so it carries no scope attribute. */
-.sign-in__mark :deep(.icon) {
-  width: 20px;
-  height: 20px;
-}
-.sign-in h1 {
-  margin: 0;
-  font-size: 1.75rem;
-  letter-spacing: -0.03em;
-}
-.sign-in__lead {
-  margin: var(--space-1-5) 0 var(--space-5);
-  color: var(--color-muted);
-  font-size: 14px;
-}
-.sign-in__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.sign-in__form label {
-  font-weight: 600;
-}
-.sign-in__form input {
-  min-height: 48px;
-  padding: var(--space-2-5) var(--space-3);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-md);
-  background: #fff;
-  color: var(--color-ink);
-  font-size: max(1rem, 1em);
-}
-.sign-in__submit {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: 48px;
-  margin-top: var(--space-1);
-}
-.sign-in__sent {
-  margin-top: 18px;
-  padding: var(--space-3) var(--space-3-5);
-  border: 1px solid var(--color-line-strong);
-  border-inline-start: 3px solid var(--color-positive);
-  border-radius: var(--radius-md);
-  background: var(--color-paper);
-}
-.sign-in__sent strong {
-  display: block;
-  color: var(--color-positive);
-  font-size: 14px;
-}
-.sign-in__sent p {
-  margin: var(--space-1) 0 0;
-  color: var(--color-muted);
-  font-size: 13px;
-}
-.sign-in__dev {
-  display: grid;
-  gap: var(--space-1-5);
-  margin-top: var(--space-5);
-  padding-top: var(--space-3-5);
-  border-top: 1px dashed var(--color-line-strong);
-}
-.sign-in__dev-label,
-.sign-in__dev-hint {
-  color: var(--color-muted);
-  font-size: 11px;
-}
-.sign-in__dev-label {
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.sign-in__dev-hint {
-  font-size: 12px;
-}
-.sign-in__test {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: 44px;
-}
-.sign-in__hint,
-.sign-in__status {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.875rem;
-}
-.sign-in__status {
-  min-height: 1.25em;
-  margin-top: var(--space-2-5);
-}
-.sign-in .is-error {
-  color: var(--color-negative);
-}
-</style>

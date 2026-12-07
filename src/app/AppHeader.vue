@@ -19,10 +19,20 @@ async function signOutAndReset(): Promise<void> {
 </script>
 
 <template>
-  <header class="app-header">
-    <RouterLink class="brand" :to="{ name: 'parcels' }" aria-label="На главную, посылки">
-      <span class="brand-mark" aria-hidden="true">
+  <header
+    class="sticky top-0 z-[var(--z-header)] flex items-center justify-between gap-3 border-b border-line-strong bg-canvas px-4 pb-3 pt-[calc(var(--space-2-5)+env(safe-area-inset-top,0px))]"
+  >
+    <RouterLink
+      class="brand -mx-1.5 flex min-h-11 min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-inherit no-underline active:bg-paper"
+      :to="{ name: 'parcels' }"
+      aria-label="На главную, посылки"
+    >
+      <span
+        class="brand-mark grid size-6 flex-none place-items-center rounded-[var(--radius-mark)] border border-accent-line bg-paper text-accent"
+        aria-hidden="true"
+      >
         <svg
+          class="size-[15px]"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -35,104 +45,21 @@ async function signOutAndReset(): Promise<void> {
           <path d="M7.5 5.25 16.5 9.75" />
         </svg>
       </span>
-      <span class="brand-text">
-        <strong>Pindoчет</strong>
-        <small>учёт посылок</small>
+      <span class="brand-text flex min-w-0 flex-col leading-[1.1]">
+        <strong class="text-base font-bold tracking-tighter text-ink">Pindoчет</strong>
+        <small class="text-xs tracking-wide text-muted">учёт посылок</small>
       </span>
     </RouterLink>
-    <div class="header-actions">
-      <button id="signOutBtn" class="header-btn" type="button" @click="signOutAndReset">
+    <div class="flex gap-0.5">
+      <button
+        id="signOutBtn"
+        class="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-transparent px-2.5 py-1.5 text-xs font-semibold text-ink-soft [&_.icon]:size-[15px] active:bg-slate-100 active:text-accent-strong"
+        type="button"
+        @click="signOutAndReset"
+      >
         <AppIcon name="logOut" />
         <span>Выйти</span>
       </button>
     </div>
   </header>
 </template>
-
-<style scoped>
-/* App header — quiet register masthead */
-.app-header {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-header);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: calc(var(--space-2-5) + env(safe-area-inset-top, 0px)) var(--space-4) 11px;
-  background: var(--color-canvas);
-  border-bottom: 1px solid var(--color-line-strong);
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  min-height: 44px;
-  margin-inline: -6px;
-  padding: var(--space-1) var(--space-1-5);
-  border-radius: var(--radius-md);
-  color: inherit;
-  text-decoration: none;
-}
-.brand:active {
-  background: var(--color-paper);
-}
-.brand-mark {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-mark);
-  background: var(--color-paper);
-  color: var(--color-accent);
-}
-.brand-mark svg {
-  width: 15px;
-  height: 15px;
-}
-.brand-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.1;
-}
-.brand-text strong {
-  color: var(--color-ink);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-.brand-text small {
-  color: var(--color-muted);
-  font-size: 10px;
-  letter-spacing: 0.01em;
-}
-.header-actions {
-  display: flex;
-  gap: var(--space-0-5);
-}
-.header-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-height: 44px;
-  padding: var(--space-1-5) var(--space-2-5);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-ink-soft);
-  font-size: 12px;
-  font-weight: 600;
-}
-/* The SVG is injected by AppIcon via v-html, so it carries no scope attribute. */
-.header-btn :deep(.icon) {
-  width: 15px;
-  height: 15px;
-}
-.header-btn:active {
-  background: var(--color-slate-100);
-  color: var(--color-accent-strong);
-}
-</style>

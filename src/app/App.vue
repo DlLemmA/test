@@ -58,14 +58,22 @@ watch(authSession, (session) => {
 
 <template>
   <ToastProvider label="Уведомления" :toast-manager="toastManager">
-    <div v-if="!authReady" class="auth-loading">Проверяем доступ…</div>
+    <div v-if="!authReady" class="grid min-h-dvh place-items-center bg-canvas text-muted">
+      Проверяем доступ…
+    </div>
     <SignInView v-else-if="!authSession" />
-    <div v-else-if="!dbReady" class="auth-loading">Загружаем данные…</div>
+    <div v-else-if="!dbReady" class="grid min-h-dvh place-items-center bg-canvas text-muted">
+      Загружаем данные…
+    </div>
 
-    <div v-else class="app-shell">
+    <div v-else class="mx-auto flex h-dvh max-w-[42rem] flex-col overflow-hidden bg-canvas">
       <AppHeader />
 
-      <main id="main-content" ref="mainContent" class="app-main">
+      <main
+        id="main-content"
+        ref="mainContent"
+        class="app-main min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-28"
+      >
         <div id="panel-container" class="view-panel" tabindex="-1">
           <RouterView v-slot="{ Component }">
             <!-- Only tabs get a Vue <Transition>. Wrapping every route would
@@ -99,33 +107,11 @@ watch(authSession, (session) => {
 .view-panel:focus-visible {
   outline: none;
 }
-.auth-loading {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  color: var(--color-muted);
-  background: var(--color-canvas);
-}
-.app-shell {
-  max-width: 42rem;
-  margin-inline: auto;
-  height: 100dvh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  background: var(--color-canvas);
-}
 /* The routed screens never scroll the body. Keeping one scroller lets the
    router restore a deliberate position and keeps the dock out of focused inputs. */
 .app-main {
-  flex: 1;
-  min-block-size: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  padding-inline: var(--space-4);
-  padding-bottom: 7rem;
   scroll-padding-top: calc(3.5rem + env(safe-area-inset-top, 0px));
   scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }

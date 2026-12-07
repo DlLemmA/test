@@ -1,72 +1,126 @@
-/* Primitives — buttons, fields, surfaces, chips and feedback.
-   Page-specific layout stays in style.css; the receive flow owns its own
-   stylesheet next to the feature. */
+/* Design-system primitives — the Tailwind-facing layer.
+   Pages compose these classes with utilities; feature CSS stays scoped.
+   Global styles read tokens from `tokens.css`, never raw values. */
 
-/* === Tailwind component overrides === */
+/* === Base reset & typography === */
+@layer base {
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    margin: 0;
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+  }
+  .page {
+    @apply flex flex-col gap-3;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+  button {
+    @apply bg-ink text-white font-semibold;
+    cursor: pointer;
+    border: 0;
+    border-radius: var(--radius-lg);
+    padding: 0.6875rem var(--space-3-5);
+  }
+  button:disabled {
+    @apply cursor-not-allowed opacity-45;
+  }
+  :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  :where(button, a, summary, [role="button"]) {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .icon {
+    @apply inline-block align-[-3px];
+    inline-size: 1em;
+    block-size: 1em;
+  }
+  /* One hiding rule for every icon-only label. Keep the alias because older
+     templates and the receive flow both use it. */
+  .visually-hidden {
+    @apply sr-only;
+  }
+}
+
+/* === Components === */
 @layer components {
   /* Buttons */
-  .btn-secondary {
-    background: var(--color-accent-soft);
-    color: var(--color-accent-strong);
-  }
-  .btn-secondary:active {
-    background: var(--color-accent-line);
-  }
-
-  .btn-danger {
-    background: var(--color-negative-wash);
-    color: var(--color-negative);
-  }
-  .btn-danger:active {
-    background: var(--color-negative-soft);
-  }
-
-  .btn-danger-solid {
-    background: var(--color-negative);
-    color: #fff;
-  }
-  .btn-danger-solid:active {
-    background: var(--color-negative-strong);
-  }
-
   .btn-primary {
-    background: var(--color-accent);
-    color: #fff;
+    @apply bg-accent text-white;
   }
   .btn-primary:active {
-    background: var(--color-accent-strong);
+    @apply bg-accent-strong;
   }
-
+  .btn-secondary {
+    @apply bg-accent-soft text-accent-strong;
+  }
+  .btn-secondary:active {
+    @apply bg-accent-line;
+  }
+  .btn-danger {
+    @apply bg-negative-wash text-negative;
+  }
+  .btn-danger:active {
+    @apply bg-negative-soft;
+  }
+  .btn-danger-solid {
+    @apply bg-negative text-white;
+  }
+  .btn-danger-solid:active {
+    @apply bg-negative-strong;
+  }
   .btn-icon {
-    @apply p-2 w-11 h-11 rounded-xl flex items-center justify-center;
+    @apply flex size-11 items-center justify-center rounded-lg p-2;
   }
   .btn-icon .icon {
-    @apply w-5 h-5;
+    @apply size-5;
+  }
+  .text-btn {
+    @apply inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-semibold text-muted;
+    border: 0;
+    background: transparent;
+  }
+  .text-btn:active {
+    @apply bg-slate-100 text-accent-strong;
   }
 
   /* Section — quiet white sheet on a neutral canvas */
   .section {
-    @apply mb-0;
+    @apply rounded-lg px-3.5 pb-2 pt-0.5;
     background: var(--color-paper);
     border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
-    padding: var(--space-0-5) var(--space-3-5) var(--space-2);
   }
   .section .section {
-    border: 0;
-    border-top: 1px solid var(--color-line);
-    border-radius: 0;
-    padding: var(--space-2-5) 0 0;
+    @apply rounded-none border-0 border-t px-0 pb-0 pt-2.5;
+    border-color: var(--color-line);
     box-shadow: none;
   }
-  /* Form fields */
-  label {
-    @apply block text-sm text-slate-600 font-semibold mb-1;
+  .section-title {
+    @apply py-3 text-sm font-semibold;
+  }
+
+  /* Form fields. The label + control + hint stack is the same on every
+     screen; page CSS only adds layout around it. */
+  .field {
+    @apply flex min-w-0 flex-col gap-1;
+  }
+  .field + .field {
+    @apply mt-3;
+  }
+  .field label {
+    @apply block text-sm font-semibold text-slate-600;
   }
   input,
   select,
   textarea {
-    @apply w-full border border-slate-300 rounded-xl px-3 py-2.5 bg-white text-slate-900 min-w-0;
+    @apply min-w-0 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900;
     /* iOS Safari zooms the page on focus when a field is smaller than 16px. */
     font-size: 16px;
   }
@@ -77,28 +131,77 @@
     border-color: var(--color-accent);
     box-shadow: 0 0 0 3px var(--color-accent-soft);
   }
+  .field-check {
+    @apply flex min-h-11 items-center gap-2.5;
+  }
+  .field-check input {
+    @apply size-5 min-h-0 rounded-md p-0;
+    accent-color: var(--color-accent);
+  }
+  .field-check label {
+    @apply m-0 font-semibold;
+  }
+
+  /* Search is a field with a stable, touch-sized shell. */
+  .search-field {
+    @apply min-h-12 w-full rounded-md border border-line-strong bg-paper px-3 py-2.5 text-base text-ink;
+  }
+
+  /* Ledger container and rows: parcel list, customer statements. */
+  .ledger {
+    @apply list-none border-t border-line-strong;
+    margin: 0;
+    padding: 0;
+  }
+  .ledger > * + * {
+    border-top: 1px solid var(--color-line);
+  }
 
   /* Item row */
   .item {
-    @apply pt-3 pb-3 border-t;
+    @apply border-t py-3;
     border-color: var(--color-line);
   }
   .item:first-child {
     @apply border-t-0;
   }
   .actions {
-    @apply flex items-center gap-2 flex-wrap;
+    @apply flex flex-wrap items-center gap-2;
   }
   .small {
     @apply text-sm;
   }
   .muted {
-    color: var(--color-muted);
+    @apply text-muted;
+  }
+  .empty {
+    @apply border-t border-line py-3 text-sm text-muted;
+  }
+  .form-actions {
+    @apply pt-3;
+  }
+  .form-actions--final {
+    @apply grid gap-2 pb-1;
   }
 
-  /* Empty state — quiet ledger copy, not a card */
-  .empty {
-    @apply text-slate-500;
+  /* Check-list — plain ledger summary rows */
+  .check-list {
+    margin: 0;
+  }
+  .check-row {
+    @apply flex items-baseline justify-between gap-3 border-t border-line-strong py-2.5 text-sm;
+  }
+  .check-row:first-child {
+    @apply border-t-0;
+  }
+  .check-row span {
+    @apply text-muted;
+  }
+  .check-row b {
+    @apply text-right font-semibold text-ink;
+  }
+  .check-row--total b {
+    color: var(--color-warning);
   }
 }
 
@@ -128,23 +231,20 @@
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: var(--color-accent-strong);
-    box-shadow: 0 4px 12px rgb(216 27 96 / 0.18);
+    @apply bg-accent-strong;
+    box-shadow: var(--shadow-accent);
   }
   .btn-secondary:hover:not(:disabled) {
-    background: var(--color-accent-line);
+    @apply bg-accent-line;
   }
   .text-btn:hover {
-    background: var(--color-accent-wash);
-    color: var(--color-accent-strong);
+    @apply bg-accent-wash text-accent-strong;
   }
   .entry-menu__trigger:hover {
-    border-color: var(--color-accent-line);
-    background: var(--color-accent-wash);
-    color: var(--color-accent-strong);
+    @apply border-accent-line bg-accent-wash text-accent-strong;
   }
   .parcel-entry__actions > .btn-icon:hover {
-    background: var(--color-accent-soft);
+    @apply bg-accent-soft;
     box-shadow: 0 2px 8px rgb(216 27 96 / 0.12);
   }
 }
@@ -157,51 +257,28 @@
 
 /* --- Shared page head — editorial, no dashboard tiles --- */
 .page-head {
-  padding: var(--space-2-5) var(--space-0-5) 0;
+  @apply px-0.5 pt-2.5;
 }
 .page-head h1,
 .detail-hero h1 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
+  @apply m-0 text-2xl font-bold tracking-tighter;
 }
 .page-head__note {
-  margin: 3px 0 0;
-  color: var(--color-muted);
-  font-size: 13px;
-}
-
-/* --- Empty states --- */
-.empty {
-  padding: var(--space-3) var(--space-0-5);
-  border-top: 1px solid var(--color-line);
-  color: var(--color-muted);
-  font-size: 13px;
-  text-align: left;
+  @apply mt-1 text-sm text-muted;
 }
 
 /* Errors live next to the field or action that caused them. */
 .field-error,
 .inline-error {
-  color: var(--color-negative);
-  font-size: 13px;
-  font-weight: 600;
+  @apply text-sm font-semibold text-negative;
 }
 .inline-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-2-5);
+  @apply flex items-center justify-between gap-2 rounded-md px-2.5 py-2;
   border: 1px solid var(--color-negative);
-  border-radius: var(--radius-md);
   background: var(--color-negative-wash);
 }
 .inline-error .text-btn {
-  min-block-size: 44px;
-  color: var(--color-negative);
+  @apply min-h-11 text-negative;
 }
 .inline-error:focus-visible,
 .field-error:focus-visible,
@@ -211,88 +288,48 @@
 }
 
 /* ============================================================
-   From src/app/toast.css — toasts
+   Toasts
    ============================================================ */
 /* Above the dock, never over the masthead or Dynamic Island. */
 #toastContainer {
-  position: fixed;
+  @apply pointer-events-none fixed z-[var(--z-toast)] flex justify-center;
   left: max(12px, env(safe-area-inset-left, 0px));
   right: max(12px, env(safe-area-inset-right, 0px));
   bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-  z-index: var(--z-toast);
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
 }
 
 .toast-viewport {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  max-width: 360px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  pointer-events: none;
+  @apply pointer-events-none m-0 flex w-full max-w-[360px] list-none flex-col items-center gap-2 p-0;
 }
 
 .toast {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  padding: var(--space-2-5) var(--space-4);
+  @apply pointer-events-auto flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium text-white;
   border-left: 4px solid rgb(255 255 255 / 0.35);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 8px 24px rgb(42 29 39 / 0.22);
-  color: white;
-  font-size: 14px;
-  font-weight: 500;
-  pointer-events: auto;
+  box-shadow: var(--shadow-toast);
 }
 
 .toast[data-toast-type="error"] {
-  background: var(--color-negative);
+  @apply bg-negative;
 }
-
 .toast[data-toast-type="warn"] {
-  background: var(--color-warning);
+  @apply bg-warning;
 }
-
 .toast[data-toast-type="info"],
 .toast[data-toast-type="success"] {
-  background: var(--color-positive);
+  @apply bg-positive;
 }
 
 .toast__icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  inline-size: 18px;
-  block-size: 18px;
+  @apply inline-grid size-[18px] flex-none place-items-center;
 }
 .toast__icon .icon {
-  inline-size: 18px;
-  block-size: 18px;
-  vertical-align: middle;
+  @apply size-[18px] align-middle;
 }
 .toast__message {
-  min-width: 0;
+  @apply min-w-0;
 }
-
 .toast-action {
-  flex: none;
-  min-block-size: 44px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid rgb(255 255 255 / 0.5);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
+  @apply min-h-11 flex-none cursor-pointer rounded-md border border-white/50 bg-transparent px-3 py-2 font-bold text-inherit;
 }
 
 @keyframes toast-slide-in {
