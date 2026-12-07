@@ -1250,16 +1250,33 @@ select.picker__control {
 .rf-sheet {
   flex: 1 1 auto;
   min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px 22px 0 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 0 -12px 32px rgb(27 15 25 / 0.42);
+}
+/* The content scrolls; the primary action stays reachable under the thumb. */
+.rf-sheet__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 6px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-  border-radius: 22px 22px 0 0;
+}
+.rf-sheet__footer {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 16px calc(6px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-line);
   background: var(--color-paper);
-  color: var(--color-ink);
-  box-shadow: 0 -12px 32px rgb(27 15 25 / 0.42);
 }
 /* The camera owns the free space while scanning; every other step is a page. */
 .rf-sheet--scanning {

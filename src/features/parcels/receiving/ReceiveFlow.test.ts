@@ -93,6 +93,7 @@ describe("receiving dialog shell", () => {
 
     expect(document.querySelector("#receiveFlow")).not.toBeNull();
     expect(document.querySelector("#rfStart")).not.toBeNull();
+    expect(document.querySelector("#rfHeaderDone")!.textContent).toContain("Завершить");
     const camera = document.querySelector<HTMLElement>(".rf-camera")!;
     expect(camera.style.display).toBe("none");
     await click("rfManualStart");

@@ -197,3 +197,42 @@ test.describe("ReceiveParcel", () => {
     await expect(page.locator(".inline-error")).toContainText("не взвешены");
   });
 });
+
+async function expectPinnedAboveSheet(page: Page, id: string): Promise<void> {
+  const cta = page.locator(`#${id}`);
+  await expect(cta).toBeVisible();
+  await expect(page.locator(`.rf-sheet__footer #${id}`)).toHaveCount(1);
+  const [ctaBox, sheetBox] = await Promise.all([
+    cta.boundingBox(),
+    page.locator("#rfSheet").boundingBox(),
+  ]);
+  expect(ctaBox).not.toBeNull();
+  expect(sheetBox).not.toBeNull();
+  const gap = sheetBox!.y + sheetBox!.height - (ctaBox!.y + ctaBox!.height);
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThanOrEqual(8);
+}
+
+test.describe("receive flow pinned action", () => {
+  test.use({ viewport: { width: 390, height: 664 } });
+
+  test("keeps the primary action at the bottom of the sheet on every step", async ({ page }) => {
+    await seedReceiveFixture(page);
+    await openReceiveDialog(page);
+
+    await expectPinnedAboveSheet(page, "rfStart");
+
+    await page.locator("#rfManualStart").click();
+    await expectPinnedAboveSheet(page, "rfSaveAll");
+
+    await page.locator("#rfBackScan").click();
+    await page.locator("#rfCodeInput").fill("RCV-1");
+    await page.locator('#rfScanForm button[type="submit"]').click();
+    await expectPinnedAboveSheet(page, "rfSaveWeight");
+
+    await page.locator("#rfWeight").fill("150");
+    await page.locator("#rfSaveWeight").click();
+    await expect(page.locator("#rfConfirm")).toBeVisible();
+    await expectPinnedAboveSheet(page, "rfConfirm");
+  });
+});
