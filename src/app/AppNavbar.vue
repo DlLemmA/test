@@ -72,31 +72,62 @@ const activeIndex = computed(() => {
 <style scoped>
 /* Glass dock. Safari clips an outer shadow on a backdrop-filtered element, so
    the shadow lives on a sibling layer in the template. */
+.bottombar-wrap {
+  pointer-events: none;
+}
 .bottombar {
-  border: 1px solid color-mix(in oklab, var(--color-paper) 78%, transparent);
-  background: color-mix(in oklab, var(--color-paper) 86%, transparent);
+  pointer-events: auto;
+  border: 1px solid color-mix(in oklab, var(--color-line) 55%, transparent);
   background: linear-gradient(
     to bottom in oklab,
-    color-mix(in oklab, var(--color-paper) 92%, transparent),
-    color-mix(in oklab, var(--color-canvas) 86%, transparent)
+    color-mix(in oklab, var(--color-paper) 94%, transparent),
+    color-mix(in oklab, var(--color-canvas) 88%, transparent)
   );
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
   box-shadow:
-    inset 0 1px 0 color-mix(in oklab, var(--color-paper) 95%, transparent),
-    inset 0 -1px 0 color-mix(in oklab, var(--color-accent) 8%, transparent);
+    inset 0 1px 0 color-mix(in oklab, var(--color-paper) 98%, transparent),
+    inset 0 -1px 0 color-mix(in oklab, var(--color-accent) 10%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--color-line) 35%, transparent),
+    0 6px 24px color-mix(in oklab, var(--color-ink) 10%, transparent),
+    0 2px 6px color-mix(in oklab, var(--color-ink) 6%, transparent);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .bottombar {
     background: var(--color-paper);
+    box-shadow:
+      0 0 0 1px var(--color-line),
+      0 6px 24px color-mix(in oklab, var(--color-ink) 12%, transparent);
   }
 }
 /* One pill slides behind the labels. Keeping it below the links avoids the
    tap-target repaint that came from restyling the active anchor itself. */
 .bottombar-active {
+  background: linear-gradient(
+    to bottom in oklab,
+    color-mix(in oklab, var(--color-accent) 14%, transparent),
+    color-mix(in oklab, var(--color-accent-soft) 70%, transparent)
+  );
   box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 18%, transparent),
-    0 1px 2px color-mix(in oklab, var(--color-ink) 5%, transparent);
+    inset 0 1px 0 color-mix(in oklab, var(--color-accent) 30%, transparent),
+    inset 0 -1px 0 color-mix(in oklab, var(--color-accent-line) 50%, transparent),
+    0 2px 10px color-mix(in oklab, var(--color-accent) 18%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--color-accent-line) 60%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-accent-line) 70%, transparent);
   transform: translateX(calc(var(--active-index, 0) * 100%));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bottombar-active {
+    transition: transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .bottombar-item:active {
+    transform: scale(0.96);
+    opacity: 0.85;
+  }
+  .bottombar-item:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
 }
 </style>
