@@ -1,17 +1,20 @@
 // ============================================
 // Customer detail controller — the one screen module for this view. It knows
-// deps, not adapters, and exposes named methods; two internal use-cases own
-// the read model and the payment toggles behind it.
+// deps, not adapters, and exposes named methods; payment toggles are the only
+// internal use-case.
 // ============================================
 
 import { reactive, shallowRef, type ShallowRef } from "vue";
-import type { AsyncPhase } from "@/features/shared/useAsyncView";
 import type { CustomerDetailDeps } from "./CustomerDetailDeps";
-import { useCustomerRead, type CustomerScreen } from "./useCustomerRead";
 import {
   useCustomerPaymentToggles,
   type CustomerPaymentToggles,
 } from "./useCustomerPaymentToggles";
+import {
+  useCustomerDetailQuery,
+  type CustomerScreen,
+  type AsyncPhase,
+} from "./useCustomerDetailQuery";
 
 export type CustomerDetailFeedback = { message: string; retry: (() => void) | null };
 
@@ -35,21 +38,21 @@ export function useCustomerDetail(
   deps: CustomerDetailDeps,
 ): CustomerDetailController {
   const feedback = shallowRef<CustomerDetailFeedback>({ message: "", retry: null });
-  const read = useCustomerRead(customerId, deps);
+  const query = useCustomerDetailQuery(customerId);
 
   function fail(message: string, retry: () => void): void {
     feedback.value = { message, retry };
   }
 
   const toggles = useCustomerPaymentToggles({
-    screen: () => read.facts.value,
+    screen: () => query.screen.value,
     deps: deps.payment,
     fail,
     clearFeedback: () => {
       feedback.value = { message: "", retry: null };
     },
-    refresh: read.refresh,
-    reload: read.reload,
+    refresh: query.refresh,
+    reload: query.refetch,
   });
 
   function retryFeedback(): void {
@@ -60,7 +63,7 @@ export function useCustomerDetail(
 
   const screen: CustomerDetailScreen = reactive({
     get facts() {
-      return read.facts.value;
+      return query.screen.value;
     },
     get feedback() {
       return feedback.value;
@@ -68,12 +71,12 @@ export function useCustomerDetail(
   });
 
   return {
-    phase: read.phase,
-    refreshing: read.refreshing,
-    missing: read.missing,
+    phase: query.phase,
+    refreshing: shallowRef(false), // pinia-colada handles its own loading
+    missing: query.missing,
     screen,
-    refresh: read.refresh,
-    reload: read.reload,
+    refresh: query.refresh,
+    reload: query.refetch,
     retryFeedback,
     toggleGoods: toggles.toggleGoods,
     toggleShipping: toggles.toggleShipping,

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, shallowRef } from "vue";
-import type { AsyncPhase } from "@/features/shared/useAsyncView";
+import type { AsyncPhase } from "@/features/shared/types";
 import { RouterLink } from "vue-router";
 import { toastState } from "@/core/state";
 import { byn, t } from "@/core/utils";

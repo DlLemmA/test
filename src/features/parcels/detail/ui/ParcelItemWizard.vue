@@ -609,7 +609,7 @@ async function submit(): Promise<void> {
 .item-wizard__tracks:disabled input,
 .item-wizard__weights:disabled input,
 .item-wizard__complete.is-locked {
-  background: var(--color-slate-50);
+  background: var(--color-paper);
   cursor: not-allowed;
   opacity: 0.6;
 }

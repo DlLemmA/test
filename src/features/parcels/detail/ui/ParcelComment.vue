@@ -91,7 +91,7 @@ function blurComment(): void {
   padding: var(--space-1-5) var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--color-slate-50);
+  background: var(--color-paper);
   color: var(--color-ink-soft);
   font-family: var(--font-mono);
   /* 16px keeps iOS Safari from zooming the page on focus. */

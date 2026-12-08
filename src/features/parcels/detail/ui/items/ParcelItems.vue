@@ -318,7 +318,7 @@ function openDelete(itemId: number): void {
   inline-size: 24px;
   block-size: 24px;
   border-radius: var(--radius-circle);
-  background: var(--color-slate-100)
+  background: var(--color-line)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a5261' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
     center / 12px 12px no-repeat;
   cursor: pointer;

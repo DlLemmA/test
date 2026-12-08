@@ -264,7 +264,7 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
   inline-size: 40px;
   block-size: 40px;
   border-radius: var(--radius-avatar);
-  background: var(--color-slate-100);
+  background: var(--color-line);
   color: var(--color-ink-soft);
   font-size: 14px;
 }

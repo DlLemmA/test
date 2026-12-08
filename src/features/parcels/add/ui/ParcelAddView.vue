@@ -986,7 +986,7 @@ async function saveBatch(): Promise<void> {
   margin-top: 3px;
   overflow: hidden;
   border-radius: var(--radius-2xs);
-  background: var(--color-slate-200);
+  background: var(--color-line);
 }
 .rate-fill {
   width: 100%;

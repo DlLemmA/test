@@ -1,10 +1,121 @@
-// Server state for a single customer detail, owned by pinia-colada.
+// Server state for customer detail (read + transform), owned by pinia-colada.
+import { computed } from "vue";
 import { useQuery } from "@pinia/colada";
 import { getCustomerStatement } from "@/features/statements/service";
 import type { CustomerStatement } from "@/features/statements/service";
+import {
+  broughtWeight,
+  customerLabel,
+} from "@/features/customers/kernel/presentation/CustomerPresentation";
+import type { Customer, CustomerBalance } from "@/features/customers/kernel/domain";
+import { itemWeightG, itemsWeightG, type ParcelItem } from "@/features/parcels/kernel/domain";
+import {
+  parcelDebtClass,
+  parcelDebtLabel,
+  type ParcelDebtFacts,
+  type ParcelDebtTone,
+} from "@/features/parcels/kernel/presentation/ParcelDebt";
+import {
+  parcelReadModel,
+  type ParcelReadModel,
+} from "@/features/parcels/kernel/presentation/ParcelReadModel";
+import { paymentRead, type PaymentCustomerRead } from "@/features/payment/paymentFacts";
+import type { CustomerParcelStatement } from "@/features/statements/service";
+import type { AsyncPhase } from "@/features/shared/types";
 
-export function useCustomerDetailQuery(customerId: number) {
-  return useQuery({
+export type CustomerItemRead = {
+  item: ParcelItem;
+  weightG: number;
+  deliveryShare: number;
+  totalPriceBYN: number;
+  paid: boolean;
+};
+
+export type CustomerParcelRead = {
+  id: number;
+  parcel: CustomerParcelStatement["parcel"];
+  view: ParcelReadModel;
+  debt: ParcelDebtFacts;
+  debtLabel: string;
+  debtClass: ParcelDebtTone;
+  payment: PaymentCustomerRead;
+  items: readonly CustomerItemRead[];
+  itemsWeightG: number;
+};
+
+export type CustomerScreen = {
+  customer: Customer;
+  label: string;
+  isSelf: boolean;
+  balance: CustomerBalance;
+  broughtWeight: string | null;
+  itemsCount: number;
+  parcelsCount: number;
+  entries: readonly CustomerParcelRead[];
+};
+
+function parcelRead(entry: CustomerParcelStatement, customer: Customer): CustomerParcelRead {
+  const read = paymentRead({
+    parcel: entry.parcel,
+    items: entry.items,
+    customers: [customer],
+    settlement: entry.settlement,
+    balance: entry.balance,
+  });
+  const payment = read.forCustomer(customer.id);
+  const debt: ParcelDebtFacts = {
+    remaining: payment.share.remaining,
+    isSelf: payment.isSelf,
+    deliveryInvoiced: payment.deliveryInvoiced,
+  };
+
+  return {
+    id: entry.parcel.id,
+    parcel: entry.parcel,
+    view: parcelReadModel(entry.parcel, entry.items),
+    debt,
+    debtLabel: parcelDebtLabel(debt),
+    debtClass: parcelDebtClass(debt),
+    payment,
+    items: entry.items.map((item) => {
+      const itemPayment = read.item(item.id)!;
+      return {
+        item,
+        weightG: itemWeightG(item),
+        deliveryShare: itemPayment.deliveryShare,
+        totalPriceBYN: itemPayment.totalPriceBYN,
+        paid: itemPayment.paid,
+      };
+    }),
+    itemsWeightG: itemsWeightG(entry.items),
+  };
+}
+
+function buildScreen(statement: CustomerStatement): CustomerScreen {
+  return {
+    customer: statement.customer,
+    label: customerLabel(statement.customer),
+    isSelf: statement.customer.isSelf,
+    balance: statement.balance,
+    broughtWeight: broughtWeight(statement.items),
+    itemsCount: statement.items.length,
+    parcelsCount: statement.parcels.length,
+    entries: statement.parcels.map((entry) => parcelRead(entry, statement.customer)),
+  };
+}
+
+export type CustomerDetailQuery = {
+  data: ReturnType<typeof useQuery<CustomerStatement | null>>["data"];
+  status: ReturnType<typeof useQuery<CustomerStatement | null>>["status"];
+  refresh: ReturnType<typeof useQuery<CustomerStatement | null>>["refresh"];
+  refetch: ReturnType<typeof useQuery<CustomerStatement | null>>["refetch"];
+  screen: ReturnType<typeof computed<CustomerScreen | null>>;
+  phase: ReturnType<typeof computed<AsyncPhase>>;
+  missing: ReturnType<typeof computed<boolean>>;
+};
+
+export function useCustomerDetailQuery(customerId: number): CustomerDetailQuery {
+  const query = useQuery({
     key: ["customers", "detail", customerId],
     query: async () => {
       if (!Number.isInteger(customerId) || customerId <= 0) return null;
@@ -12,4 +123,24 @@ export function useCustomerDetailQuery(customerId: number) {
     },
     enabled: Number.isInteger(customerId) && customerId > 0,
   });
+
+  const screen = computed(() => (query.data.value ? buildScreen(query.data.value) : null));
+  const phase = computed<AsyncPhase>(() =>
+    query.status.value === "pending"
+      ? "loading"
+      : query.status.value === "error"
+        ? "error"
+        : "ready",
+  );
+  const missing = computed(() => query.data.value === null && query.status.value === "ready");
+
+  return {
+    data: query.data,
+    status: query.status,
+    refresh: query.refresh,
+    refetch: query.refetch,
+    screen,
+    phase,
+    missing,
+  };
 }

@@ -221,7 +221,7 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
   background: var(--color-paper);
-  box-shadow: 0 12px 32px rgb(32 36 44 / 0.12);
+  box-shadow: 0 12px 32px color-mix(in oklab, var(--color-night) 12%, transparent);
 }
 .entry-menu__list button {
   display: flex;
@@ -240,7 +240,7 @@
 }
 .entry-menu__list button:hover:not(:disabled),
 .entry-menu__list button[data-highlighted]:not(:disabled) {
-  background: var(--color-slate-100);
+  background: var(--color-line-strong);
 }
 .entry-menu__list button:disabled {
   cursor: default;
@@ -298,7 +298,7 @@ select.picker__control {
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-lg);
   background: var(--color-paper);
-  box-shadow: 0 8px 24px rgb(42 29 39 / 0.12);
+  box-shadow: var(--shadow-menu);
 }
 .customer-combo__list[hidden] {
   display: none;
@@ -366,7 +366,7 @@ select.picker__control {
 }
 .page-parcel-detail .text-btn:active,
 .page-customer-detail .text-btn:active {
-  background: var(--color-slate-100);
+  background: var(--color-line-strong);
   color: var(--color-accent-strong);
 }
 .detail-topbar {

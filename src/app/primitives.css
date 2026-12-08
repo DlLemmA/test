@@ -115,12 +115,12 @@
     @apply mt-3;
   }
   .field label {
-    @apply block text-sm font-semibold text-slate-600;
+    @apply block text-sm font-semibold text-muted;
   }
   input,
   select,
   textarea {
-    @apply min-w-0 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900;
+    @apply min-w-0 w-full rounded-lg border border-line-strong bg-paper px-3 py-2.5 text-ink;
     /* iOS Safari zooms the page on focus when a field is smaller than 16px. */
     font-size: 16px;
   }
@@ -245,7 +245,7 @@
   }
   .parcel-entry__actions > .btn-icon:hover {
     @apply bg-accent-soft;
-    box-shadow: 0 2px 8px rgb(216 27 96 / 0.12);
+    box-shadow: 0 2px 8px color-mix(in oklab, var(--color-accent) 12%, transparent);
   }
 }
 
@@ -304,7 +304,7 @@
 
 .toast {
   @apply pointer-events-auto flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium text-white;
-  border-left: 4px solid rgb(255 255 255 / 0.35);
+  border-left: 4px solid color-mix(in oklab, white 35%, transparent);
   box-shadow: var(--shadow-toast);
 }
 

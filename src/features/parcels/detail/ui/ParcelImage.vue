@@ -188,7 +188,7 @@ async function removeImage(): Promise<void> {
   object-fit: cover;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: var(--color-slate-50);
+  background: var(--color-paper);
 }
 .parcel-image__hint {
   display: inline-block;

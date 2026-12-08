@@ -4,7 +4,8 @@
 // the view or in the controller.
 // ============================================
 
-import { toastState, uiState } from "@/core/state";
+import { toastState } from "@/core/state";
+import { useUiStore } from "@/core/stores/ui";
 import { customerRepository } from "@/features/customers/kernel/infrastructure";
 import { parcelItemRepository, parcelRepository } from "@/features/parcels/kernel/infrastructure";
 import { paymentDeps } from "@/features/payment/PaymentDeps";
@@ -18,6 +19,7 @@ export function parcelDetailDeps(
   navigateToParcels: () => void,
   navigateToReceive: (parcelId: number) => void,
 ): ParcelDetailDeps {
+  const uiStore = useUiStore();
   return {
     loadStatement: (parcelId) => getParcelStatement(parcelId),
     receiveParcel: (parcelId, boxWeightG, shippingCostBYN) =>
@@ -39,6 +41,6 @@ export function parcelDetailDeps(
     navigateToReceive,
     notify: (message, type) => toastState.add({ message, type }),
     navigateToParcels,
-    setCurrentParcel: (id) => uiState.setCurrentParcelId(id),
+    setCurrentParcel: (id) => uiStore.setCurrentParcelId(id),
   };
 }

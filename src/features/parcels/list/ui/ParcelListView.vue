@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, shallowRef } from "vue";
-import type { AsyncPhase } from "@/features/shared/useAsyncView";
+import type { AsyncPhase } from "@/features/shared/types";
 import { useRouter } from "vue-router";
 import { parcelCommands } from "@/features/shared/wiring";
 import { toastState } from "@/core/state";
@@ -74,7 +74,7 @@ function retryDelete(id: number): void {
   void parcelCommands
     .deleteParcel(id)
     .then(() => {
-      if (uiState.currentParcelId === id) uiState.setCurrentParcelId(null);
+      if (uiStore.currentParcelId === id) uiStore.setCurrentParcelId(null);
       toastState.add({ message: "Посылка удалена", type: "success" });
       void refresh();
     })
@@ -87,7 +87,7 @@ async function confirmDelete(): Promise<void> {
   if (id === null) return;
   try {
     await parcelCommands.deleteParcel(id);
-    if (uiState.currentParcelId === id) uiState.setCurrentParcelId(null);
+    if (uiStore.currentParcelId === id) uiStore.setCurrentParcelId(null);
     toastState.add({ message: "Посылка удалена", type: "success" });
     await refresh();
   } catch (error) {

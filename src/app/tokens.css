@@ -191,12 +191,12 @@
   --radius-nav: 26px;
 
   /* Elevation. Soft and warm, never a generic grey drop shadow. */
-  --shadow-card: 0 1px 2px rgb(42 29 39 / 0.04);
-  --shadow-menu: 0 12px 32px rgb(32 36 44 / 0.12);
-  --shadow-dock: 0 10px 30px rgb(42 29 39 / 0.12), 0 2px 6px rgb(42 29 39 / 0.06);
-  --shadow-sheet: 0 -8px 32px rgb(42 29 39 / 0.16);
-  --shadow-toast: 0 8px 24px rgb(42 29 39 / 0.22);
-  --shadow-accent: 0 4px 12px rgb(216 27 96 / 0.18);
+  --shadow-card: 0 1px 2px color-mix(in oklab, var(--color-ink) 4%, transparent);
+  --shadow-menu: 0 12px 32px color-mix(in oklab, var(--color-night) 12%, transparent);
+  --shadow-dock: 0 10px 30px color-mix(in oklab, var(--color-ink) 12%, transparent), 0 2px 6px color-mix(in oklab, var(--color-ink) 6%, transparent);
+  --shadow-sheet: 0 -8px 32px color-mix(in oklab, var(--color-ink) 16%, transparent);
+  --shadow-toast: 0 8px 24px color-mix(in oklab, var(--color-ink) 22%, transparent);
+  --shadow-accent: 0 4px 12px color-mix(in oklab, var(--color-accent) 18%, transparent);
 
   /* Neutral paper first. Pink is a signal color, never a page background. */
   --color-paper: oklch(0.9882 0.0069 88.71);
@@ -218,6 +218,7 @@
   --color-negative-strong: oklch(0.4130 0.1485 29.56);
   --color-negative-wash: oklch(0.9669 0.0162 17.17);
   --color-negative-soft: oklch(0.9356 0.0309 17.58);
+  --color-warning-wash: oklch(0.975 0.02 85);
   --color-slate-50: oklch(0.9789 0.0012 107.96);
   --color-slate-100: oklch(0.9606 0.0026 107.18);
   --color-slate-200: oklch(0.9299 0.0053 106.85);

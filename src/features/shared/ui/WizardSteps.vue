@@ -111,7 +111,7 @@ function select(step: WizardStep): void {
 .wizard-step.is-active .wizard-step__dot {
   border-color: var(--color-accent);
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-paper);
 }
 .wizard-step.is-done {
   color: var(--color-ink-soft);

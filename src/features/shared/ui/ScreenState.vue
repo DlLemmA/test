@@ -161,7 +161,7 @@ function body(): string {
   inline-size: 36px;
   block-size: 36px;
   border-radius: var(--radius-md);
-  background: var(--color-slate-200);
+  background: var(--color-line);
 }
 .screen-state__skeleton-body {
   display: flex;
@@ -173,7 +173,7 @@ function body(): string {
 .screen-state__skeleton-field,
 .screen-state__skeleton-action {
   border-radius: var(--radius-pill);
-  background: var(--color-slate-200);
+  background: var(--color-line);
 }
 .screen-state__skeleton-line {
   inline-size: 64%;

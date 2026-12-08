@@ -5,7 +5,7 @@
 
 import type { PaymentDeps } from "@/features/payment/PaymentDeps";
 import { usePayment } from "@/features/payment/usePayment";
-import type { CustomerScreen } from "./useCustomerRead";
+import type { CustomerScreen } from "./useCustomerDetailQuery";
 
 export type CustomerPaymentToggles = {
   toggleGoods(parcelId: number, checked: boolean): Promise<boolean>;
