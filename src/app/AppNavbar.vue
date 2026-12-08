@@ -75,7 +75,11 @@ const activeIndex = computed(() => {
 .bottombar {
   border: 1px solid color-mix(in oklab, var(--color-paper) 78%, transparent);
   background: color-mix(in oklab, var(--color-paper) 86%, transparent);
-  background: linear-gradient(to bottom in oklab, color-mix(in oklab, var(--color-paper) 92%, transparent), color-mix(in oklab, var(--color-canvas) 86%, transparent));
+  background: linear-gradient(
+    to bottom in oklab,
+    color-mix(in oklab, var(--color-paper) 92%, transparent),
+    color-mix(in oklab, var(--color-canvas) 86%, transparent)
+  );
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   backdrop-filter: blur(22px) saturate(180%);
   box-shadow:

@@ -2,11 +2,7 @@
 // Vue shell around the TrackCombo mount seam.
 import { onBeforeUnmount, onMounted, useTemplateRef } from "vue";
 import type { ReceivingUnit } from "../model/Receiving";
-import {
-  mountTrackCombo,
-  type TrackComboHandle,
-  type TrackComboSnapshot,
-} from "../TrackCombo";
+import { mountTrackCombo, type TrackComboHandle, type TrackComboSnapshot } from "../TrackCombo";
 
 const props = defineProps<{ units: readonly ReceivingUnit[]; selectedTrack: string | null }>();
 const host = useTemplateRef<HTMLDivElement>("host");

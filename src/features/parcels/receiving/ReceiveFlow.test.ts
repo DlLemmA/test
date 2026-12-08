@@ -231,7 +231,7 @@ describe("receiving dialog shell", () => {
     expect(f.saveWeights).not.toHaveBeenCalled();
 
     // Find and click the choose button
-    const chooseButtons = document.querySelectorAll<HTMLButtonElement>('[data-choose]');
+    const chooseButtons = document.querySelectorAll<HTMLButtonElement>("[data-choose]");
     expect(chooseButtons.length).toBe(2);
     chooseButtons[1]!.click(); // Choose second item (21:0)
     await nextTick();

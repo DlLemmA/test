@@ -34,7 +34,10 @@ export type TrackComboHandle = {
 };
 
 function normalizeTrack(code: string): string {
-  return code.trim().toUpperCase().replace(/[\s'"]/g, "");
+  return code
+    .trim()
+    .toUpperCase()
+    .replace(/[\s'"]/g, "");
 }
 
 /**
@@ -44,15 +47,15 @@ function normalizeTrack(code: string): string {
 function trackMatchesSearch(track: string, search: string): boolean {
   const normalizedTrack = normalizeTrack(track);
   const normalizedSearch = normalizeTrack(search);
-  
+
   if (!normalizedSearch) return true;
-  
+
   // Direct match (full or prefix)
   if (normalizedTrack.includes(normalizedSearch)) return true;
-  
+
   // Suffix match: search term matches the end of the track
   if (normalizedTrack.endsWith(normalizedSearch)) return true;
-  
+
   return false;
 }
 
@@ -73,10 +76,7 @@ function markup(initial: TrackComboSnapshot): string {
   `;
 }
 
-export function mountTrackCombo(
-  host: HTMLElement,
-  initial: TrackComboSnapshot,
-): TrackComboHandle {
+export function mountTrackCombo(host: HTMLElement, initial: TrackComboSnapshot): TrackComboHandle {
   let units = [...initial.units];
   let selectedTrack = initial.selectedTrack;
   const scope = createListenerScope();
@@ -144,7 +144,7 @@ export function mountTrackCombo(
   const renderOptions = (): void => {
     const search = filter.trim();
     const matches = units.filter((unit) => trackMatchesSearch(unit.track, search));
-    
+
     const options = matches
       .map(
         (unit, index) => `
@@ -217,7 +217,7 @@ export function mountTrackCombo(
 
   scope.on(input, "focus", open);
   scope.on(input, "click", open);
-  
+
   scope.on(input, "input", () => {
     clearError();
     filter = input.value;

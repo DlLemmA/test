@@ -157,14 +157,22 @@
   box-shadow: inset 0 0 24px color-mix(in oklab, var(--color-accent) 12%, transparent);
   /* Four bright brackets: readable on a busy shelf without darkening the feed. */
   background:
-    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 0 0 / 28px 3px,
-    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 0 0 / 3px 28px,
-    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 100% 0 / 28px 3px,
-    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 100% 0 / 3px 28px,
-    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 0 100% / 28px 3px,
-    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 0 100% / 3px 28px,
-    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 100% 100% / 28px 3px,
-    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 100% 100% / 3px 28px;
+    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 0 0 / 28px
+      3px,
+    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 0 0 / 3px
+      28px,
+    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 100% 0 /
+      28px 3px,
+    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 100% 0 / 3px
+      28px,
+    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 0 100% /
+      28px 3px,
+    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 0 100% / 3px
+      28px,
+    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 100% 100% /
+      28px 3px,
+    linear-gradient(color-mix(in oklab, var(--color-accent-wash) 95%, transparent) 0 0) 100% 100% /
+      3px 28px;
   background-repeat: no-repeat;
   pointer-events: none;
 }
