@@ -10,11 +10,8 @@ import {
   useCustomerPaymentToggles,
   type CustomerPaymentToggles,
 } from "./useCustomerPaymentToggles";
-import {
-  useCustomerDetailQuery,
-  type CustomerScreen,
-  type AsyncPhase,
-} from "./useCustomerDetailQuery";
+import { useCustomerDetailQuery, type CustomerScreen } from "./useCustomerDetailQuery";
+import type { AsyncPhase } from "@/features/shared/types";
 
 export type CustomerDetailFeedback = { message: string; retry: (() => void) | null };
 
@@ -44,6 +41,14 @@ export function useCustomerDetail(
     feedback.value = { message, retry };
   }
 
+  async function refresh(): Promise<void> {
+    await query.refresh();
+  }
+
+  function reload(): void {
+    query.refetch();
+  }
+
   const toggles = useCustomerPaymentToggles({
     screen: () => query.screen.value,
     deps: deps.payment,
@@ -51,8 +56,8 @@ export function useCustomerDetail(
     clearFeedback: () => {
       feedback.value = { message: "", retry: null };
     },
-    refresh: query.refresh,
-    reload: query.refetch,
+    refresh,
+    reload,
   });
 
   function retryFeedback(): void {
@@ -75,8 +80,8 @@ export function useCustomerDetail(
     refreshing: shallowRef(false), // pinia-colada handles its own loading
     missing: query.missing,
     screen,
-    refresh: query.refresh,
-    reload: query.refetch,
+    refresh,
+    reload,
     retryFeedback,
     toggleGoods: toggles.toggleGoods,
     toggleShipping: toggles.toggleShipping,

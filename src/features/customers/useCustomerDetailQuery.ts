@@ -1,5 +1,5 @@
 // Server state for customer detail (read + transform), owned by pinia-colada.
-import { computed } from "vue";
+import { computed, type ComputedRef } from "vue";
 import { useQuery } from "@pinia/colada";
 import { getCustomerStatement } from "@/features/statements/service";
 import type { CustomerStatement } from "@/features/statements/service";
@@ -21,7 +21,7 @@ import {
 } from "@/features/parcels/kernel/presentation/ParcelReadModel";
 import { paymentRead, type PaymentCustomerRead } from "@/features/payment/paymentFacts";
 import type { CustomerParcelStatement } from "@/features/statements/service";
-import type { AsyncPhase } from "@/features/shared/types";
+export type AsyncPhase = "loading" | "ready" | "error";
 
 export type CustomerItemRead = {
   item: ParcelItem;
@@ -109,9 +109,9 @@ export type CustomerDetailQuery = {
   status: ReturnType<typeof useQuery<CustomerStatement | null>>["status"];
   refresh: ReturnType<typeof useQuery<CustomerStatement | null>>["refresh"];
   refetch: ReturnType<typeof useQuery<CustomerStatement | null>>["refetch"];
-  screen: ReturnType<typeof computed<CustomerScreen | null>>;
-  phase: ReturnType<typeof computed<AsyncPhase>>;
-  missing: ReturnType<typeof computed<boolean>>;
+  screen: ComputedRef<CustomerScreen | null>;
+  phase: ComputedRef<AsyncPhase>;
+  missing: ComputedRef<boolean>;
 };
 
 export function useCustomerDetailQuery(customerId: number): CustomerDetailQuery {
@@ -132,7 +132,7 @@ export function useCustomerDetailQuery(customerId: number): CustomerDetailQuery 
         ? "error"
         : "ready",
   );
-  const missing = computed(() => query.data.value === null && query.status.value === "ready");
+  const missing = computed(() => query.data.value === null && query.status.value === "success");
 
   return {
     data: query.data,

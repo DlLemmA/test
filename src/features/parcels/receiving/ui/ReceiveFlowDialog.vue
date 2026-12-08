@@ -231,7 +231,7 @@ function onDialogClose(): void {
   props.onClosed();
 }
 
-async function onScanSubmit(event: Event): void {
+async function onScanSubmit(event: Event): Promise<void> {
   event.preventDefault();
   const combo = trackComboEl.value;
   if (!combo) return;

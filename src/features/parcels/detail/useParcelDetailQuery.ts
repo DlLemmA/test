@@ -1,7 +1,6 @@
 // Server state for a single parcel detail, owned by pinia-colada.
 import { useQuery } from "@pinia/colada";
 import { getParcelStatement } from "@/features/statements/service";
-import type { ParcelStatement } from "@/features/statements/service";
 
 export function useParcelDetailQuery(parcelId: number) {
   return useQuery({

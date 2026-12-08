@@ -186,23 +186,8 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
 
   const query = useParcelDetailQuery(parcelId);
 
-  // Wrap the query to match the expected interface
-  async function loadStatement(): Promise<ParcelStatement | null> {
-    if (!Number.isInteger(parcelId) || parcelId <= 0) {
-      deps.navigateToParcels();
-      return null;
-    }
-    deps.setCurrentParcel(parcelId);
-    const result = await query.data.value;
-    if (result === null) {
-      deps.setCurrentParcel(null);
-      deps.navigateToParcels();
-    }
-    return result;
-  }
-
-  function refresh(): Promise<void> {
-    return query.refresh();
+  async function refresh(): Promise<void> {
+    await query.refresh();
   }
 
   function reload(): void {
@@ -210,7 +195,11 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
   }
 
   const phase = computed<"loading" | "ready" | "error">(() =>
-    query.status.value === "pending" ? "loading" : query.status.value === "error" ? "error" : "ready",
+    query.status.value === "pending"
+      ? "loading"
+      : query.status.value === "error"
+        ? "error"
+        : "ready",
   );
   const refreshing = shallowRef(false);
 
