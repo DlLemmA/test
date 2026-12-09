@@ -2,11 +2,10 @@
 import { computed, onMounted, shallowRef } from "vue";
 import type { AsyncPhase } from "@/features/shared/types";
 import { useRouter } from "vue-router";
-import { useQueryCache } from "@pinia/colada";
+import { useMutation, useQueryCache } from "@pinia/colada";
 import { parcelCommands } from "@/features/shared/wiring";
 import { toastState } from "@/core/state";
 import { useUiStore } from "@/core/stores/ui";
-import { getParcelStatements } from "@/features/statements/service";
 import ConfirmDrawer from "@/features/shared/ui/ConfirmDrawer.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
@@ -17,7 +16,6 @@ import { confirmDeleteParcel } from "@/features/parcels/kernel/presentation/dele
 import {
   filterParcelRows,
   PARCEL_FILTERS,
-  toParcelListRows,
   type ParcelFilter,
   type ParcelListRow,
 } from "../model/parcelListFilter";
@@ -36,6 +34,14 @@ const refreshing = shallowRef(false);
 const deleteTarget = shallowRef<number | null>(null);
 const query = shallowRef("");
 const filter = shallowRef<ParcelFilter>("all");
+
+const { mutateAsync: deleteParcel } = useMutation({
+  mutation: (id: number) => parcelCommands.deleteParcel(id),
+  onSuccess: async (_data, id) => {
+    if (uiStore.currentParcelId === id) uiStore.setCurrentParcelId(null);
+    await queryCache.invalidateQueries({ key: ["parcels"] });
+  },
+});
 
 const ordered = computed(() =>
   // Sorts a copy so the source ref stays in insertion order.
@@ -73,13 +79,10 @@ async function exportFromMenu(id: number): Promise<void> {
 }
 
 function retryDelete(id: number): void {
-  void parcelCommands
-    .deleteParcel(id)
-    .then(async () => {
-      if (uiStore.currentParcelId === id) uiStore.setCurrentParcelId(null);
+  void deleteParcel(id)
+    .then(() => {
       toastState.add({ message: "Посылка удалена", type: "success" });
-      await queryCache.invalidateQueries({ key: ["parcels"] });
-      await refresh();
+      void refresh();
     })
     .catch((error: unknown) => console.error(error));
 }
@@ -89,10 +92,8 @@ async function confirmDelete(): Promise<void> {
   deleteTarget.value = null;
   if (id === null) return;
   try {
-    await parcelCommands.deleteParcel(id);
-    if (uiStore.currentParcelId === id) uiStore.setCurrentParcelId(null);
+    await deleteParcel(id);
     toastState.add({ message: "Посылка удалена", type: "success" });
-    await queryCache.invalidateQueries({ key: ["parcels"] });
     await refresh();
   } catch (error) {
     toastState.add({

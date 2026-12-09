@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
-import { useQueryCache } from "@pinia/colada";
+import { useMutation, useQueryCache } from "@pinia/colada";
 import AppDrawer from "@/features/shared/ui/AppDrawer.vue";
 import { customerService } from "@/features/shared/wiring";
 import type { Customer } from "@/features/customers/kernel/domain";
@@ -13,9 +13,21 @@ const title = computed(() => (props.isNew ? "Новый заказчик" : "Р�
 const name = ref("");
 const isSelf = ref(false);
 const error = ref("");
-const saving = ref(false);
 const nameInput = useTemplateRef<HTMLInputElement>("nameInput");
 const errorEl = useTemplateRef<HTMLDivElement>("errorEl");
+
+const { mutateAsync: saveCustomer, isLoading: saving } = useMutation({
+  mutation: async (input: { name: string; isSelf: boolean }) => {
+    if (props.isNew) {
+      return customerService.createCustomer(input);
+    }
+    if (!props.customer) throw new Error("Заказчик не выбран");
+    return customerService.updateCustomer(props.customer.id, input);
+  },
+  onSuccess: async () => {
+    await queryCache.invalidateQueries({ key: ["customers"] });
+  },
+});
 
 // One component instance serves "add" and every "edit", so its draft has to
 // be reset from the current props each time the drawer opens.
@@ -52,23 +64,12 @@ async function submit(): Promise<void> {
     return;
   }
 
-  saving.value = true;
   error.value = "";
   try {
-    if (props.isNew) {
-      await customerService.createCustomer({ name: trimmed, isSelf: isSelf.value });
-    } else if (props.customer) {
-      await customerService.updateCustomer(props.customer.id, {
-        name: trimmed,
-        isSelf: isSelf.value,
-      });
-    }
-    await queryCache.invalidateQueries({ key: ["customers"] });
+    await saveCustomer({ name: trimmed, isSelf: isSelf.value });
     emit("saved");
   } catch {
     showSaveError("Не удалось сохранить заказчика. Проверьте соединение и попробуйте ещё раз.");
-  } finally {
-    saving.value = false;
   }
 }
 </script>

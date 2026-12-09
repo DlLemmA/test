@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onScopeDispose, ref, useTemplateRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useMutation, useQueryCache } from "@pinia/colada";
 import type { Customer } from "@/features/customers/kernel/domain";
 import { customerLabel } from "@/features/customers/kernel/presentation/CustomerPresentation";
 import { toastState } from "@/core/state";
@@ -27,6 +28,24 @@ import { parcelAddDeps } from "../ParcelAddDeps";
 const deps = parcelAddDeps();
 const route = useRoute();
 const router = useRouter();
+const queryCache = useQueryCache();
+
+const { mutateAsync: saveParcelBatch, isLoading: saving } = useMutation({
+  mutation: async (input: {
+    parcelId: number;
+    items: BatchItemInput[];
+    totals: { totalCNY: number; totalBYN: number };
+  }) => {
+    const services = await import("@/features/shared/services");
+    if (input.parcelId === 0) {
+      return services.createParcelBatch(input.items, input.totals);
+    }
+    return services.addItemsToParcel(input.parcelId, input.items, input.totals);
+  },
+  onSuccess: async () => {
+    await queryCache.invalidateQueries({ key: ["parcels"] });
+  },
+});
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
@@ -53,7 +72,6 @@ const csvText = ref("");
 const csvFileName = ref("");
 const csvUiDraft = ref<ItemUiDraft>({ name: "", priceCNY: "", quantity: "1", unit: "pcs" });
 const csvPreview = computed(() => (csvText.value.trim() ? previewImport(csvText.value) : null));
-const saving = ref(false);
 const formError = ref("");
 const saveError = ref("");
 const saveErrorEl = useTemplateRef<HTMLDivElement>("saveErrorEl");
@@ -355,23 +373,19 @@ function goToReview(): void {
 
 async function saveBatch(): Promise<void> {
   if (saving.value) return;
-  saving.value = true;
   saveError.value = "";
   try {
-    const services = await import("@/features/shared/services");
-    const totals = { totalCNY: totalCNY.value, totalBYN: totalBYN.value };
-    if (selectedParcelId.value === 0) {
-      await services.createParcelBatch(items.value, totals);
-    } else {
-      await services.addItemsToParcel(selectedParcelId.value, items.value, totals);
-    }
+    await saveParcelBatch({
+      parcelId: selectedParcelId.value,
+      items: items.value,
+      totals: { totalCNY: totalCNY.value, totalBYN: totalBYN.value },
+    });
     toastState.add({
       message: `Партия сохранена (${t(ITEM_BARE_FORMS, items.value.length)})`,
       type: "success",
     });
     void router.push({ name: "parcels" });
   } catch (error) {
-    saving.value = false;
     saveError.value = "Не удалось сохранить партию. Проверьте соединение и попробуйте ещё раз.";
     void nextTick(() => saveErrorEl.value?.focus());
     console.error(error);
