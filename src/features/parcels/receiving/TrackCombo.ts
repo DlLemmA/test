@@ -3,7 +3,8 @@
 // with search including suffix matching (last digits).
 // ============================================
 
-import { I, esc } from "@/core/utils";
+import { esc } from "@/core/utils";
+import { iconHtml } from "@/core/iconHtml";
 import { createListenerScope } from "@/core/listeners";
 import { pickerCaretHtml } from "@/features/shared/ui/pickerCaret";
 import type { ReceivingUnit } from "./model/Receiving";
@@ -158,7 +159,7 @@ export function mountTrackCombo(host: HTMLElement, initial: TrackComboSnapshot):
 
     const create = search
       ? `<button type="button" class="track-combo__option track-combo__option--create" role="option" data-create="true" id="${optionId(matches.length)}">
-           ${I.plus} Использовать «${esc(search)}»
+           ${iconHtml.plus} Использовать «${esc(search)}»
          </button>`
       : "";
 

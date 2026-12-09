@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { toastState, type ToastType } from "@/core/state";
-import { I, byn, kg, t } from "@/core/utils";
+import { byn, kg, t } from "@/core/utils";
+import { iconHtml } from "@/core/iconHtml";
 import { ITEM_FORMS, TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { useReceivingFlow, type ReceivingStore } from "../useReceivingFlow";
 import type { Scanner } from "../adapters/scanner";
@@ -168,8 +169,8 @@ const footerStep = computed<"start" | "ticket" | "unknown" | "manual" | "finish"
       return null;
   }
 });
-const startScanLabel = `${I.scan} Начать сканирование`;
-const saveAllLabel = `${I.check} Сохранить веса`;
+const startScanLabel = `${iconHtml.scan} Начать сканирование`;
+const saveAllLabel = `${iconHtml.check} Сохранить веса`;
 
 let audio: AudioContext | null = null;
 
@@ -324,7 +325,7 @@ onUnmounted(() => {
           id="rfClose"
           aria-label="Закрыть"
           @click="closeDialog"
-          v-html="I.x"
+          v-html="iconHtml.x"
         ></button>
         <div class="rf-heading">
           <b id="rfTitle">{{ title }}</b>
@@ -426,7 +427,7 @@ onUnmounted(() => {
                   type="submit"
                   class="rf-send"
                   aria-label="Найти трек"
-                  v-html="I.arrowRight"
+                  v-html="iconHtml.arrowRight"
                 ></button>
               </form>
               <div class="rf-scan-actions">
@@ -454,7 +455,11 @@ onUnmounted(() => {
             <template v-else-if="state.step === 'ticket' && screen.activeUnit && screen.activeItem">
               <div class="rf-grab"></div>
               <p v-if="scanStatus" id="rfScanStatus" class="rf-scan-status" role="status">
-                <span class="rf-scan-status__icon" aria-hidden="true" v-html="I.check"></span>
+                <span
+                  class="rf-scan-status__icon"
+                  aria-hidden="true"
+                  v-html="iconHtml.check"
+                ></span>
                 <span>{{ scanStatus }}</span>
               </p>
               <div class="rf-ticket-head">

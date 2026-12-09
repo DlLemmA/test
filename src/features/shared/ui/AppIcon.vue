@@ -1,16 +1,80 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { I } from "@/core/utils";
+import {
+  X,
+  Pencil,
+  FileText,
+  Plus,
+  Camera,
+  Square,
+  Download,
+  Upload,
+  Home,
+  Package,
+  Users,
+  History,
+  Trash2,
+  ArrowRight,
+  Check,
+  CheckCircle,
+  Info,
+  AlertTriangle,
+  XCircle,
+  Scan,
+  CreditCard,
+  Copy,
+  User,
+  Mail,
+  LogOut,
+  Search,
+  FlaskConical,
+  ChevronLeft,
+  ChevronRight,
+  Inbox,
+} from "lucide-vue-next";
 
-type IconName = keyof typeof I;
+import { computed } from "vue";
+import type { Component } from "vue";
+
+const iconMap: Record<string, Component> = {
+  x: X,
+  pencil: Pencil,
+  sheet: FileText,
+  plus: Plus,
+  camera: Camera,
+  stop: Square,
+  download: Download,
+  upload: Upload,
+  home: Home,
+  package: Package,
+  users: Users,
+  history: History,
+  trash: Trash2,
+  arrowRight: ArrowRight,
+  check: Check,
+  checkCircle: CheckCircle,
+  info: Info,
+  alertTriangle: AlertTriangle,
+  xCircle: XCircle,
+  scan: Scan,
+  creditcard: CreditCard,
+  copy: Copy,
+  user: User,
+  mail: Mail,
+  logOut: LogOut,
+  search: Search,
+  flaskConical: FlaskConical,
+  chevronLeft: ChevronLeft,
+  chevronRight: ChevronRight,
+  inbox: Inbox,
+};
+
+type IconName = keyof typeof iconMap;
 
 const props = defineProps<{ name: IconName }>();
 
-// I is a map of compile-time SVG constants from our own source, never user
-// input. This is the single trusted boundary for v-html in Vue views.
-const svg = computed(() => I[props.name]);
+const IconComponent = computed(() => iconMap[props.name]);
 </script>
 
 <template>
-  <span aria-hidden="true" v-html="svg" />
+  <component :is="IconComponent" aria-hidden="true" stroke-width="1.5" class="icon" />
 </template>

@@ -3,7 +3,8 @@
 // The caller supplies only a host and receives results through the handle.
 // ============================================
 
-import { I, esc } from "@/core/utils";
+import { esc } from "@/core/utils";
+import { iconHtml } from "@/core/iconHtml";
 import { createListenerScope } from "@/core/listeners";
 import { toastState } from "@/core/state";
 import { customerService } from "@/features/shared/wiring";
@@ -139,7 +140,7 @@ export function mountCustomerCombo(
       !name || findCustomerByName(customers, name)
         ? ""
         : `<button type="button" class="customer-combo__option customer-combo__option--create" role="option" data-create="true" id="${optionId(matches.length)}">
-           ${I.plus} Создать «${esc(name)}»
+           ${iconHtml.plus} Создать «${esc(name)}»
           </button>`;
     list.innerHTML = options + create || '<div class="customer-combo__empty">Нет заказчиков</div>';
     clearActive();

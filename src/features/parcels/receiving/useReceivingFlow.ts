@@ -5,7 +5,8 @@
 
 import { computed, ref, shallowRef, type ComputedRef, type Ref, type ShallowRef } from "vue";
 import type { ToastType } from "@/core/state";
-import { I, t } from "@/core/utils";
+import { t } from "@/core/utils";
+import { iconHtml } from "@/core/iconHtml";
 import type { Customer } from "@/features/customers/kernel/domain";
 import { customerLabel } from "@/features/customers/kernel/presentation/CustomerPresentation";
 import { Parcel, shippingInfoComplete, type ParcelItem } from "@/features/parcels/kernel/domain";
@@ -159,7 +160,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
             return {
               key: candidate.key,
               cls,
-              label: `${candidateWeight ? I.check : ""}${candidate.idx + 1}${candidateWeight ? ` · ${candidateWeight} г` : ""}`,
+              label: `${candidateWeight ? iconHtml.check : ""}${candidate.idx + 1}${candidateWeight ? ` · ${candidateWeight} г` : ""}`,
             };
           })
       : [];
@@ -229,8 +230,8 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
       activeItem: activeItem ?? null,
       activeCustomer: activeItem ? customerName(activeItem.customerId) : "",
       currentWeight,
-      saveWeightLabel: `${I.check} ${currentWeight ? "Перезаписать вес" : "Сохранить вес"}`,
-      confirmLabel: `${I.check} ${facts.value.isRescan ? "Сохранить веса" : "Принять товары"}`,
+      saveWeightLabel: `${iconHtml.check} ${currentWeight ? "Перезаписать вес" : "Сохранить вес"}`,
+      confirmLabel: `${iconHtml.check} ${facts.value.isRescan ? "Сохранить веса" : "Принять товары"}`,
       siblings,
       itemUnitCount,
       hasSibling: !!activeUnit && siblings.some((sibling) => sibling.key !== activeUnit.key),
