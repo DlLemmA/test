@@ -30,7 +30,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Inbox,
-} from "lucide-vue-next";
+} from "@lucide/vue";
 
 import { computed } from "vue";
 import type { Component } from "vue";
