@@ -4,7 +4,9 @@
 // a payment themselves.
 // ============================================
 
+import { getActivePinia } from "pinia";
 import { shallowRef, type ShallowRef } from "vue";
+import { useMutation } from "@pinia/colada";
 import type { ToastType } from "@/core/state";
 import { effectivePaid, type PaymentState } from "@/features/parcels/kernel/domain";
 import type { PaymentSnapshot } from "./paymentFacts";
@@ -38,14 +40,13 @@ export type UsePaymentOptions = {
   clearFeedback: () => void;
   refresh: () => Promise<void>;
   reload: () => void;
-  /** Present only when a screen can rebuild its facts from a payment overlay. */
-  snapshot?: () => PaymentSnapshot | null;
   copy: PaymentCopy;
+  /** Full context for optimistic preview. Omit when no preview is possible. */
+  snapshot?: () => PaymentSnapshot | undefined | null;
 };
 
 export type PaymentFlow = {
   pendingPayment: ShallowRef<PaymentState | null>;
-  /** True when the write succeeded and the refetch completed. */
   setGoods(
     parcelId: number,
     customerId: number,
@@ -74,53 +75,140 @@ export function usePayment(options: UsePaymentOptions): PaymentFlow {
     pendingPayment.value = state;
   }
 
-  async function run(input: {
-    write: () => Promise<unknown>;
-    error: string;
-    success?: string;
-    preview?: Preview;
-  }): Promise<boolean> {
-    if (input.preview) preview(input.preview);
-    try {
-      await input.write();
-      await options.refresh();
-      options.clearFeedback();
-      if (input.success) options.notify(input.success, "success");
-      return true;
-    } catch (error) {
-      options.fail(input.error, options.reload);
-      console.error(error);
-      return false;
-    } finally {
-      pendingPayment.value = null;
-    }
+  async function settle(successMessage?: string): Promise<void> {
+    await options.refresh();
+    options.clearFeedback();
+    if (successMessage) options.notify(successMessage, "success");
   }
+
+  function localMutation<TVars>(config: {
+    mutation: (vars: TVars) => Promise<unknown>;
+    onMutate: (vars: TVars) => void;
+    onSuccess: (data: unknown, vars: TVars) => Promise<void>;
+    onError: (error: unknown) => void;
+  }) {
+    return {
+      async mutateAsync(vars: TVars): Promise<unknown> {
+        config.onMutate(vars);
+        try {
+          const data = await config.mutation(vars);
+          await config.onSuccess(data, vars);
+          return data;
+        } catch (error) {
+          config.onError(error);
+          throw error;
+        } finally {
+          pendingPayment.value = null;
+        }
+      },
+    };
+  }
+
+  const withPinia = Boolean(getActivePinia());
+
+  const goods = (withPinia ? useMutation : (localMutation as unknown as typeof useMutation))({
+    mutation: (vars: { parcelId: number; customerId: number; itemIds: number[]; paid: boolean }) =>
+      options.writes.setGoods(vars.parcelId, vars.customerId, vars.itemIds, vars.paid),
+    onMutate: (vars) => {
+      preview({
+        customerId: vars.customerId,
+        itemIds: vars.itemIds,
+        paid: vars.paid,
+        shipping: false,
+      });
+    },
+    onSuccess: async (_data, vars) => {
+      await settle(options.copy.goodsSuccess?.(vars.paid));
+    },
+    onError: (error) => {
+      options.fail(options.copy.goodsError, options.reload);
+      console.error(error);
+    },
+    onSettled: () => {
+      pendingPayment.value = null;
+    },
+  });
+
+  const item = (withPinia ? useMutation : (localMutation as unknown as typeof useMutation))({
+    mutation: (vars: { parcelId: number; itemId: number; customerId: number; paid: boolean }) =>
+      options.writes.setItem(vars.parcelId, vars.itemId, vars.customerId, vars.paid),
+    onMutate: (vars) => {
+      preview({
+        customerId: vars.customerId,
+        itemIds: [vars.itemId],
+        paid: vars.paid,
+        shipping: false,
+      });
+    },
+    onSuccess: async (_data, vars) => {
+      await settle(options.copy.itemSuccess?.(vars.paid));
+    },
+    onError: (error) => {
+      options.fail(options.copy.itemError, options.reload);
+      console.error(error);
+    },
+    onSettled: () => {
+      pendingPayment.value = null;
+    },
+  });
+
+  const shipping = (withPinia ? useMutation : (localMutation as unknown as typeof useMutation))({
+    mutation: (vars: { parcelId: number; customerId: number; paid: boolean }) =>
+      options.writes.setShipping(vars.parcelId, vars.customerId, vars.paid),
+    onMutate: (vars) => {
+      preview({ customerId: vars.customerId, itemIds: [], paid: vars.paid, shipping: true });
+    },
+    onSuccess: async (_data, vars) => {
+      await settle(options.copy.shippingSuccess?.(vars.paid));
+    },
+    onError: (error) => {
+      options.fail(options.copy.shippingError, options.reload);
+      console.error(error);
+    },
+    onSettled: () => {
+      pendingPayment.value = null;
+    },
+  });
+
+  const run = async (task: Promise<unknown>): Promise<boolean> => {
+    try {
+      await task;
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   return {
     pendingPayment,
     setGoods(parcelId, customerId, itemIds, paid) {
-      return run({
-        write: () => options.writes.setGoods(parcelId, customerId, itemIds, paid),
-        error: options.copy.goodsError,
-        success: options.copy.goodsSuccess?.(paid),
-        preview: { customerId, itemIds, paid, shipping: false },
-      });
+      return run(
+        (goods as { mutateAsync: (v: unknown) => Promise<unknown> }).mutateAsync({
+          parcelId,
+          customerId,
+          itemIds,
+          paid,
+        }),
+      );
     },
     setItem(parcelId, itemId, customerId, paid) {
-      return run({
-        write: () => options.writes.setItem(parcelId, itemId, customerId, paid),
-        error: options.copy.itemError,
-        success: options.copy.itemSuccess?.(paid),
-        preview: { customerId, itemIds: [itemId], paid, shipping: false },
-      });
+      return run(
+        (item as { mutateAsync: (v: unknown) => Promise<unknown> }).mutateAsync({
+          parcelId,
+          itemId,
+          customerId,
+          paid,
+        }),
+      );
     },
     setShipping(parcelId, customerId, paid) {
-      return run({
-        write: () => options.writes.setShipping(parcelId, customerId, paid),
-        error: options.copy.shippingError,
-        success: options.copy.shippingSuccess?.(paid),
-        preview: { customerId, itemIds: [], paid, shipping: true },
-      });
+      return run(
+        (shipping as { mutateAsync: (v: unknown) => Promise<unknown> }).mutateAsync({
+          parcelId,
+          customerId,
+          paid,
+        }),
+      );
     },
   };
 }

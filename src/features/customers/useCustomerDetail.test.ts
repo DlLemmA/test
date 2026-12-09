@@ -1,4 +1,7 @@
-import { effectScope } from "vue";
+// @vitest-environment jsdom
+import { createApp } from "vue";
+import { createPinia, setActivePinia } from "pinia";
+import { PiniaColada } from "@pinia/colada";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Customer } from "@/features/customers/kernel/domain";
 import { Parcel } from "@/features/parcels/kernel/domain/Parcel";
@@ -65,9 +68,19 @@ function makeDeps(overrides: Partial<CustomerDetailDeps> = {}): CustomerDetailDe
 }
 
 function mount(customerId = 2, deps = makeDeps()) {
-  const scope = effectScope();
-  const view = scope.run(() => useCustomerDetail(customerId, deps))!;
-  return { view, deps, stop: () => scope.stop() };
+  const app = createApp({
+    setup() {
+      return { view: useCustomerDetail(customerId, deps) };
+    },
+    render: () => null,
+  });
+  const pinia = createPinia();
+  app.use(pinia);
+  app.use(PiniaColada);
+  setActivePinia(pinia);
+  const container = document.createElement("div");
+  const vm = app.mount(container) as unknown as { view: CustomerDetailController };
+  return { view: vm.view, deps, stop: () => app.unmount() };
 }
 
 beforeEach(() => {
@@ -103,9 +116,8 @@ describe("useCustomerDetail", () => {
       phasesAtLoad.push(view.phase.value);
       return buildCustomerStatement(data(), id);
     });
-    const scope = effectScope();
-    view = scope.run(() => useCustomerDetail(2, deps))!;
-
+    const mounted = mount(2, deps);
+    view = mounted.view;
     await view.refresh();
     await expect(view.toggleGoods(1, true)).resolves.toBe(true);
 
@@ -114,7 +126,7 @@ describe("useCustomerDetail", () => {
     expect(deps.loadStatement).toHaveBeenCalledTimes(2);
     expect(phasesAtLoad).toEqual(["loading", "ready"]);
     expect(view.phase.value).toBe("ready");
-    scope.stop();
+    mounted.stop();
   });
 
   it("returns a failure outcome and keeps the inline retry", async () => {

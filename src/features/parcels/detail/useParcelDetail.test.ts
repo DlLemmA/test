@@ -1,4 +1,7 @@
-import { effectScope } from "vue";
+// @vitest-environment jsdom
+import { createApp } from "vue";
+import { createPinia, setActivePinia } from "pinia";
+import { PiniaColada } from "@pinia/colada";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Customer } from "@/features/customers/kernel/domain";
 import type { StatementData } from "@/features/statements/domain/Statement";
@@ -119,9 +122,19 @@ function makeDeps(overrides: Partial<ParcelDetailDeps> = {}): ParcelDetailDeps {
 }
 
 function mount(deps = makeDeps()) {
-  const scope = effectScope();
-  const view = scope.run(() => useParcelDetail(1, deps))!;
-  return { view, deps, stop: () => scope.stop() };
+  const app = createApp({
+    setup() {
+      return { view: useParcelDetail(1, deps) };
+    },
+    render: () => null,
+  });
+  const pinia = createPinia();
+  app.use(pinia);
+  app.use(PiniaColada);
+  setActivePinia(pinia);
+  const container = document.createElement("div");
+  const vm = app.mount(container) as unknown as { view: ParcelDetailController };
+  return { view: vm.view, deps, stop: () => app.unmount() };
 }
 
 beforeEach(() => {
@@ -141,8 +154,8 @@ describe("useParcelDetail", () => {
       phasesAtLoad.push(view.phase.value);
       return statement();
     });
-    const scope = effectScope();
-    view = scope.run(() => useParcelDetail(1, deps))!;
+    const mounted = mount(deps);
+    view = mounted.view;
 
     await view.refresh();
     await view.toggleTracksComplete(11);
@@ -154,7 +167,7 @@ describe("useParcelDetail", () => {
     expect(phasesAtLoad).toEqual(["loading", "ready"]);
     expect(view.phase.value).toBe("ready");
     expect(deps.notify).toHaveBeenCalledWith("Товар Кати · треки заполнены", "success");
-    scope.stop();
+    mounted.stop();
   });
 
   it("rolls a failed payment preview back and keeps the message inline", async () => {
@@ -245,8 +258,8 @@ describe("useParcelDetail", () => {
       phasesAtLoad.push(view.phase.value);
       return statement();
     });
-    const scope = effectScope();
-    view = scope.run(() => useParcelDetail(1, deps))!;
+    const mounted = mount(deps);
+    view = mounted.view;
 
     await view.refresh();
     await expect(view.saveComment("  Заметка\nвторая строка  ")).resolves.toBe(true);
@@ -258,7 +271,7 @@ describe("useParcelDetail", () => {
     expect(view.phase.value).toBe("ready");
     expect(view.screen.comment.error).toBe("");
     expect(view.screen.comment.value).toBe("Заметка\nвторая строка");
-    scope.stop();
+    mounted.stop();
   });
 
   it("keeps the draft and the inline error when the note write fails", async () => {

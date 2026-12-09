@@ -5,6 +5,8 @@
 // ============================================
 
 import { computed, reactive, shallowRef, type ShallowRef } from "vue";
+import { useQuery, useQueryCache } from "@pinia/colada";
+import { customerKeys, parcelKeys } from "@/core/queryKeys";
 import type { CustomerDetailDeps } from "./CustomerDetailDeps";
 import {
   useCustomerPaymentToggles,
@@ -12,7 +14,6 @@ import {
 } from "./useCustomerPaymentToggles";
 import { buildScreen, type CustomerScreen } from "./useCustomerDetailQuery";
 import type { AsyncPhase } from "@/features/shared/types";
-import type { CustomerStatement } from "@/features/statements/service";
 
 export type CustomerDetailFeedback = { message: string; retry: (() => void) | null };
 
@@ -35,76 +36,99 @@ export function useCustomerDetail(
   customerId: number,
   deps: CustomerDetailDeps,
 ): CustomerDetailController {
-  const feedback = shallowRef<CustomerDetailFeedback>({ message: "", retry: null });
-  const loaded = shallowRef<CustomerStatement | null>(null);
-  const status = shallowRef<AsyncPhase>("loading");
+  const queryCache = useQueryCache();
+  const phase = shallowRef<AsyncPhase>("loading");
+  const refreshing = shallowRef(false);
   const missing = shallowRef(false);
+  const feedback = reactive<CustomerDetailFeedback>({ message: "", retry: null });
 
-  function fail(message: string, retry: () => void): void {
-    feedback.value = { message, retry };
+  const validId = Number.isInteger(customerId) && customerId > 0;
+  const query = useQuery({
+    key: () => customerKeys.detail(customerId),
+    query: async () => {
+      if (!validId) return null;
+      return deps.loadStatement(customerId);
+    },
+    enabled: false,
+  });
+
+  const facts = computed(() => (query.data.value ? buildScreen(query.data.value) : null));
+  const screen: CustomerDetailScreen = {
+    get facts() {
+      return facts.value;
+    },
+    feedback,
+  };
+
+  function clearFeedback(): void {
+    feedback.message = "";
+    feedback.retry = null;
   }
 
-  async function refresh(): Promise<void> {
-    if (!Number.isInteger(customerId) || customerId <= 0) {
-      deps.navigateToPeople();
-      status.value = "ready";
-      return;
-    }
-    const first = status.value !== "ready" && loaded.value === null;
-    if (first) status.value = "loading";
+  async function load(): Promise<void> {
     try {
-      const statement = await deps.loadStatement(customerId);
-      loaded.value = statement;
-      missing.value = statement === null;
-      status.value = "ready";
+      await query.refetch();
+      if (query.error.value) throw query.error.value;
+      missing.value = query.data.value === null;
+      if (!missing.value) clearFeedback();
     } catch (error) {
-      if (first) status.value = "error";
+      missing.value = false;
+      feedback.message = "Не удалось загрузить заказчика.";
+      feedback.retry = reload;
       console.error(error);
     }
   }
 
-  function reload(): void {
-    void refresh();
+  async function refresh(): Promise<void> {
+    if (!validId) {
+      missing.value = false;
+      phase.value = "error";
+      deps.navigateToPeople();
+      return;
+    }
+    phase.value = "loading";
+    await load();
+    phase.value = missing.value ? "error" : "ready";
   }
 
-  const screenValue = computed(() => (loaded.value ? buildScreen(loaded.value) : null));
-
-  const toggles = useCustomerPaymentToggles({
-    screen: () => screenValue.value,
-    deps: deps.payment,
-    fail,
-    clearFeedback: () => {
-      feedback.value = { message: "", retry: null };
-    },
-    refresh,
-    reload,
-  });
+  async function reload(): Promise<void> {
+    if (refreshing.value) return;
+    refreshing.value = true;
+    clearFeedback();
+    await load();
+    refreshing.value = false;
+  }
 
   function retryFeedback(): void {
-    const retry = feedback.value.retry;
-    feedback.value = { message: "", retry: null };
-    retry?.();
+    feedback.retry?.();
   }
 
-  const screen: CustomerDetailScreen = reactive({
-    get facts() {
-      return screenValue.value;
+  const payment = useCustomerPaymentToggles({
+    screen: () => screen.facts,
+    deps: deps.payment,
+    fail: (message, retry) => {
+      feedback.message = message;
+      feedback.retry = retry;
     },
-    get feedback() {
-      return feedback.value;
+    clearFeedback,
+    refresh: async () => {
+      await Promise.all([
+        queryCache.invalidateQueries({ key: customerKeys.root }),
+        queryCache.invalidateQueries({ key: parcelKeys.root }),
+      ]);
+      await load();
     },
+    reload: () => void reload(),
   });
 
   return {
-    phase: status,
-    refreshing: shallowRef(false),
+    phase,
+    refreshing,
     missing,
     screen,
     refresh,
-    reload,
+    reload: () => void reload(),
     retryFeedback,
-    toggleGoods: toggles.toggleGoods,
-    toggleShipping: toggles.toggleShipping,
-    toggleItemPayment: toggles.toggleItemPayment,
+    ...payment,
   };
 }

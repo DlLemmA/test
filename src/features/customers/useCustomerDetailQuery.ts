@@ -1,8 +1,9 @@
 // Server state for customer detail (read + transform), owned by pinia-colada.
 import { computed, type ComputedRef } from "vue";
-import { useQuery } from "@pinia/colada";
+import { defineQueryOptions, useQuery } from "@pinia/colada";
 import { getCustomerStatement } from "@/features/statements/service";
 import type { CustomerStatement } from "@/features/statements/service";
+import { customerKeys } from "@/core/queryKeys";
 import {
   broughtWeight,
   customerLabel,
@@ -114,15 +115,18 @@ export type CustomerDetailQuery = {
   missing: ComputedRef<boolean>;
 };
 
-export function useCustomerDetailQuery(customerId: number): CustomerDetailQuery {
-  const query = useQuery({
-    key: ["customers", "detail", customerId],
+export const customerDetailQuery = (customerId: number) =>
+  defineQueryOptions({
+    key: customerKeys.detail(customerId),
     query: async () => {
       if (!Number.isInteger(customerId) || customerId <= 0) return null;
       return getCustomerStatement(customerId);
     },
     enabled: Number.isInteger(customerId) && customerId > 0,
   });
+
+export function useCustomerDetailQuery(customerId: number): CustomerDetailQuery {
+  const query = useQuery(customerDetailQuery(customerId));
 
   const screen = computed(() => (query.data.value ? buildScreen(query.data.value) : null));
   const phase = computed<AsyncPhase>(() =>

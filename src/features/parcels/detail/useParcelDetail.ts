@@ -5,6 +5,8 @@
 // ============================================
 
 import { computed, reactive, shallowRef, type ShallowRef } from "vue";
+import { useQuery } from "@pinia/colada";
+import { parcelKeys } from "@/core/queryKeys";
 import type { ParcelItemStatus } from "@/core/dbSchema";
 import type { ToastType } from "@/core/state";
 import type { Customer } from "@/features/customers/kernel/domain";
@@ -183,19 +185,34 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     deleteTarget: null,
   });
 
-  const loaded = shallowRef<ParcelStatement | null>(null);
-  const status = shallowRef<"pending" | "success" | "error">("pending");
+  const phase = shallowRef<"loading" | "ready" | "error">("loading");
   const refreshing = shallowRef(false);
+  const validId = Number.isInteger(parcelId) && parcelId > 0;
+  const query = useQuery({
+    key: () => parcelKeys.detail(parcelId),
+    query: async () => {
+      if (!validId) return null;
+      return deps.loadStatement(parcelId);
+    },
+    enabled: false,
+  });
+  const loaded = computed(() => query.data.value ?? null);
 
   async function refresh(): Promise<void> {
-    const first = status.value !== "success";
-    if (first) status.value = "pending";
+    const first = phase.value !== "ready";
+    if (first) phase.value = "loading";
     else refreshing.value = true;
     try {
-      loaded.value = await deps.loadStatement(parcelId);
-      status.value = "success";
+      await query.refetch();
+      if (query.error.value) throw query.error.value;
+      const current = query.data.value ?? null;
+      if (current === null) {
+        deps.setCurrentParcel(null);
+        deps.navigateToParcels();
+      }
+      phase.value = "ready";
     } catch (error) {
-      if (first) status.value = "error";
+      if (first) phase.value = "error";
       console.error(error);
     } finally {
       refreshing.value = false;
@@ -205,10 +222,6 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
   function reload(): void {
     void refresh();
   }
-
-  const phase = computed<"loading" | "ready" | "error">(() =>
-    status.value === "pending" ? "loading" : status.value === "error" ? "error" : "ready",
-  );
 
   const payment = usePayment({
     ...deps.payment,

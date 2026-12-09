@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useMutation, useQueryCache } from "@pinia/colada";
+import { customerKeys } from "@/core/queryKeys";
 import AppDrawer from "@/features/shared/ui/AppDrawer.vue";
 import { customerService } from "@/features/shared/wiring";
 import type { Customer } from "@/features/customers/kernel/domain";

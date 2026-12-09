@@ -1,5 +1,6 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 import { useQueryCache } from "@pinia/colada";
+import { customerKeys, parcelKeys } from "./queryKeys";
 import { getActivePinia } from "pinia";
 import { cloudError } from "./cloudErrors";
 import { isTestSession } from "./auth";
@@ -38,6 +39,8 @@ export async function replaceWorkspace(snapshotToReplace: DbSnapshot): Promise<v
 export function invalidateWorkspaceQueries(): void {
   if (!getActivePinia()) return;
   const queryCache = useQueryCache();
-  void queryCache.invalidateQueries({ key: ["customers"] });
-  void queryCache.invalidateQueries({ key: ["parcels"] });
+  void Promise.all([
+    queryCache.invalidateQueries({ key: customerKeys.root }),
+    queryCache.invalidateQueries({ key: parcelKeys.root }),
+  ]).catch(() => undefined);
 }
