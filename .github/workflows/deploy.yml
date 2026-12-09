@@ -46,28 +46,27 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-  # test job disabled temporarily
-  # test:
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - name: Checkout
-  #       uses: actions/checkout@v4
-  #
-  #     - name: Setup
-  #       uses: ./.github/actions/setup
-  #
-  #     - name: Test with coverage
-  #       run: npm run coverage
-  #
-  #     - name: Coverage summary
-  #       run: node scripts/coverage-summary.mjs
-  #
-  #     - name: Upload coverage report
-  #       uses: actions/upload-artifact@v4
-  #       with:
-  #         name: coverage
-  #         path: coverage/
-  #         if-no-files-found: error
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+  
+      - name: Setup
+        uses: ./.github/actions/setup
+  
+      - name: Test with coverage
+        run: npm run coverage
+  
+      - name: Coverage summary
+        run: node scripts/coverage-summary.mjs
+  
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: error
 
   e2e:
     needs: deploy
