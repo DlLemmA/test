@@ -1,10 +1,10 @@
 import type { PostgrestError } from "@supabase/supabase-js";
-import { refreshCache } from "./cache";
 import { cloudError } from "./cloudErrors";
+import { invalidateWorkspaceQueries } from "./workspace";
 
-/** A zero-row update means another device won; reload before reporting it. */
+/** A zero-row update means another device won; refetch before reporting it. */
 export async function throwWriteError(error: PostgrestError): Promise<never> {
-  if (error.code === "PGRST116") await refreshCache();
+  if (error.code === "PGRST116") invalidateWorkspaceQueries();
   throw cloudError(error);
 }
 

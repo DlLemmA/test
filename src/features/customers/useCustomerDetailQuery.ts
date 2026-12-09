@@ -91,7 +91,7 @@ function parcelRead(entry: CustomerParcelStatement, customer: Customer): Custome
   };
 }
 
-function buildScreen(statement: CustomerStatement): CustomerScreen {
+export function buildScreen(statement: CustomerStatement): CustomerScreen {
   return {
     customer: statement.customer,
     label: customerLabel(statement.customer),

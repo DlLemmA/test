@@ -1,33 +1,42 @@
 import { isTestSession } from "@/core/auth";
-import { getSnapshot, insertCachedRow, removeCachedRow, upsertCachedRow } from "@/core/cache";
 import { fromCloudCustomer, toCloudCustomer, type CachedCustomerRow } from "@/core/rowMappers";
 import { getSupabaseClient } from "@/core/supabase";
 import { requireData, throwWriteError } from "@/core/writeHelpers";
 import { Customer, type CustomerRepository, type CustomerWriteStore } from "./domain";
+import { getTestSnapshot, insertTestRow, removeTestRow, upsertTestRow } from "@/core/testStore";
 
 // ============================================
-// Supabase adapters. Reads use the in-memory snapshot; writes go straight to
-// Postgres and patch the snapshot with the row returned by PostgREST. The dev
-// e2e session writes to the snapshot only, so fixtures never hit the network.
+// Supabase adapters. Reads come from Supabase (or the DEV test store in
+// e2e mode). Writes go straight to Postgres and return the saved row.
 // ============================================
-
-function cachedCustomer(id: number) {
-  return getSnapshot().customers.find((row) => row.id === id);
-}
 
 export class SupabaseCustomerRepository implements CustomerRepository {
   async findAll(): Promise<Customer[]> {
-    return (
-      [...getSnapshot().customers]
-        // oxlint-disable-next-line unicorn/no-array-sort
-        .sort((a, b) => a.id - b.id)
-        .map(Customer.fromPersistence)
-    );
+    if (isTestSession()) {
+      return (
+        [...getTestSnapshot().customers]
+          // oxlint-disable-next-line unicorn/no-array-sort
+          .sort((a, b) => a.id - b.id)
+          .map(Customer.fromPersistence)
+      );
+    }
+    const { data, error } = await getSupabaseClient().from("customers").select("*").order("id");
+    if (error) await throwWriteError(error);
+    return (data ?? []).map((row) => Customer.fromPersistence(fromCloudCustomer(row)));
   }
 
   async findById(id: number): Promise<Customer | null> {
-    const row = cachedCustomer(id);
-    return row ? Customer.fromPersistence(row) : null;
+    if (isTestSession()) {
+      const row = getTestSnapshot().customers.find((candidate) => candidate.id === id);
+      return row ? Customer.fromPersistence(row) : null;
+    }
+    const { data, error } = await getSupabaseClient()
+      .from("customers")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) await throwWriteError(error);
+    return data ? Customer.fromPersistence(fromCloudCustomer(data)) : null;
   }
 }
 
@@ -36,10 +45,16 @@ export class SupabaseCustomerWriteStore implements CustomerWriteStore {
     const persistence = customer.toPersistence();
 
     if (isTestSession()) {
-      const local = insertCachedRow<CachedCustomerRow>("customers", {
-        ...persistence,
-        ...(customer.id > 0 ? { id: customer.id } : {}),
-      });
+      if (customer.id > 0) {
+        const saved = {
+          ...(persistence as CachedCustomerRow),
+          id: customer.id,
+          updatedAt: new Date().toISOString(),
+        };
+        upsertTestRow("customers", saved);
+        return Customer.fromPersistence(saved);
+      }
+      const local = insertTestRow<CachedCustomerRow>("customers", persistence as CachedCustomerRow);
       return Customer.fromPersistence(local);
     }
 
@@ -49,33 +64,26 @@ export class SupabaseCustomerWriteStore implements CustomerWriteStore {
     if (customer.id === 0) {
       const { data, error } = await supabase.from("customers").insert(payload).select().single();
       if (error) await throwWriteError(error);
-      const saved = fromCloudCustomer(requireData(data));
-      upsertCachedRow("customers", saved);
-      return Customer.fromPersistence(saved);
+      return Customer.fromPersistence(fromCloudCustomer(requireData(data)));
     }
 
-    const current = cachedCustomer(customer.id);
     const { data, error } = await supabase
       .from("customers")
       .update(payload)
       .eq("id", customer.id)
-      .eq("updated_at", current?.updatedAt ?? "")
       .select()
       .single();
     if (error) await throwWriteError(error);
-    const saved = fromCloudCustomer(requireData(data));
-    upsertCachedRow("customers", saved);
-    return Customer.fromPersistence(saved);
+    return Customer.fromPersistence(fromCloudCustomer(requireData(data)));
   }
 
   async delete(id: number): Promise<void> {
     if (isTestSession()) {
-      removeCachedRow("customers", id);
+      removeTestRow("customers", id);
       return;
     }
     const { error } = await getSupabaseClient().from("customers").delete().eq("id", id);
     if (error) await throwWriteError(error);
-    removeCachedRow("customers", id);
   }
 }
 

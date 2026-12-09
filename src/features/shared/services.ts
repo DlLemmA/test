@@ -12,6 +12,7 @@ import {
   reconcileBatch,
 } from "@/features/parcels/kernel/domain";
 import { customerService, parcelCommands, paymentService } from "./wiring";
+import { invalidateWorkspaceQueries } from "@/core/workspace";
 
 /** Reconcile a batch, add it to a draft parcel and record self payments. */
 export async function addItemsToParcel(
@@ -23,6 +24,7 @@ export async function addItemsToParcel(
   const itemsWithParcelId = finalItems.map((item) => Object.assign({}, item, { parcelId }));
   const createdItems = await parcelCommands.commitBatch(parcelId, itemsWithParcelId);
   await paymentService.markSelfItemsPaid(parcelId, createdItems);
+  invalidateWorkspaceQueries();
   return createdItems;
 }
 
@@ -37,5 +39,7 @@ export async function createParcelBatch(
     finalItems.map((item, index) => ({ index: index + 1, customerId: item.customerId })),
     selfCustomerId,
   );
-  return parcelCommands.createParcelWithItems(finalItems, payments);
+  const created = await parcelCommands.createParcelWithItems(finalItems, payments);
+  invalidateWorkspaceQueries();
+  return created;
 }

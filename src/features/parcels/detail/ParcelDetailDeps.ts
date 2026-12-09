@@ -8,6 +8,9 @@ import { toastState } from "@/core/state";
 import { useUiStore } from "@/core/stores/ui";
 import { customerRepository } from "@/features/customers/kernel/infrastructure";
 import { parcelItemRepository, parcelRepository } from "@/features/parcels/kernel/infrastructure";
+import { isTestSession } from "@/core/auth";
+import { getTestSnapshot } from "@/core/testStore";
+import { Parcel } from "@/features/parcels/kernel/domain";
 import { paymentDeps } from "@/features/payment/PaymentDeps";
 import { getParcelStatement } from "@/features/statements/service";
 import { parcelCommands } from "@/features/shared/wiring";
@@ -34,7 +37,12 @@ export function parcelDetailDeps(
     deleteItem: (itemId) => parcelCommands.deleteItem(itemId),
     loadItem: (itemId) => parcelItemRepository.findById(itemId),
     loadCustomers: () => customerRepository.findAll(),
-    loadDraftParcels: () => parcelRepository.findAll(),
+    loadDraftParcels: async () => {
+      const parcels = isTestSession()
+        ? getTestSnapshot().parcels.map((row) => Parcel.fromPersistence(row))
+        : await parcelRepository.findAll();
+      return parcels.filter((parcel) => parcel.status === "draft");
+    },
     payment: paymentDeps(),
     exportView: (parcelId) => parcelExport.viewFor(parcelId),
     exportParcel: (parcel) => void exportParcel(parcel),

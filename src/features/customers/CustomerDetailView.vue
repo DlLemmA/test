@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import { useQueryCache } from "@pinia/colada";
 import { byn, t } from "@/core/utils";
 import {
   ITEM_FORMS,
@@ -15,6 +16,7 @@ import { useCustomerDetail } from "./useCustomerDetail";
 
 const route = useRoute();
 const router = useRouter();
+const queryCache = useQueryCache();
 const {
   phase,
   refreshing,
@@ -31,6 +33,11 @@ const {
 );
 
 onMounted(() => void refresh());
+async function sync(): Promise<void> {
+  await queryCache.invalidateQueries({ key: ["parcels"] });
+  await queryCache.invalidateQueries({ key: ["customers"] });
+  await refresh();
+}
 
 // The controller decides what failed; the view only moves focus.
 const actionErrorEl = useTemplateRef<HTMLDivElement>("actionErrorEl");
@@ -50,16 +57,33 @@ function rollbackOnFailure(promise: Promise<boolean>, event: Event): void {
 }
 
 function goodsChanged(event: Event, parcelId: number): void {
-  rollbackOnFailure(toggleGoods(parcelId, (event.target as HTMLInputElement).checked), event);
+  rollbackOnFailure(
+    toggleGoods(parcelId, (event.target as HTMLInputElement).checked).then(async (ok) => {
+      if (ok) await sync();
+      return ok;
+    }),
+    event,
+  );
 }
 
 function shippingChanged(event: Event, parcelId: number): void {
-  rollbackOnFailure(toggleShipping(parcelId, (event.target as HTMLInputElement).checked), event);
+  rollbackOnFailure(
+    toggleShipping(parcelId, (event.target as HTMLInputElement).checked).then(async (ok) => {
+      if (ok) await sync();
+      return ok;
+    }),
+    event,
+  );
 }
 
 function itemChanged(event: Event, parcelId: number, itemId: number): void {
   rollbackOnFailure(
-    toggleItemPayment(parcelId, itemId, (event.target as HTMLInputElement).checked),
+    toggleItemPayment(parcelId, itemId, (event.target as HTMLInputElement).checked).then(
+      async (ok) => {
+        if (ok) await sync();
+        return ok;
+      },
+    ),
     event,
   );
 }

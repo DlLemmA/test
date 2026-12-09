@@ -1,13 +1,11 @@
 import { isTestSession } from "@/core/auth";
 import {
-  appendCachedRows,
-  applyCachedBatch,
-  getSnapshot,
-  insertCachedRow,
-  removeCachedRow,
-  removeCachedRows,
-  upsertCachedRow,
-} from "@/core/cache";
+  getTestSnapshot,
+  insertTestRow,
+  removeTestRow,
+  removeTestRows,
+  upsertTestRow,
+} from "@/core/testStore";
 import {
   fromCloudParcel,
   fromCloudParcelItem,
@@ -39,90 +37,177 @@ type CloudParcelItemRow = Database["public"]["Tables"]["parcel_items"]["Row"];
 type CloudPaymentRow = Database["public"]["Tables"]["payments"]["Row"];
 
 // ============================================
-// Supabase adapters. Reads use the in-memory snapshot; writes go straight to
-// Postgres and patch the snapshot with the rows returned by PostgREST. The dev
-// e2e session writes to the snapshot only, so fixtures never hit the network.
+// Supabase adapters. Reads come from Supabase (or the DEV test store in
+// e2e mode). Writes go straight to Postgres and return saved rows.
 // ============================================
 
-function cachedParcel(id: number) {
-  return getSnapshot().parcels.find((row) => row.id === id);
+function byNewestParcel(
+  a: { createdAt: string; id: number },
+  b: { createdAt: string; id: number },
+): number {
+  return Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id;
 }
-
-function cachedItem(id: number) {
-  return getSnapshot().parcelItems.find((row) => row.id === id);
-}
-
-function cachedPayment(id: number) {
-  return getSnapshot().payments.find((row) => row.id === id);
-}
-
-// ---- Read adapters ----
 
 export class SupabaseParcelRepository implements ParcelRepository {
   async findAll(): Promise<Parcel[]> {
-    // Newest first: createdAt descending, then id descending.
-    return (
-      [...getSnapshot().parcels]
-        // oxlint-disable-next-line unicorn/no-array-sort
-        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id)
-        .map(Parcel.fromPersistence)
+    if (isTestSession()) {
+      return (
+        [...getTestSnapshot().parcels]
+          // oxlint-disable-next-line unicorn/no-array-sort
+          .sort(byNewestParcel)
+          .map(Parcel.fromPersistence)
+      );
+    }
+    const { data, error } = await getSupabaseClient()
+      .from("parcels")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
+    if (error) await throwWriteError(error);
+    return (data ?? []).map((row) =>
+      Parcel.fromPersistence(fromCloudParcel(row as CloudParcelRow)),
     );
   }
 
   async findById(id: number): Promise<Parcel | null> {
-    const row = cachedParcel(id);
-    return row ? Parcel.fromPersistence(row) : null;
+    if (isTestSession()) {
+      const row = getTestSnapshot().parcels.find((candidate) => candidate.id === id);
+      return row ? Parcel.fromPersistence(row) : null;
+    }
+    const { data, error } = await getSupabaseClient()
+      .from("parcels")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) await throwWriteError(error);
+    return data ? Parcel.fromPersistence(fromCloudParcel(data as CloudParcelRow)) : null;
   }
 }
 
 export class SupabaseParcelItemRepository implements ParcelItemRepository {
   async findByParcelId(parcelId: number): Promise<ParcelItem[]> {
-    return getSnapshot()
-      .parcelItems.filter((row) => row.parcelId === parcelId)
-      .map(ParcelItem.fromPersistence);
+    if (isTestSession()) {
+      return getTestSnapshot()
+        .parcelItems.filter((row) => row.parcelId === parcelId)
+        .map(ParcelItem.fromPersistence);
+    }
+    const { data, error } = await getSupabaseClient()
+      .from("parcel_items")
+      .select("*")
+      .eq("parcel_id", parcelId)
+      .order("id");
+    if (error) await throwWriteError(error);
+    return (data ?? []).map((row) =>
+      ParcelItem.fromPersistence(fromCloudParcelItem(row as CloudParcelItemRow)),
+    );
   }
 
   async findAll(): Promise<ParcelItem[]> {
-    return getSnapshot().parcelItems.map(ParcelItem.fromPersistence);
+    if (isTestSession()) {
+      return getTestSnapshot().parcelItems.map(ParcelItem.fromPersistence);
+    }
+    const { data, error } = await getSupabaseClient().from("parcel_items").select("*").order("id");
+    if (error) await throwWriteError(error);
+    return (data ?? []).map((row) =>
+      ParcelItem.fromPersistence(fromCloudParcelItem(row as CloudParcelItemRow)),
+    );
   }
 
   async findById(id: number): Promise<ParcelItem | null> {
-    const row = cachedItem(id);
-    return row ? ParcelItem.fromPersistence(row) : null;
+    if (isTestSession()) {
+      const row = getTestSnapshot().parcelItems.find((candidate) => candidate.id === id);
+      return row ? ParcelItem.fromPersistence(row) : null;
+    }
+    const { data, error } = await getSupabaseClient()
+      .from("parcel_items")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) await throwWriteError(error);
+    return data
+      ? ParcelItem.fromPersistence(fromCloudParcelItem(data as CloudParcelItemRow))
+      : null;
   }
 }
 
 export class SupabasePaymentRepository implements PaymentRepository {
   async findAll(): Promise<Payment[]> {
-    return getSnapshot().payments.map(Payment.fromPersistence);
+    if (isTestSession()) {
+      return getTestSnapshot().payments.map(Payment.fromPersistence);
+    }
+    const { data, error } = await getSupabaseClient().from("payments").select("*").order("id");
+    if (error) await throwWriteError(error);
+    return (data ?? []).map((row) =>
+      Payment.fromPersistence(fromCloudPayment(row as CloudPaymentRow)),
+    );
   }
 
   async findByParcelId(parcelId: number): Promise<Payment[]> {
-    return getSnapshot()
-      .payments.filter((row) => row.parcelId === parcelId)
-      .map(Payment.fromPersistence);
+    if (isTestSession()) {
+      return getTestSnapshot()
+        .payments.filter((row) => row.parcelId === parcelId)
+        .map(Payment.fromPersistence);
+    }
+    const { data, error } = await getSupabaseClient()
+      .from("payments")
+      .select("*")
+      .eq("parcel_id", parcelId)
+      .order("id");
+    if (error) await throwWriteError(error);
+    return (data ?? []).map((row) =>
+      Payment.fromPersistence(fromCloudPayment(row as CloudPaymentRow)),
+    );
   }
 
   async findByParcelAndCustomer(parcelId: number, customerId: number): Promise<Payment[]> {
-    return getSnapshot()
-      .payments.filter((row) => row.parcelId === parcelId && row.customerId === customerId)
-      .map(Payment.fromPersistence);
+    if (isTestSession()) {
+      return getTestSnapshot()
+        .payments.filter((row) => row.parcelId === parcelId && row.customerId === customerId)
+        .map(Payment.fromPersistence);
+    }
+    const { data, error } = await getSupabaseClient()
+      .from("payments")
+      .select("*")
+      .eq("parcel_id", parcelId)
+      .eq("customer_id", customerId)
+      .order("id");
+    if (error) await throwWriteError(error);
+    return (data ?? []).map((row) =>
+      Payment.fromPersistence(fromCloudPayment(row as CloudPaymentRow)),
+    );
   }
 
   async findByCustomer(customerId: number): Promise<Payment[]> {
-    return getSnapshot()
-      .payments.filter((row) => row.customerId === customerId)
-      .map(Payment.fromPersistence);
+    if (isTestSession()) {
+      return getTestSnapshot()
+        .payments.filter((row) => row.customerId === customerId)
+        .map(Payment.fromPersistence);
+    }
+    const { data, error } = await getSupabaseClient()
+      .from("payments")
+      .select("*")
+      .eq("customer_id", customerId)
+      .order("id");
+    if (error) await throwWriteError(error);
+    return (data ?? []).map((row) =>
+      Payment.fromPersistence(fromCloudPayment(row as CloudPaymentRow)),
+    );
   }
 
   async save(payment: Payment): Promise<Payment> {
     const persistence = payment.toPersistence();
     if (isTestSession()) {
-      const local = insertCachedRow<CachedPaymentRow>("payments", {
-        ...persistence,
-        ...(payment.id > 0 ? { id: payment.id } : {}),
-      });
-      return Payment.fromPersistence(local);
+      if (payment.id === 0) {
+        const local = insertTestRow<CachedPaymentRow>("payments", persistence as CachedPaymentRow);
+        return Payment.fromPersistence(local);
+      }
+      const saved = {
+        ...(persistence as CachedPaymentRow),
+        id: payment.id,
+        updatedAt: new Date().toISOString(),
+      };
+      upsertTestRow("payments", saved);
+      return Payment.fromPersistence(saved);
     }
 
     const supabase = getSupabaseClient();
@@ -131,37 +216,36 @@ export class SupabasePaymentRepository implements PaymentRepository {
     if (payment.id === 0) {
       const { data, error } = await supabase.from("payments").insert(payload).select().single();
       if (error) await throwWriteError(error);
-      const saved = fromCloudPayment(requireData(data));
-      upsertCachedRow("payments", saved);
-      return Payment.fromPersistence(saved);
+      return Payment.fromPersistence(fromCloudPayment(requireData(data) as CloudPaymentRow));
     }
 
-    const current = cachedPayment(payment.id);
     const { data, error } = await supabase
       .from("payments")
       .update(payload)
       .eq("id", payment.id)
-      .eq("updated_at", current?.updatedAt ?? "")
       .select()
       .single();
     if (error) await throwWriteError(error);
-    const saved = fromCloudPayment(requireData(data));
-    upsertCachedRow("payments", saved);
-    return Payment.fromPersistence(saved);
+    return Payment.fromPersistence(fromCloudPayment(requireData(data) as CloudPaymentRow));
   }
 }
-
-// ---- Write adapter ----
 
 export class SupabaseParcelWriteStore implements ParcelWriteStore {
   async saveParcel(parcel: Parcel): Promise<Parcel> {
     const persistence = parcel.toPersistence();
     if (isTestSession()) {
-      const local = insertCachedRow<CachedParcelRow>("parcels", {
-        ...persistence,
-        ...(parcel.id > 0 ? { id: parcel.id } : {}),
-      });
-      return Parcel.fromPersistence(local);
+      if (parcel.id === 0) {
+        return Parcel.fromPersistence(
+          insertTestRow<CachedParcelRow>("parcels", persistence as CachedParcelRow),
+        );
+      }
+      const saved = {
+        ...(persistence as CachedParcelRow),
+        id: parcel.id,
+        updatedAt: new Date().toISOString(),
+      };
+      upsertTestRow("parcels", saved);
+      return Parcel.fromPersistence(saved);
     }
 
     const supabase = getSupabaseClient();
@@ -170,166 +254,152 @@ export class SupabaseParcelWriteStore implements ParcelWriteStore {
     if (parcel.id === 0) {
       const { data, error } = await supabase.from("parcels").insert(payload).select().single();
       if (error) await throwWriteError(error);
-      const saved = fromCloudParcel(requireData(data));
-      upsertCachedRow("parcels", saved);
-      return Parcel.fromPersistence(saved);
+      return Parcel.fromPersistence(fromCloudParcel(requireData(data) as CloudParcelRow));
     }
 
-    const current = cachedParcel(parcel.id);
     const { data, error } = await supabase
       .from("parcels")
       .update(payload)
       .eq("id", parcel.id)
-      .eq("updated_at", current?.updatedAt ?? "")
       .select()
       .single();
     if (error) await throwWriteError(error);
-    const saved = fromCloudParcel(requireData(data));
-    upsertCachedRow("parcels", saved);
-    return Parcel.fromPersistence(saved);
+    return Parcel.fromPersistence(fromCloudParcel(requireData(data) as CloudParcelRow));
   }
 
   async addItems(items: ParcelItem[]): Promise<ParcelItem[]> {
     if (items.length === 0) return [];
 
     if (isTestSession()) {
-      return items.map((item) =>
-        ParcelItem.fromPersistence(
-          insertCachedRow<CachedParcelItemRow>("parcelItems", {
-            ...item.toPersistence(),
-            ...(item.id > 0 ? { id: item.id } : {}),
-          }),
+      const saved = items.map((item) =>
+        insertTestRow<CachedParcelItemRow>(
+          "parcelItems",
+          item.toPersistence() as CachedParcelItemRow,
         ),
       );
+      return saved.map(ParcelItem.fromPersistence);
     }
 
     const payload = items.map((item) => toCloudParcelItem(item.toPersistence()));
     const { data, error } = await getSupabaseClient().from("parcel_items").insert(payload).select();
     if (error) await throwWriteError(error);
-    const saved = (data ?? []).map(fromCloudParcelItem);
-    appendCachedRows("parcelItems", saved);
-    return saved.map(ParcelItem.fromPersistence);
+    return (data ?? []).map((row) =>
+      ParcelItem.fromPersistence(fromCloudParcelItem(row as CloudParcelItemRow)),
+    );
   }
 
   async createParcelWithItems(
     parcel: Parcel,
     items: ParcelItem[],
-    payments: PlannedPayment[],
+    plannedPayments: readonly PlannedPayment[],
   ): Promise<CreatedParcelBatch> {
     if (isTestSession()) {
-      const savedParcel = insertCachedRow<CachedParcelRow>("parcels", parcel.toPersistence());
+      const savedParcel = insertTestRow<CachedParcelRow>(
+        "parcels",
+        parcel.toPersistence() as CachedParcelRow,
+      );
+      const parcelId = savedParcel.id;
       const savedItems = items.map((item) =>
-        ParcelItem.fromPersistence(
-          insertCachedRow<CachedParcelItemRow>("parcelItems", {
-            ...item.toPersistence(),
-            parcelId: savedParcel.id,
-          }),
-        ),
+        insertTestRow<CachedParcelItemRow>("parcelItems", {
+          ...item.toPersistence(),
+          parcelId,
+        } as CachedParcelItemRow),
       );
-      const savedPayments = payments.map((payment) =>
-        Payment.fromPersistence(
-          insertCachedRow<CachedPaymentRow>("payments", {
-            parcelId: savedParcel.id,
+      const byIndex = new Map<number, number>();
+      savedItems.forEach((row, index) => byIndex.set(index, row.id));
+      const savedPayments = plannedPayments
+        .map((payment) => {
+          const itemId =
+            payment.itemIndex === undefined ? undefined : byIndex.get(payment.itemIndex);
+          if (payment.itemIndex !== undefined && itemId === undefined) return null;
+          return insertTestRow<CachedPaymentRow>("payments", {
+            parcelId,
             customerId: payment.customerId,
-            itemId: savedItems[payment.itemIndex - 1]?.id,
+            itemId,
             type: payment.type,
-            paid: payment.paid,
-            paidAt: payment.paidAt,
-            createdAt: payment.createdAt,
-          }),
-        ),
-      );
+            paid: true,
+            paidAt: new Date().toISOString(),
+            createdAt: new Date().toISOString(),
+          } as unknown as CachedPaymentRow);
+        })
+        .filter((row): row is CachedPaymentRow => row !== null);
       return {
         parcel: Parcel.fromPersistence(savedParcel),
-        items: savedItems,
-        payments: savedPayments,
+        items: savedItems.map(ParcelItem.fromPersistence),
+        payments: savedPayments.map(Payment.fromPersistence),
       };
     }
 
-    // The RPC reads camelCase persistence rows and returns complete snake_case
-    // rows, so the cache gets server timestamps for later optimistic updates.
     const { data, error } = await getSupabaseClient().rpc("create_parcel_with_items", {
-      p_parcel: parcel.toPersistence() as unknown as Json,
-      p_items: items.map((item) => item.toPersistence() as unknown as Json),
-      p_payments: payments as unknown as Json[],
-    });
+      p_parcel: toCloudParcel(parcel.toPersistence()) as unknown as Json,
+      p_items: items.map((item) => toCloudParcelItem(item.toPersistence())) as unknown as Json,
+      p_payments: plannedPayments as unknown as Json,
+    } as never);
     if (error) await throwWriteError(error);
-    const result = requireData(data) as unknown as {
+
+    const payload = requireData(data) as {
       parcel: CloudParcelRow;
       items: CloudParcelItemRow[];
       payments: CloudPaymentRow[];
     };
-    const cached = {
-      parcel: fromCloudParcel(result.parcel),
-      items: result.items.map(fromCloudParcelItem),
-      payments: result.payments.map(fromCloudPayment),
-    };
-    applyCachedBatch(cached);
+
     return {
-      parcel: Parcel.fromPersistence(cached.parcel),
-      items: cached.items.map(ParcelItem.fromPersistence),
-      payments: cached.payments.map(Payment.fromPersistence),
+      parcel: Parcel.fromPersistence(fromCloudParcel(payload.parcel)),
+      items: (payload.items ?? []).map((row) =>
+        ParcelItem.fromPersistence(fromCloudParcelItem(row)),
+      ),
+      payments: (payload.payments ?? []).map((row) =>
+        Payment.fromPersistence(fromCloudPayment(row)),
+      ),
     };
   }
 
   async saveItem(item: ParcelItem): Promise<ParcelItem> {
     const persistence = item.toPersistence();
     if (isTestSession()) {
-      const local = insertCachedRow<CachedParcelItemRow>("parcelItems", {
-        ...persistence,
-        ...(item.id > 0 ? { id: item.id } : {}),
-      });
-      return ParcelItem.fromPersistence(local);
+      const saved = {
+        ...(persistence as CachedParcelItemRow),
+        id: item.id,
+        updatedAt: new Date().toISOString(),
+      };
+      upsertTestRow("parcelItems", saved);
+      return ParcelItem.fromPersistence(saved);
     }
 
     const supabase = getSupabaseClient();
     const payload = toCloudParcelItem(persistence);
-
-    if (item.id === 0) {
-      const { data, error } = await supabase.from("parcel_items").insert(payload).select().single();
-      if (error) await throwWriteError(error);
-      const saved = fromCloudParcelItem(requireData(data));
-      upsertCachedRow("parcelItems", saved);
-      return ParcelItem.fromPersistence(saved);
-    }
-
-    const current = cachedItem(item.id);
     const { data, error } = await supabase
       .from("parcel_items")
       .update(payload)
       .eq("id", item.id)
-      .eq("updated_at", current?.updatedAt ?? "")
       .select()
       .single();
     if (error) await throwWriteError(error);
-    const saved = fromCloudParcelItem(requireData(data));
-    upsertCachedRow("parcelItems", saved);
-    return ParcelItem.fromPersistence(saved);
+    return ParcelItem.fromPersistence(fromCloudParcelItem(requireData(data) as CloudParcelItemRow));
   }
 
   async deleteItem(id: number): Promise<void> {
-    if (!isTestSession()) {
-      const { error } = await getSupabaseClient().from("parcel_items").delete().eq("id", id);
-      if (error) await throwWriteError(error);
+    if (isTestSession()) {
+      removeTestRow("parcelItems", id);
+      removeTestRows("payments", (row) => "itemId" in row && row.itemId === id);
+      return;
     }
-    removeCachedRow("parcelItems", id);
-    removeCachedRows("payments", (row) => "itemId" in row && row.itemId === id);
+    const { error } = await getSupabaseClient().from("parcel_items").delete().eq("id", id);
+    if (error) await throwWriteError(error);
   }
 
   async deleteParcel(id: number): Promise<void> {
-    // Postgres cascades items and payments; one request replaces the old
-    // three-table transaction.
-    if (!isTestSession()) {
-      const { error } = await getSupabaseClient().from("parcels").delete().eq("id", id);
-      if (error) await throwWriteError(error);
+    if (isTestSession()) {
+      removeTestRow("parcels", id);
+      removeTestRows("parcelItems", (row) => "parcelId" in row && row.parcelId === id);
+      removeTestRows("payments", (row) => "parcelId" in row && row.parcelId === id);
+      return;
     }
-    removeCachedRow("parcels", id);
-    removeCachedRows("parcelItems", (row) => "parcelId" in row && row.parcelId === id);
-    removeCachedRows("payments", (row) => "parcelId" in row && row.parcelId === id);
+    // Postgres cascades items and payments.
+    const { error } = await getSupabaseClient().from("parcels").delete().eq("id", id);
+    if (error) await throwWriteError(error);
   }
 }
-
-// ---- Singleton instances ----
 
 export const parcelRepository = new SupabaseParcelRepository();
 export const parcelItemRepository = new SupabaseParcelItemRepository();

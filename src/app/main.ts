@@ -5,8 +5,8 @@
 import { createApp } from "vue";
 import { createPinia } from "pinia";
 import { PiniaColada } from "@pinia/colada";
-import { authReady, authSession, initAuth, isTestSession, signOut } from "@/core/auth";
-import { assertWorkspaceMember, refreshCache } from "@/core/cache";
+import { authReady, authSession, initAuth, signOut } from "@/core/auth";
+import { assertWorkspaceMember } from "@/core/workspace";
 import { toastState } from "@/core/state";
 import { installTestSeam } from "@/core/testSeam";
 import App from "./App.vue";
@@ -19,10 +19,7 @@ async function init(): Promise<void> {
   try {
     await initAuth();
     if (authSession.value) {
-      if (!isTestSession()) {
-        await assertWorkspaceMember();
-        await refreshCache();
-      }
+      await assertWorkspaceMember();
       dbReady.value = true;
     }
   } catch (err) {
@@ -31,8 +28,8 @@ async function init(): Promise<void> {
       message: "Ошибка инициализации: " + (err instanceof Error ? err.message : String(err)),
       type: "error",
     });
-    // A session without workspace membership (or an unreachable cache) must not
-    // leave the shell stuck in "Загружаем данные…". Clear it and offer sign-in.
+    // A session without workspace membership must not leave the shell stuck in
+    // "Загружаем данные…". Clear it and offer sign-in.
     if (authSession.value) {
       try {
         await signOut();

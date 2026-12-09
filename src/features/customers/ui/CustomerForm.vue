@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import { useQueryCache } from "@pinia/colada";
 import AppDrawer from "@/features/shared/ui/AppDrawer.vue";
 import { customerService } from "@/features/shared/wiring";
 import type { Customer } from "@/features/customers/kernel/domain";
 
 const props = defineProps<{ open: boolean; customer?: Customer; isNew: boolean }>();
 const emit = defineEmits<{ "update:open": [value: boolean]; saved: [] }>();
+const queryCache = useQueryCache();
 
 const title = computed(() => (props.isNew ? "Новый заказчик" : "Редактировать заказчика"));
 const name = ref("");
@@ -61,6 +63,7 @@ async function submit(): Promise<void> {
         isSelf: isSelf.value,
       });
     }
+    await queryCache.invalidateQueries({ key: ["customers"] });
     emit("saved");
   } catch {
     showSaveError("Не удалось сохранить заказчика. Проверьте соединение и попробуйте ещё раз.");

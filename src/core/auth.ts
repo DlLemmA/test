@@ -5,7 +5,7 @@
 
 import type { AuthError, Session } from "@supabase/supabase-js";
 import { shallowRef } from "vue";
-import { clearCache } from "./cache";
+import { clearTestStore } from "./testStore";
 import { getSupabaseClient, redirectUrl } from "./supabase";
 import { isTestMode, setTestMode } from "./testMode";
 
@@ -53,7 +53,7 @@ export async function initAuth(): Promise<void> {
   unsubscribe?.();
   const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
     authSession.value = session;
-    if (!session) clearCache();
+    if (!session) clearTestStore();
   });
   unsubscribe = () => subscription.subscription.unsubscribe();
 
@@ -73,5 +73,5 @@ export async function signOut(): Promise<void> {
   setTestMode(false);
   if (!wasTestSession) await getSupabaseClient().auth.signOut();
   authSession.value = null;
-  clearCache();
+  clearTestStore();
 }

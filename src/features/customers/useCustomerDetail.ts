@@ -4,14 +4,15 @@
 // internal use-case.
 // ============================================
 
-import { reactive, shallowRef, type ShallowRef } from "vue";
+import { computed, reactive, shallowRef, type ShallowRef } from "vue";
 import type { CustomerDetailDeps } from "./CustomerDetailDeps";
 import {
   useCustomerPaymentToggles,
   type CustomerPaymentToggles,
 } from "./useCustomerPaymentToggles";
-import { useCustomerDetailQuery, type CustomerScreen } from "./useCustomerDetailQuery";
+import { buildScreen, type CustomerScreen } from "./useCustomerDetailQuery";
 import type { AsyncPhase } from "@/features/shared/types";
+import type { CustomerStatement } from "@/features/statements/service";
 
 export type CustomerDetailFeedback = { message: string; retry: (() => void) | null };
 
@@ -35,22 +36,41 @@ export function useCustomerDetail(
   deps: CustomerDetailDeps,
 ): CustomerDetailController {
   const feedback = shallowRef<CustomerDetailFeedback>({ message: "", retry: null });
-  const query = useCustomerDetailQuery(customerId);
+  const loaded = shallowRef<CustomerStatement | null>(null);
+  const status = shallowRef<AsyncPhase>("loading");
+  const missing = shallowRef(false);
 
   function fail(message: string, retry: () => void): void {
     feedback.value = { message, retry };
   }
 
   async function refresh(): Promise<void> {
-    await query.refresh();
+    if (!Number.isInteger(customerId) || customerId <= 0) {
+      deps.navigateToPeople();
+      status.value = "ready";
+      return;
+    }
+    const first = status.value !== "ready" && loaded.value === null;
+    if (first) status.value = "loading";
+    try {
+      const statement = await deps.loadStatement(customerId);
+      loaded.value = statement;
+      missing.value = statement === null;
+      status.value = "ready";
+    } catch (error) {
+      if (first) status.value = "error";
+      console.error(error);
+    }
   }
 
   function reload(): void {
-    query.refetch();
+    void refresh();
   }
 
+  const screenValue = computed(() => (loaded.value ? buildScreen(loaded.value) : null));
+
   const toggles = useCustomerPaymentToggles({
-    screen: () => query.screen.value,
+    screen: () => screenValue.value,
     deps: deps.payment,
     fail,
     clearFeedback: () => {
@@ -68,7 +88,7 @@ export function useCustomerDetail(
 
   const screen: CustomerDetailScreen = reactive({
     get facts() {
-      return query.screen.value;
+      return screenValue.value;
     },
     get feedback() {
       return feedback.value;
@@ -76,9 +96,9 @@ export function useCustomerDetail(
   });
 
   return {
-    phase: query.phase,
-    refreshing: shallowRef(false), // pinia-colada handles its own loading
-    missing: query.missing,
+    phase: status,
+    refreshing: shallowRef(false),
+    missing,
     screen,
     refresh,
     reload,

@@ -23,7 +23,6 @@ import { buildParcelDetailFacts, type ParcelDetailFacts } from "./model/ParcelDe
 import type { ItemFormStep } from "./model/ItemRowFacts";
 import { useParcelComment, type ParcelCommentUseCase } from "./useParcelComment";
 import type { ParcelExportView } from "../export/ParcelExport";
-import { useParcelDetailQuery } from "./useParcelDetailQuery";
 
 export type { ItemFormStep } from "./model/ItemRowFacts";
 
@@ -184,24 +183,32 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     deleteTarget: null,
   });
 
-  const query = useParcelDetailQuery(parcelId);
+  const loaded = shallowRef<ParcelStatement | null>(null);
+  const status = shallowRef<"pending" | "success" | "error">("pending");
+  const refreshing = shallowRef(false);
 
   async function refresh(): Promise<void> {
-    await query.refresh();
+    const first = status.value !== "success";
+    if (first) status.value = "pending";
+    else refreshing.value = true;
+    try {
+      loaded.value = await deps.loadStatement(parcelId);
+      status.value = "success";
+    } catch (error) {
+      if (first) status.value = "error";
+      console.error(error);
+    } finally {
+      refreshing.value = false;
+    }
   }
 
   function reload(): void {
-    query.refetch();
+    void refresh();
   }
 
   const phase = computed<"loading" | "ready" | "error">(() =>
-    query.status.value === "pending"
-      ? "loading"
-      : query.status.value === "error"
-        ? "error"
-        : "ready",
+    status.value === "pending" ? "loading" : status.value === "error" ? "error" : "ready",
   );
-  const refreshing = shallowRef(false);
 
   const payment = usePayment({
     ...deps.payment,
@@ -214,7 +221,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     refresh,
     reload,
     snapshot: () => {
-      const current = query.data.value;
+      const current = loaded.value;
       return current ? paymentRead(current, null).snapshot() : null;
     },
     copy: {
@@ -225,9 +232,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
   });
 
   const facts = computed(() =>
-    query.data.value
-      ? buildParcelDetailFacts(query.data.value, payment.pendingPayment.value)
-      : null,
+    loaded.value ? buildParcelDetailFacts(loaded.value, payment.pendingPayment.value) : null,
   );
 
   function saveImagePath(path: string | null): Promise<FormSaveResult> {
@@ -393,13 +398,13 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     const item = current?.items.find((candidate) => candidate.id === itemId);
     if (!current || !item) return Promise.resolve();
     const lost = item.status !== "lost";
-    const status: ParcelItemStatus = lost
+    const nextStatus: ParcelItemStatus = lost
       ? "lost"
       : current.parcel.status === "received"
         ? "received"
         : "shipped";
     return run({
-      run: () => deps.updateItem(itemId, { status }),
+      run: () => deps.updateItem(itemId, { status: nextStatus }),
       errorCopy: "Не удалось изменить отметку о потере",
       retry: () => void toggleLost(itemId),
       success: {

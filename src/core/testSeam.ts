@@ -5,12 +5,12 @@
 
 import { enableTestSession } from "./auth";
 import {
-  appendCachedRows,
-  getSnapshot,
-  removeCachedRows,
-  replaceCache,
-  upsertCachedRow,
-} from "./cache";
+  getTestSnapshot,
+  insertTestRow,
+  removeTestRows,
+  replaceTestStore,
+  updateTestRow,
+} from "./testStore";
 import { ITEM_STATUSES, PARCEL_STATUSES, PAYMENT_TYPES, UNITS, type DbSnapshot } from "./dbSchema";
 import type { CachedRow, CachedTable } from "./rowMappers";
 
@@ -25,7 +25,7 @@ export interface TestTable {
   toArray(): Promise<AnyRow[]>;
 }
 
-type TestCache = Record<CachedTable, TestTable>;
+type TestStore = Record<CachedTable, TestTable>;
 
 type TestSchema = {
   parcelStatus: typeof PARCEL_STATUSES;
@@ -37,22 +37,14 @@ type TestSchema = {
 
 declare global {
   interface Window {
-    appCache: TestCache;
+    appCache: TestStore;
     appSchema: TestSchema;
     appAuth: { enterTestMode(): void };
   }
 }
 
-function now(): string {
-  return new Date().toISOString();
-}
-
-function nextId(rows: readonly AnyRow[]): number {
-  return rows.reduce((max, row) => Math.max(max, row.id ?? 0), 0) + 1;
-}
-
 function testTable(table: CachedTable): TestTable {
-  const rows = () => getSnapshot()[table] as unknown as AnyRow[];
+  const rows = () => getTestSnapshot()[table] as unknown as AnyRow[];
 
   return {
     async toArray() {
@@ -63,32 +55,25 @@ function testTable(table: CachedTable): TestTable {
       return found ? { ...found } : undefined;
     },
     async add(row) {
-      const next: AnyRow = {
-        ...row,
-        id: row.id ?? nextId(rows()),
-        updatedAt: row.updatedAt ?? now(),
-      };
-      upsertCachedRow(table, next as unknown as CachedRow);
-      return { ...next };
+      return Object.assign(
+        {},
+        insertTestRow(table, row as unknown as CachedRow) as unknown as AnyRow,
+      );
     },
     async bulkAdd(incoming) {
-      const current = rows();
-      let id = nextId(current);
-      const prepared = incoming.map((row) =>
-        Object.assign({}, row, { id: row.id ?? id++, updatedAt: row.updatedAt ?? now() }),
+      const prepared = incoming.map(
+        (row) => insertTestRow(table, row as unknown as CachedRow) as unknown as AnyRow,
       );
-      appendCachedRows(table, prepared as unknown as CachedRow[]);
       return prepared.map((row) => Object.assign({}, row));
     },
     async update(id, changes) {
-      const current = rows().find((row) => row.id === id);
-      if (!current) throw new Error(`Нет строки ${table}#${id}`);
-      const next: AnyRow = { ...current, ...changes, id, updatedAt: now() };
-      upsertCachedRow(table, next as unknown as CachedRow);
-      return { ...next };
+      return Object.assign(
+        {},
+        updateTestRow(table, id, changes as Partial<CachedRow>) as unknown as AnyRow,
+      );
     },
     async clear() {
-      removeCachedRows(table, () => true);
+      removeTestRows(table, () => true);
     },
   };
 }
@@ -108,7 +93,7 @@ export function installTestSeam(): void {
     paymentType: PAYMENT_TYPES,
     unit: UNITS,
     async replaceAll(snapshot) {
-      replaceCache(snapshot);
+      replaceTestStore(snapshot);
     },
   };
   window.appAuth = { enterTestMode: enableTestSession };

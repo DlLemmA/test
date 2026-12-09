@@ -2,6 +2,7 @@
 import { computed, onMounted, shallowRef } from "vue";
 import type { AsyncPhase } from "@/features/shared/types";
 import { useRouter } from "vue-router";
+import { useQueryCache } from "@pinia/colada";
 import { parcelCommands } from "@/features/shared/wiring";
 import { toastState } from "@/core/state";
 import { useUiStore } from "@/core/stores/ui";
@@ -24,6 +25,7 @@ import {
 const router = useRouter();
 const parcelDeps = parcelListDeps();
 const uiStore = useUiStore();
+const queryCache = useQueryCache();
 
 const { data, status, refresh } = useParcelListQuery();
 const rows = computed<ParcelListRow[]>(() => data.value ?? []);
@@ -73,10 +75,11 @@ async function exportFromMenu(id: number): Promise<void> {
 function retryDelete(id: number): void {
   void parcelCommands
     .deleteParcel(id)
-    .then(() => {
+    .then(async () => {
       if (uiStore.currentParcelId === id) uiStore.setCurrentParcelId(null);
       toastState.add({ message: "Посылка удалена", type: "success" });
-      void refresh();
+      await queryCache.invalidateQueries({ key: ["parcels"] });
+      await refresh();
     })
     .catch((error: unknown) => console.error(error));
 }
@@ -89,6 +92,7 @@ async function confirmDelete(): Promise<void> {
     await parcelCommands.deleteParcel(id);
     if (uiStore.currentParcelId === id) uiStore.setCurrentParcelId(null);
     toastState.add({ message: "Посылка удалена", type: "success" });
+    await queryCache.invalidateQueries({ key: ["parcels"] });
     await refresh();
   } catch (error) {
     toastState.add({
