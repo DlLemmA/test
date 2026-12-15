@@ -290,18 +290,16 @@ function openDelete(itemId: number): void {
   align-items: center;
   min-inline-size: 0;
 }
-.item-search__field > span {
+/* AppIcon renders an <svg class="icon"> directly (Lucide), not a <span>
+   wrapper, so the icon must be targeted by its class to stay overlaid. */
+.item-search__field > .icon {
   position: absolute;
   inset-inline-start: 12px;
-  display: grid;
-  place-items: center;
-  color: var(--color-muted);
-  pointer-events: none;
-}
-/* The SVG is injected by AppIcon via v-html, so it carries no scope attribute. */
-.item-search__field :deep(.icon) {
+  display: block;
   inline-size: 18px;
   block-size: 18px;
+  color: var(--color-muted);
+  pointer-events: none;
 }
 .item-search__input {
   flex: 1;
