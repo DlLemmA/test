@@ -156,6 +156,7 @@ export class Parcel {
     return new Parcel({
       ...this,
       status: "done",
+      completedAt: new Date().toISOString().split("T")[0],
     });
   }
 
