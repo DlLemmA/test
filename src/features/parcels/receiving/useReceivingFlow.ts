@@ -14,9 +14,9 @@ import { TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresen
 import {
   initialReceivingState,
   isUnitDone,
-  itemsToFinish,
   receivingFacts,
   receivingReducer,
+  unitsForTrack,
   weightsForItem,
   type ReceivingEvent,
   type ReceivingFacts,
@@ -30,7 +30,6 @@ export interface ReceivingStore {
   saveWeights(itemId: number, weightsG: number[]): Promise<ParcelItem>;
   markLost(itemId: number): Promise<ParcelItem>;
   restoreItem(itemId: number): Promise<ParcelItem>;
-  finishItem(itemId: number): Promise<ParcelItem>;
 }
 
 export type ReceivingFlowError = { message: string; label: string };
@@ -41,11 +40,19 @@ export type ReceivingFlowDeps = {
   notify(message: string, type: ToastType): void;
   video(): HTMLVideoElement | null;
   onScan(found: boolean, code: string): void;
-  onFocus(target: "weight" | "error"): void;
-  onComplete(): void;
+  onWeightFocus(): void;
+  onErrorFocus(): void;
 };
 
-/** Everything the dialog renders, derived from flow state plus shell-only inputs. */
+export type TrackOption = {
+  key: string;
+  track: string;
+  title: string;
+  detail: string;
+  search: string;
+};
+
+/** Everything the page renders, derived from flow state plus shell-only inputs. */
 export type ReceivingScreenFacts = {
   progressText: string;
   progressWidth: string;
@@ -53,38 +60,15 @@ export type ReceivingScreenFacts = {
   activeUnit: ReceivingUnit | null;
   activeItem: ParcelItem | null;
   activeCustomer: string;
+  activeLost: boolean;
   currentWeight: number | undefined;
   saveWeightLabel: string;
-  confirmLabel: string;
-  siblings: readonly { key: string; cls: string; label: string }[];
+  siblings: readonly { key: string; cls: string; label: string; unprocessed: boolean }[];
   itemUnitCount: number;
   hasSibling: boolean;
   choices: readonly { key: string; name: string; detail: string }[];
-  manualItems: readonly {
-    id: number;
-    name: string;
-    customer: string;
-    lost: boolean;
-    needle: string;
-    hidden: boolean;
-    units: readonly {
-      key: string;
-      idx: number;
-      track: string;
-      fieldId: string;
-      value: number | string;
-      label: string;
-    }[];
-  }[];
-  /** Marks stay outside row facts so clearing an error never rebinds a typed value. */
-  manualWeightTouched: ReadonlySet<string>;
-  manualWeightInvalid: ReadonlySet<string>;
-  ticketWeightTouched: boolean;
-  ticketWeightError: boolean;
-  manualError: string;
+  trackOptions: readonly TrackOption[];
 };
-
-export type RawManualWeight = { key: string; raw: string; disabled?: boolean };
 
 export type UseReceivingFlow = {
   state: ShallowRef<ReceivingState>;
@@ -94,27 +78,16 @@ export type UseReceivingFlow = {
   cameraWanted: Ref<boolean>;
   error: ShallowRef<ReceivingFlowError | null>;
   hint: Ref<string>;
-  search: Ref<string>;
   ready: Promise<void>;
   startScanning(): void;
-  startManual(): void;
   back(): void;
-  backToScan(): void;
   scan(code: string): void;
   choose(key: string): void;
   ticket(key: string): void;
   nextSibling(): void;
-  skip(): void;
   weight(key: string, grams: number): Promise<void>;
   setLost(itemId: number, lost: boolean): Promise<void>;
-  manualWeights(values: readonly { key: string; grams: number }[]): Promise<void>;
-  /** Raw submits keep Number() and the gram rule in one in-process module. */
-  submitTicketWeight(raw: string): Promise<void>;
-  submitManualWeights(rows: readonly RawManualWeight[]): Promise<void>;
-  clearTicketWeightError(): void;
-  clearManualWeightError(key: string): void;
-  finish(): void;
-  confirm(): Promise<void>;
+  affectedItemIds(key: string): number[];
   toggleCamera(): void;
   close(): void;
   retry(): void;
@@ -151,15 +124,13 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
           .filter((candidate) => candidate.itemId === activeUnit.itemId)
           .map((candidate) => {
             const candidateWeight = state.value.weights.get(candidate.key);
+            const unprocessed = !isUnitDone(state.value, candidate);
             const cls =
-              candidate.key === activeUnit.key
-                ? "is-current"
-                : isUnitDone(state.value, candidate)
-                  ? "is-done"
-                  : "";
+              candidate.key === activeUnit.key ? "is-current" : !unprocessed ? "is-done" : "";
             return {
               key: candidate.key,
               cls,
+              unprocessed,
               label: `${candidateWeight ? iconHtml.check : ""}${candidate.idx + 1}${candidateWeight ? ` · ${candidateWeight} г` : ""}`,
             };
           })
@@ -182,45 +153,22 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
         },
       ];
     });
-
-    const pendingIds = new Set(
-      state.value.units
-        .filter(
-          (unit) => !state.value.lost.has(unit.itemId) && !(state.value.weights.get(unit.key)! > 0),
-        )
-        .map((unit) => unit.itemId),
-    );
-    const listed = state.value.items.filter((item) =>
-      state.value.units.some((unit) => unit.itemId === item.id),
-    );
-    const ordered = [
-      ...listed.filter((item) => pendingIds.has(item.id)),
-      ...listed.filter((item) => !pendingIds.has(item.id)),
-    ];
-    const term = search.value.trim().toLowerCase();
-    const manualItems = ordered.map((item) => {
-      const units = state.value.units.filter((unit) => unit.itemId === item.id);
-      const itemLost = state.value.lost.has(item.id);
-      const needle = `${item.name} ${customerName(item.customerId)} ${units
-        .map((unit) => unit.track)
-        .join(" ")}`.toLowerCase();
-      return {
-        id: item.id,
-        name: item.name,
-        customer: customerName(item.customerId),
-        lost: itemLost,
-        needle,
-        hidden: !!term && !needle.includes(term),
-        units: units.map((unit) => ({
+    const trackOptions = state.value.units
+      .filter((unit) => !isUnitDone(state.value, unit))
+      .map((unit) => {
+        const item = state.value.items.find((entry) => entry.id === unit.itemId);
+        const siblingsForItem = state.value.units.filter(
+          (candidate) => candidate.itemId === unit.itemId,
+        );
+        const customer = item ? customerName(item.customerId) : "";
+        return {
           key: unit.key,
-          idx: unit.idx,
           track: unit.track,
-          fieldId: `mw_${unit.key.replace(":", "_")}`,
-          value: state.value.weights.get(unit.key) ?? "",
-          label: `Вес трека ${unit.idx + 1} товара ${item.name}`,
-        })),
-      };
-    });
+          title: item?.name ?? "Товар",
+          detail: `${customer} · трек ${unit.idx + 1}/${siblingsForItem.length}`,
+          search: `${unit.track} ${unit.norm} ${item?.name ?? ""} ${customer}`,
+        };
+      });
 
     return {
       progressText: `${facts.value.units - facts.value.remaining} / ${t(TRACK_FORMS, facts.value.units)} · ${facts.value.totalWeightG} г`,
@@ -229,32 +177,23 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
       activeUnit: activeUnit ?? null,
       activeItem: activeItem ?? null,
       activeCustomer: activeItem ? customerName(activeItem.customerId) : "",
+      activeLost: activeItem ? state.value.lost.has(activeItem.id) : false,
       currentWeight,
       saveWeightLabel: `${iconHtml.check} ${currentWeight ? "Перезаписать вес" : "Сохранить вес"}`,
-      confirmLabel: `${iconHtml.check} ${facts.value.isRescan ? "Сохранить веса" : "Принять товары"}`,
       siblings,
       itemUnitCount,
-      hasSibling: !!activeUnit && siblings.some((sibling) => sibling.key !== activeUnit.key),
+      hasSibling: siblings.some(
+        (sibling) => sibling.key !== activeUnit?.key && sibling.unprocessed,
+      ),
       choices,
-      manualItems,
-      manualWeightTouched: manualWeightMarks.value.touched,
-      manualWeightInvalid: manualWeightMarks.value.invalid,
-      ticketWeightTouched: ticketWeight.value.touched,
-      ticketWeightError: ticketWeight.value.error,
-      manualError: manualError.value,
+      trackOptions,
     };
   });
+
   const cameraOn = ref(false);
   const cameraWanted = ref(true);
   const error = shallowRef<ReceivingFlowError | null>(null);
   const hint = ref("Сканируйте трек-номер");
-  const search = ref("");
-  const ticketWeight = ref({ touched: false, error: false });
-  const manualWeightMarks = shallowRef<{
-    touched: ReadonlySet<string>;
-    invalid: ReadonlySet<string>;
-  }>({ touched: new Set(), invalid: new Set() });
-  const manualError = ref("");
   let closed = false;
   let retry: (() => void) | null = null;
   let lastTicketKey: string | null = null;
@@ -266,7 +205,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
   function showError(message: string, label: string, action: () => void): void {
     error.value = { message, label };
     retry = action;
-    deps.onFocus("error");
+    deps.onErrorFocus();
   }
 
   function hideError(): void {
@@ -301,68 +240,65 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
   }
 
   function syncCamera(): void {
+    const video = deps.video();
     const shouldRun =
       !closed &&
       state.value.step === "scanning" &&
-      state.value.mode === "camera" &&
-      cameraWanted.value;
+      cameraWanted.value &&
+      facts.value.remaining > 0 &&
+      video !== null;
     if (shouldRun && !cameraOn.value) {
       // `isSecureContext` is absent in jsdom; only fail when it is explicitly false.
       if (typeof window !== "undefined" && window.isSecureContext === false) {
         cameraWanted.value = false;
         hint.value = "Камера недоступна";
-        showError("Камера доступна только по HTTPS. Введите трек вручную.", "Списком", () => {
-          hideError();
-          startManual();
-        });
+        showError(
+          "Камера доступна только по HTTPS. Введите трек вручную.",
+          "Повторить",
+          retryCamera,
+        );
         return;
       }
       cameraOn.value = true;
       hint.value = "Наведите камеру на штрихкод";
-      const video = deps.video();
-      if (video) {
-        void deps.scanner
-          .start(video, (code) => {
-            if (cameraOn.value) scan(code);
-          })
-          .then(() => {
-            hideError();
-            clearCameraTimers();
+      void deps.scanner
+        .start(video, (code) => {
+          if (cameraOn.value) scan(code);
+        })
+        .then(() => {
+          hideError();
+          clearCameraTimers();
+          if (!cameraOn.value || state.value.step !== "scanning") return;
+          noDecodeTimer = window.setTimeout(() => {
+            noDecodeTimer = undefined;
+            if (cameraOn.value && state.value.step === "scanning") {
+              hint.value = "Не вижу штрихкод. Попробуйте ближе или введите вручную";
+            }
+          }, NO_DECODE_HINT_MS);
+          frameCheckTimer = window.setTimeout(() => {
+            frameCheckTimer = undefined;
             if (!cameraOn.value || state.value.step !== "scanning") return;
-            noDecodeTimer = window.setTimeout(() => {
-              noDecodeTimer = undefined;
-              if (cameraOn.value && state.value.step === "scanning") {
-                hint.value = "Не вижу штрихкод — поднесите ближе или введите трек";
-              }
-            }, NO_DECODE_HINT_MS);
-            frameCheckTimer = window.setTimeout(() => {
-              frameCheckTimer = undefined;
-              if (!cameraOn.value || state.value.step !== "scanning") return;
-              // A resolved start with no frames means the stream never painted.
-              if (video.videoWidth === 0) {
-                cameraWanted.value = false;
-                deps.scanner.stop();
-                cameraOn.value = false;
-                hint.value = "Камера включена, но кадры не приходят";
-                showError(
-                  "Камера включена, но кадры не приходят. Перезапустите камеру или введите трек вручную.",
-                  "Перезапустить",
-                  retryCamera,
-                );
-              }
-            }, FRAME_CHECK_MS);
-          })
-          .catch((err: unknown) => {
-            clearCameraTimers();
-            cameraOn.value = false;
-            cameraWanted.value = false;
-            hint.value = "Камера недоступна";
-            showError(describeCameraError(err), "Списком", () => {
-              hideError();
-              startManual();
-            });
-          });
-      }
+            // A resolved start with no frames means the stream never painted.
+            if (video.videoWidth === 0) {
+              cameraWanted.value = false;
+              deps.scanner.stop();
+              cameraOn.value = false;
+              hint.value = "Камера включена, но кадры не приходят";
+              showError(
+                "Камера включена, но кадры не приходят. Перезапустите камеру или введите трек вручную.",
+                "Перезапустить",
+                retryCamera,
+              );
+            }
+          }, FRAME_CHECK_MS);
+        })
+        .catch((err: unknown) => {
+          clearCameraTimers();
+          cameraOn.value = false;
+          cameraWanted.value = false;
+          hint.value = "Камера недоступна";
+          showError(describeCameraError(err), "Перезапустить", retryCamera);
+        });
     } else if (!shouldRun && cameraOn.value) {
       clearCameraTimers();
       deps.scanner.stop();
@@ -378,7 +314,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     if (state.value.step === "ticket") {
       if (state.value.activeKey !== lastTicketKey) {
         lastTicketKey = state.value.activeKey;
-        deps.onFocus("weight");
+        deps.onWeightFocus();
       }
     } else {
       // Forgetting the previous ticket makes a rescan of the same track focus
@@ -392,11 +328,23 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     return state.value.items.find((item) => item.id === itemId)?.name ?? "Товар";
   }
 
-  async function persistWeights(itemId: number): Promise<boolean> {
+  function affectedItemIds(key: string): number[] {
+    return [...new Set(unitsForTrack(state.value, key).map((unit) => unit.itemId))];
+  }
+
+  async function persistWeights(
+    itemIds: readonly number[],
+    onSuccess?: () => void,
+  ): Promise<boolean> {
     try {
-      const saved = await deps.store.saveWeights(itemId, weightsForItem(state.value, itemId));
-      dispatch({ type: "itemSaved", item: saved });
+      const saved = await Promise.all(
+        itemIds.map((itemId) =>
+          deps.store.saveWeights(itemId, weightsForItem(state.value, itemId)),
+        ),
+      );
+      for (const item of saved) dispatch({ type: "itemSaved", item });
       hideError();
+      onSuccess?.();
       return true;
     } catch (err) {
       console.error(err);
@@ -404,7 +352,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
         "Не удалось сохранить вес. Проверьте соединение и попробуйте ещё раз.",
         "Повторить",
         () => {
-          void persistWeights(itemId);
+          void persistWeights(itemIds, onSuccess);
         },
       );
       return false;
@@ -414,12 +362,11 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
   async function weight(key: string, grams: number): Promise<void> {
     const unit = state.value.byKey.get(key);
     if (!unit) return;
+    const itemIds = affectedItemIds(key);
     dispatch({ type: "weight", key, grams });
-    if (!(await persistWeights(unit.itemId))) return;
-    deps.notify(
-      `${itemName(unit.itemId)} · трек ${unit.idx + 1} · ${grams} г сохранено`,
-      "success",
-    );
+    await persistWeights(itemIds, () => {
+      deps.notify(`${itemName(unit.itemId)} · ${unit.track} · ${grams} г сохранено`, "success");
+    });
   }
 
   async function setLost(itemId: number, lost: boolean): Promise<void> {
@@ -445,108 +392,8 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     }
   }
 
-  async function manualWeights(values: readonly { key: string; grams: number }[]): Promise<void> {
-    dispatch({ type: "manualWeights", values });
-    const changedItems = new Set(
-      values.flatMap(({ key }) => {
-        const unit = state.value.byKey.get(key);
-        return unit ? [unit.itemId] : [];
-      }),
-    );
-    // Each save dispatches `itemSaved`; keep those reducer updates ordered.
-    let allSaved = true;
-    for (const itemId of changedItems) {
-      // oxlint-disable-next-line no-await-in-loop
-      allSaved = (await persistWeights(itemId)) && allSaved;
-    }
-    if (allSaved) deps.notify("Веса сохранены", "success");
-  }
-
-  function clearTicketWeightError(): void {
-    if (!ticketWeight.value.touched && !ticketWeight.value.error) return;
-    ticketWeight.value = { touched: false, error: false };
-  }
-
-  function clearManualWeightError(key: string): void {
-    const { touched: wasTouched, invalid: wasInvalid } = manualWeightMarks.value;
-    if (!wasTouched.has(key) && !wasInvalid.has(key) && manualError.value === "") return;
-    const touched = new Set(wasTouched);
-    const invalid = new Set(wasInvalid);
-    touched.delete(key);
-    invalid.delete(key);
-    manualWeightMarks.value = { touched, invalid };
-    manualError.value = "";
-  }
-
-  async function submitTicketWeight(raw: string): Promise<void> {
-    const trimmed = raw.trim();
-    const grams = Number(trimmed);
-    if (trimmed === "" || !Number.isFinite(grams) || grams < 0) {
-      ticketWeight.value = { touched: true, error: true };
-      return;
-    }
-    ticketWeight.value = { touched: true, error: false };
-    const key = state.value.activeKey;
-    if (!key) return;
-    await weight(key, grams);
-  }
-
-  async function submitManualWeights(rows: readonly RawManualWeight[]): Promise<void> {
-    const touched = new Set<string>();
-    const invalid = new Set<string>();
-    const values: { key: string; grams: number }[] = [];
-    for (const { key, raw, disabled } of rows) {
-      const trimmed = raw.trim();
-      if (!trimmed || disabled) continue;
-      touched.add(key);
-      const grams = Number(trimmed);
-      if (!Number.isFinite(grams) || grams < 0) {
-        invalid.add(key);
-        continue;
-      }
-      if (state.value.weights.get(key) === grams && state.value.done.has(key)) continue;
-      values.push({ key, grams });
-    }
-    manualWeightMarks.value = { touched, invalid };
-    if (invalid.size > 0) {
-      manualError.value = "Проверьте выделенные веса — число от 0 граммов.";
-      return;
-    }
-    manualError.value = "";
-    await manualWeights(values);
-  }
-
-  async function confirm(): Promise<void> {
-    if (state.value.saving) return;
-    dispatch({ type: "commitStart" });
-    try {
-      // Finish commits one item at a time so a failure leaves earlier items saved.
-      // oxlint-disable-next-line no-await-in-loop
-      for (const item of itemsToFinish(state.value)) await deps.store.finishItem(item.id);
-      dispatch({ type: "commitDone" });
-      closed = true;
-      clearCameraTimers();
-      deps.scanner.stop();
-      deps.notify(
-        state.value.parcel.status === "received" ? "Веса обновлены" : "Товары приняты",
-        "success",
-      );
-      deps.onComplete();
-    } catch (err) {
-      dispatch({
-        type: "commitError",
-        message: "Не удалось сохранить приёмку. Попробуйте ещё раз.",
-      });
-      console.error(err);
-    }
-  }
-
   function startScanning(): void {
     dispatch({ type: "startScanning" });
-  }
-
-  function startManual(): void {
-    dispatch({ type: "startManual" });
   }
 
   function back(): void {
@@ -571,14 +418,6 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
 
   function nextSibling(): void {
     dispatch({ type: "nextSibling" });
-  }
-
-  function skip(): void {
-    if (state.value.activeKey) dispatch({ type: "skip", key: state.value.activeKey });
-  }
-
-  function finish(): void {
-    dispatch({ type: "finish" });
   }
 
   function toggleCamera(): void {
@@ -606,26 +445,16 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     cameraWanted,
     error,
     hint,
-    search,
     ready,
     startScanning,
-    startManual,
     back,
-    backToScan: startScanning,
     scan,
     choose,
     ticket,
     nextSibling,
-    skip,
     weight,
     setLost,
-    manualWeights,
-    submitTicketWeight,
-    submitManualWeights,
-    clearTicketWeightError,
-    clearManualWeightError,
-    finish,
-    confirm,
+    affectedItemIds,
     toggleCamera,
     close,
     retry: () => retry?.(),

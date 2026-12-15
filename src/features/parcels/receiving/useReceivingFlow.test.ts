@@ -60,12 +60,7 @@ function fixture(items: ParcelItem[]) {
     );
     return current.find((entry) => entry.id === itemId)!;
   });
-  const finishItem = vi.fn<(itemId: number) => Promise<ParcelItem>>(async (itemId) => {
-    current = current.map((entry) =>
-      entry.id === itemId ? entry.update({ status: "received" }) : entry,
-    );
-    return current.find((entry) => entry.id === itemId)!;
-  });
+  const notify = vi.fn<(message: string, type: string) => void>(() => {});
   const store: ReceivingStore = {
     async load() {
       return { parcel, items: current, customers };
@@ -73,72 +68,124 @@ function fixture(items: ParcelItem[]) {
     saveWeights,
     markLost,
     restoreItem,
-    finishItem,
   };
-  return {
-    store,
-    saveWeights,
-    markLost,
-    restoreItem,
-    finishItem,
-    onComplete: vi.fn<() => void>(() => {}),
-  };
+  return { store, saveWeights, markLost, restoreItem, notify };
 }
 
-function deps(f: ReturnType<typeof fixture>, scanner: ScriptedScanner): ReceivingFlowDeps {
+function deps(
+  f: ReturnType<typeof fixture>,
+  scanner: ScriptedScanner,
+  video: () => HTMLVideoElement | null = () => null,
+): ReceivingFlowDeps {
   return {
     store: f.store,
     scanner,
-    notify: vi.fn<() => void>(() => {}),
-    video: () => ({}) as HTMLVideoElement,
+    notify: f.notify,
+    video,
     onScan: vi.fn<() => void>(() => {}),
-    onFocus: vi.fn<() => void>(() => {}),
-    onComplete: f.onComplete,
+    onWeightFocus: vi.fn<() => void>(() => {}),
+    onErrorFocus: vi.fn<() => void>(() => {}),
   };
 }
 
+function scanned(
+  f: ReturnType<typeof fixture>,
+  scanner: ScriptedScanner,
+): ReturnType<typeof useReceivingFlow> {
+  return useReceivingFlow(
+    1,
+    deps(f, scanner, () => ({ videoWidth: 640 }) as HTMLVideoElement),
+  );
+}
+
 describe("receiving flow", () => {
-  it("runs the manual list from weight entry to item commit", async () => {
-    const f = fixture([item(20, ["TRACK-1"])]);
+  it("starts on scanning and exposes unprocessed tracks as combobox options", async () => {
+    const f = fixture([item(20, ["TRACK-1", "TRACK-2"])]);
     const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
     await flow.ready;
 
-    expect(flow.state.value.step).toBe("start");
-    flow.startManual();
-    expect(flow.state.value.step).toBe("manual");
-
-    await flow.manualWeights([{ key: "20:0", grams: 150 }]);
-    expect(f.saveWeights).toHaveBeenCalledWith(20, [150]);
-    expect(flow.state.value.step).toBe("finish");
-
-    await flow.confirm();
-    expect(f.finishItem).toHaveBeenCalledWith(20);
-    expect(f.onComplete).toHaveBeenCalledOnce();
+    expect(flow.state.value.step).toBe("scanning");
+    expect(flow.screen.value.trackOptions.map((option) => option.track)).toEqual([
+      "TRACK-1",
+      "TRACK-2",
+    ]);
+    expect(flow.screen.value.trackOptions[0]).toMatchObject({
+      key: "20:0",
+      title: "Товар 20",
+      detail: "Катя · трек 1/2",
+    });
   });
 
-  it("marks an item lost and restores it when cleared", async () => {
-    const f = fixture([item(20, ["TRACK-1"])]);
+  it("saves a weight immediately and splits it across every matching unit", async () => {
+    const f = fixture([item(20, ["TRACK-1"]), item(21, ["track 1"])]);
     const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
     await flow.ready;
 
-    flow.startManual();
-    await flow.setLost(20, true);
-    expect(f.markLost).toHaveBeenCalledWith(20);
-    expect(flow.state.value.lost.has(20)).toBe(true);
+    await flow.weight("20:0", 101);
 
-    await flow.setLost(20, false);
-    expect(f.restoreItem).toHaveBeenCalledWith(20);
-    expect(flow.state.value.lost.has(20)).toBe(false);
+    expect(f.saveWeights.mock.calls).toEqual([
+      [20, [51]],
+      [21, [50]],
+    ]);
+    expect(flow.state.value.step).toBe("scanning");
+    expect(flow.screen.value.progressText).toContain("2 / 2 трека · 101 г");
+    expect(f.notify).toHaveBeenCalledOnce();
   });
 
-  it("drives scanning through the scanner seam and saves a decode immediately", async () => {
+  it("saves affected items in parallel and notifies only after all of them settle", async () => {
+    const f = fixture([item(20, ["SAME"]), item(21, ["SAME"])]);
+    const pending: (() => void)[] = [];
+    const saveWeights = vi.fn<(itemId: number, weightsG: number[]) => Promise<ParcelItem>>(
+      (itemId, weightsG) =>
+        new Promise((resolve) => {
+          pending.push(() =>
+            resolve(
+              ParcelItem.fromPersistence({
+                ...item(itemId, ["SAME"]).toPersistence(),
+                id: itemId,
+                weightsG: JSON.stringify(weightsG),
+              }),
+            ),
+          );
+        }),
+    );
+    const flow = useReceivingFlow(1, {
+      ...deps(f, new ScriptedScanner()),
+      store: { ...f.store, saveWeights },
+    });
+    await flow.ready;
+
+    const saving = flow.weight("20:0", 100);
+    await Promise.resolve();
+    expect(saveWeights).toHaveBeenCalledTimes(2);
+    expect(f.notify).not.toHaveBeenCalled();
+
+    for (const settle of pending) settle();
+    await saving;
+
+    expect(f.notify).toHaveBeenCalledOnce();
+    expect(flow.state.value.step).toBe("scanning");
+  });
+
+  it("saves a 0 g skip immediately and walks to the next sibling", async () => {
+    const f = fixture([item(20, ["TRACK-1", "TRACK-2"])]);
+    const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
+    await flow.ready;
+
+    await flow.weight("20:0", 0);
+
+    expect(f.saveWeights).toHaveBeenCalledWith(20, [0, 0]);
+    expect(flow.state.value.step).toBe("ticket");
+    expect(flow.state.value.activeKey).toBe("20:1");
+  });
+
+  it("drives scanning through the scanner seam and returns to scanning after a save", async () => {
     const f = fixture([item(20, ["TRACK-1"])]);
     const scanner = new ScriptedScanner();
-    const flow = useReceivingFlow(1, deps(f, scanner));
+    const flow = scanned(f, scanner);
     await flow.ready;
 
     flow.startScanning();
-    expect(scanner.starts).toBe(1);
     scanner.emit("track-1");
     expect(flow.state.value.step).toBe("ticket");
     expect(flow.state.value.activeKey).toBe("20:0");
@@ -146,12 +193,55 @@ describe("receiving flow", () => {
     await flow.weight("20:0", 120);
     expect(f.saveWeights).toHaveBeenCalledWith(20, [120]);
     expect(scanner.stops).toBeGreaterThan(0);
-    expect(flow.state.value.step).toBe("finish");
+    expect(flow.state.value.step).toBe("scanning");
+  });
+
+  it("stops the camera when the last track is saved", async () => {
+    const f = fixture([item(20, ["TRACK-1"])]);
+    const scanner = new ScriptedScanner();
+    const flow = scanned(f, scanner);
+    await flow.ready;
+
+    flow.startScanning();
+    scanner.emit("TRACK-1");
+    await flow.weight("20:0", 120);
+
+    expect(flow.facts.value.remaining).toBe(0);
+    expect(flow.cameraOn.value).toBe(false);
+    expect(scanner.stops).toBeGreaterThan(0);
+  });
+
+  it("marks an item lost and restores it when cleared", async () => {
+    const f = fixture([item(20, ["TRACK-1"])]);
+    const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
+    await flow.ready;
+
+    await flow.setLost(20, true);
+    expect(f.markLost).toHaveBeenCalledWith(20);
+    expect(flow.state.value.lost.has(20)).toBe(true);
+    expect(flow.state.value.step).toBe("scanning");
+
+    await flow.setLost(20, false);
+    expect(f.restoreItem).toHaveBeenCalledWith(20);
+    expect(flow.state.value.lost.has(20)).toBe(false);
+  });
+
+  it("returns every item id sharing the normalized track", async () => {
+    const f = fixture([item(20, ["DUP-1"]), item(21, ["dup 1"]), item(22, ["OTHER"])]);
+    const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
+    await flow.ready;
+
+    expect(flow.affectedItemIds("20:0")).toEqual([20, 21]);
+    expect(flow.affectedItemIds("22:0")).toEqual([22]);
+    expect(flow.affectedItemIds("missing")).toEqual([]);
   });
 
   it("surfaces the real camera failure reason instead of a generic message", async () => {
     const f = fixture([item(20, ["TRACK-1"])]);
-    const flow = useReceivingFlow(1, deps(f, new FailingScanner()));
+    const flow = useReceivingFlow(
+      1,
+      deps(f, new FailingScanner(), () => ({ videoWidth: 640 }) as HTMLVideoElement),
+    );
     await flow.ready;
 
     flow.startScanning();
@@ -167,11 +257,10 @@ describe("receiving flow", () => {
     vi.useFakeTimers();
     try {
       const f = fixture([item(20, ["TRACK-1"])]);
-      const flowDeps: ReceivingFlowDeps = {
-        ...deps(f, new ScriptedScanner()),
-        video: () => ({ videoWidth: 0 }) as HTMLVideoElement,
-      };
-      const flow = useReceivingFlow(1, flowDeps);
+      const flow = useReceivingFlow(
+        1,
+        deps(f, new ScriptedScanner(), () => ({ videoWidth: 0 }) as HTMLVideoElement),
+      );
       await flow.ready;
 
       flow.startScanning();
@@ -179,6 +268,7 @@ describe("receiving flow", () => {
 
       expect(flow.error.value?.message).toContain("кадры не приходят");
       expect(flow.cameraWanted.value).toBe(false);
+      expect(flow.cameraOn.value).toBe(false);
     } finally {
       vi.useRealTimers();
     }
@@ -188,11 +278,10 @@ describe("receiving flow", () => {
     vi.useFakeTimers();
     try {
       const f = fixture([item(20, ["TRACK-1"])]);
-      const flowDeps: ReceivingFlowDeps = {
-        ...deps(f, new ScriptedScanner()),
-        video: () => ({ videoWidth: 640 }) as HTMLVideoElement,
-      };
-      const flow = useReceivingFlow(1, flowDeps);
+      const flow = useReceivingFlow(
+        1,
+        deps(f, new ScriptedScanner(), () => ({ videoWidth: 640 }) as HTMLVideoElement),
+      );
       await flow.ready;
 
       flow.startScanning();
@@ -207,24 +296,24 @@ describe("receiving flow", () => {
   it("focuses the weight field again when the same track is rescanned", async () => {
     const f = fixture([item(20, ["TRACK-1"])]);
     const scanner = new ScriptedScanner();
-    const flowDeps = deps(f, scanner);
-    const onFocus = vi.mocked(flowDeps.onFocus);
+    const flowDeps = deps(f, scanner, () => ({ videoWidth: 640 }) as HTMLVideoElement);
+    const onWeightFocus = vi.mocked(flowDeps.onWeightFocus);
     const flow = useReceivingFlow(1, flowDeps);
     await flow.ready;
 
     flow.startScanning();
     scanner.emit("track-1");
-    expect(onFocus).toHaveBeenCalledWith("weight");
+    expect(onWeightFocus).toHaveBeenCalledTimes(1);
 
     flow.back();
     scanner.emit("track-1");
-    expect(onFocus.mock.calls.filter(([target]) => target === "weight")).toHaveLength(2);
+    expect(onWeightFocus).toHaveBeenCalledTimes(2);
   });
 
   it("shows unknown and duplicate codes without touching any item", async () => {
     const f = fixture([item(20, ["SAME"]), item(21, ["SAME"])]);
     const scanner = new ScriptedScanner();
-    const flow = useReceivingFlow(1, deps(f, scanner));
+    const flow = scanned(f, scanner);
     await flow.ready;
 
     flow.startScanning();
@@ -242,62 +331,10 @@ describe("receiving flow", () => {
     expect(f.saveWeights).not.toHaveBeenCalled();
   });
 
-  it("parses a raw ticket weight behind the flow interface", async () => {
-    const f = fixture([item(20, ["TRACK-1"])]);
-    const scanner = new ScriptedScanner();
-    const flow = useReceivingFlow(1, deps(f, scanner));
-    await flow.ready;
-
-    flow.startScanning();
-    scanner.emit("track-1");
-
-    await flow.submitTicketWeight(" -1 ");
-    expect(flow.screen.value.ticketWeightTouched).toBe(true);
-    expect(flow.screen.value.ticketWeightError).toBe(true);
-    expect(f.saveWeights).not.toHaveBeenCalled();
-
-    await flow.submitTicketWeight(" 150 ");
-    expect(flow.screen.value.ticketWeightError).toBe(false);
-    expect(f.saveWeights).toHaveBeenCalledWith(20, [150]);
-
-    flow.clearTicketWeightError();
-    expect(flow.screen.value.ticketWeightTouched).toBe(false);
-  });
-
-  it("parses raw manual weights and keeps the manual screen in the flow", async () => {
-    const f = fixture([item(20, ["DONE-1"]), item(21, ["OPEN-1"])]);
-    const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
-    await flow.ready;
-    flow.startManual();
-
-    expect(flow.screen.value.manualItems.map((row) => row.id)).toEqual([20, 21]);
-    expect(flow.screen.value.manualItems[0]?.units[0]).toMatchObject({
-      key: "20:0",
-      fieldId: "mw_20_0",
-      value: "",
-    });
-
-    await flow.submitManualWeights([
-      { key: "20:0", raw: "150" },
-      { key: "21:0", raw: "x" },
-    ]);
-    expect(flow.screen.value.manualError).toBe("Проверьте выделенные веса — число от 0 граммов.");
-    expect(flow.screen.value.manualWeightTouched.has("21:0")).toBe(true);
-    expect(flow.screen.value.manualWeightInvalid.has("21:0")).toBe(true);
-    expect(f.saveWeights).not.toHaveBeenCalled();
-
-    flow.clearManualWeightError("21:0");
-    await flow.submitManualWeights([{ key: "20:0", raw: "150" }]);
-    expect(f.saveWeights).toHaveBeenCalledWith(20, [150]);
-
-    flow.search.value = "open";
-    expect(flow.screen.value.manualItems.map((row) => row.hidden)).toEqual([false, true]);
-  });
-
   it("derives ticket siblings, choices and progress as screen facts", async () => {
     const f = fixture([item(20, ["TRACK-1", "TRACK-2"]), item(21, ["DUP"]), item(22, ["DUP"])]);
     const scanner = new ScriptedScanner();
-    const flow = useReceivingFlow(1, deps(f, scanner));
+    const flow = scanned(f, scanner);
     await flow.ready;
 
     flow.startScanning();

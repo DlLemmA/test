@@ -11,15 +11,7 @@ import {
   type ParcelItem,
 } from "@/features/parcels/kernel/domain";
 
-export type ReceivingMode = "camera" | "manual";
-export type ReceivingStep =
-  | "start"
-  | "scanning"
-  | "ticket"
-  | "choose"
-  | "unknown"
-  | "manual"
-  | "finish";
+export type ReceivingStep = "scanning" | "ticket" | "choose" | "unknown";
 
 export interface ReceivingUnit {
   key: string;
@@ -38,42 +30,32 @@ export interface ReceivingState {
   readonly byNorm: ReadonlyMap<string, readonly ReceivingUnit[]>;
   readonly weights: ReadonlyMap<string, number>;
   readonly done: ReadonlySet<string>;
-  readonly skipped: ReadonlySet<string>;
   readonly lost: ReadonlySet<number>;
-  readonly mode: ReceivingMode;
   readonly step: ReceivingStep;
   readonly activeKey: string | null;
   readonly choices: readonly string[];
   readonly code: string;
   readonly pendingItemId: number | null;
-  readonly error: string | null;
-  readonly saving: boolean;
 }
 
 export type ReceivingEvent =
   | { type: "startScanning" }
-  | { type: "startManual" }
   | { type: "scan"; code: string }
   | { type: "choose"; key: string }
   | { type: "ticket"; key: string }
   | { type: "nextSibling" }
   | { type: "back" }
   | { type: "weight"; key: string; grams: number }
-  | { type: "skip"; key: string }
   | { type: "lost"; itemId: number }
   | { type: "restore"; itemId: number }
-  | { type: "manualWeights"; values: readonly { key: string; grams: number }[] }
-  | { type: "itemSaved"; item: ParcelItem }
-  | { type: "finish" }
-  | { type: "commitStart" }
-  | { type: "commitDone" }
-  | { type: "commitError"; message: string };
+  | { type: "itemSaved"; item: ParcelItem };
 
 export function normalizeTrack(code: string): string {
   return code
     .trim()
     .toUpperCase()
-    .replace(/[\s'"]/g, "");
+    .replace(/[\s'"]/g, "")
+    .replace(/-/g, "");
 }
 
 export function unitKey(itemId: number, idx: number): string {
@@ -127,16 +109,12 @@ export function initialReceivingState(
     byNorm,
     weights,
     done,
-    skipped: new Set(),
     lost: new Set(items.filter((item) => item.status === "lost").map((item) => item.id)),
-    mode: "camera",
-    step: "start",
+    step: "scanning",
     activeKey: null,
     choices: [],
     code: "",
     pendingItemId: null,
-    error: null,
-    saving: false,
   };
 }
 
@@ -148,6 +126,13 @@ export function remainingUnits(state: ReceivingState): ReceivingUnit[] {
   return state.units.filter((unit) => !isUnitDone(state, unit));
 }
 
+/** Every unit that shares a normalized track with `key`, in parcel order. */
+export function unitsForTrack(state: ReceivingState, key: string): readonly ReceivingUnit[] {
+  const unit = state.byKey.get(key);
+  if (!unit) return [];
+  return state.byNorm.get(unit.norm) ?? [unit];
+}
+
 /** Items with the flow's weights applied — the same shape readiness facts expect. */
 export function currentItems(state: ReceivingState): ParcelItem[] {
   return state.items.map((item) => {
@@ -156,21 +141,6 @@ export function currentItems(state: ReceivingState): ParcelItem[] {
       (_, idx) => state.weights.get(unitKey(item.id, idx)) ?? 0,
     );
     return item.update({ weightsG });
-  });
-}
-
-export function itemsToFinish(state: ReceivingState): ParcelItem[] {
-  return currentItems(state).filter((item) => {
-    if (state.lost.has(item.id)) return false;
-    // Empty track placeholders never had a weight in the flow; ignore them the
-    // same way the scanner does, then ask ParcelReadiness for the verdict.
-    const indexes = item.trackNumbers.flatMap((track, idx) => (track.trim() ? [idx] : []));
-    if (indexes.length === 0) return false;
-    const tracked = item.update({
-      trackNumbers: indexes.map((idx) => item.trackNumbers[idx]!),
-      weightsG: indexes.map((idx) => item.weightsG[idx] ?? 0),
-    });
-    return itemWeightState(tracked).ok;
   });
 }
 
@@ -199,10 +169,19 @@ function openUnit(state: ReceivingState, unit: ReceivingUnit): ReceivingState {
   return { ...state, step: "ticket", activeKey: unit.key, pendingItemId: unit.itemId };
 }
 
+/** No finish step: work always lands back on the scanner/combobox. */
 function advance(state: ReceivingState): ReceivingState {
-  const step: ReceivingStep =
-    remainingUnits(state).length === 0 ? "finish" : state.mode === "camera" ? "scanning" : "manual";
-  return { ...state, step, activeKey: null, choices: [], code: "", error: null };
+  return { ...state, step: "scanning", activeKey: null, choices: [], code: "" };
+}
+
+function nextUnprocessedSibling(
+  state: ReceivingState,
+  itemId: number,
+  excludeKey?: string,
+): ReceivingUnit | undefined {
+  return state.units.find(
+    (unit) => unit.itemId === itemId && unit.key !== excludeKey && !isUnitDone(state, unit),
+  );
 }
 
 function scan(state: ReceivingState, rawCode: string): ReceivingState {
@@ -233,14 +212,12 @@ function applyWeights(
 ): ReceivingState {
   const weights = new Map(state.weights);
   const done = new Set(state.done);
-  const skipped = new Set(state.skipped);
   for (const { key, grams } of values) {
     if (!state.byKey.has(key) || !Number.isFinite(grams) || grams < 0) continue;
     weights.set(key, grams);
     done.add(key);
-    skipped.delete(key);
   }
-  return { ...state, weights, done, skipped };
+  return { ...state, weights, done };
 }
 
 /** Weights for one item in track order, ready for the write port. */
@@ -253,9 +230,7 @@ export function weightsForItem(state: ReceivingState, itemId: number): number[] 
 export function receivingReducer(state: ReceivingState, event: ReceivingEvent): ReceivingState {
   switch (event.type) {
     case "startScanning":
-      return { ...state, mode: "camera", step: "scanning", error: null };
-    case "startManual":
-      return { ...state, mode: "manual", step: "manual", activeKey: null, error: null };
+      return { ...state, step: "scanning", activeKey: null, choices: [], code: "" };
     case "scan":
       return scan(state, event.code);
     case "choose": {
@@ -269,36 +244,27 @@ export function receivingReducer(state: ReceivingState, event: ReceivingEvent): 
     case "nextSibling": {
       const active = state.activeKey ? state.byKey.get(state.activeKey) : undefined;
       if (!active) return state;
-      const next = state.units.find(
-        (unit) => unit.itemId === active.itemId && !isUnitDone(state, unit),
-      );
+      const next = nextUnprocessedSibling(state, active.itemId, active.key);
       return next ? openUnit(state, next) : advance(state);
     }
     case "back":
-      return {
-        ...state,
-        step: state.mode === "camera" ? "scanning" : "manual",
-        activeKey: null,
-        choices: [],
-        code: "",
-        error: null,
-      };
+      return { ...state, step: "scanning", activeKey: null, choices: [], code: "" };
     case "weight": {
       const unit = state.byKey.get(event.key);
       if (!unit || !Number.isFinite(event.grams) || event.grams < 0) return state;
-      const updated = applyWeights(state, [{ key: event.key, grams: event.grams }]);
-      const next = updated.units.find(
-        (candidate) => candidate.itemId === unit.itemId && !isUnitDone(updated, candidate),
+      const matched = state.byNorm.get(unit.norm) ?? [unit];
+      // Integer grams; the remainder goes to the first unit in parcel order.
+      const even = Math.floor(event.grams / matched.length);
+      const remainder = event.grams - even * matched.length;
+      const updated = applyWeights(
+        state,
+        matched.map((candidate, index) => ({
+          key: candidate.key,
+          grams: even + (index === 0 ? remainder : 0),
+        })),
       );
-      return next && updated.mode === "camera" ? openUnit(updated, next) : advance(updated);
-    }
-    case "skip": {
-      if (!state.byKey.has(event.key)) return state;
-      const done = new Set(state.done);
-      const skipped = new Set(state.skipped);
-      done.add(event.key);
-      skipped.add(event.key);
-      return advance({ ...state, done, skipped });
+      const next = nextUnprocessedSibling(updated, unit.itemId);
+      return next ? openUnit(updated, next) : advance(updated);
     }
     case "lost": {
       const lost = new Set(state.lost);
@@ -314,25 +280,15 @@ export function receivingReducer(state: ReceivingState, event: ReceivingEvent): 
       const done = new Set(state.done);
       lost.delete(event.itemId);
       for (const unit of state.units) {
-        if (unit.itemId === event.itemId && !(state.weights.get(unit.key)! > 0)) {
+        if (unit.itemId === event.itemId && !state.weights.has(unit.key)) {
           done.delete(unit.key);
         }
       }
       return advance({ ...state, lost, done });
     }
-    case "manualWeights":
-      return advance(applyWeights(state, event.values));
     case "itemSaved": {
       const items = state.items.map((item) => (item.id === event.item.id ? event.item : item));
       return { ...state, items };
     }
-    case "finish":
-      return { ...state, step: "finish", activeKey: null, error: null };
-    case "commitStart":
-      return { ...state, saving: true, error: null };
-    case "commitDone":
-      return { ...state, saving: false, error: null };
-    case "commitError":
-      return { ...state, saving: false, error: event.message };
   }
 }

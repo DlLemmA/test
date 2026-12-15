@@ -13,7 +13,8 @@ Order:
 5. Customer settlement groups.
 6. Items per customer, tracks and payment checks.
 7. Timeline and photo.
-8. Pinned primary action when the parcel is in the receive flow.
+8. Pinned primary action when the parcel is awaiting processing; it opens the
+   process page (`/parcel/:id/process`).
 
 The screen is a waybill on a desk: no dashboard tiles, no per-section cards.
 `.page-parcel-detail .section` removes the primitive border/background; sections

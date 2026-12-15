@@ -20,7 +20,7 @@ import { exportParcel, parcelExport } from "../export/exportParcel";
 /** Navigation is the one adapter that belongs to the routed view. */
 export function parcelDetailDeps(
   navigateToParcels: () => void,
-  navigateToReceive: (parcelId: number) => void,
+  navigateToProcess: (parcelId: number) => void,
 ): ParcelDetailDeps {
   const uiStore = useUiStore();
   return {
@@ -46,7 +46,7 @@ export function parcelDetailDeps(
     payment: paymentDeps(),
     exportView: (parcelId) => parcelExport.viewFor(parcelId),
     exportParcel: (parcel) => void exportParcel(parcel),
-    navigateToReceive,
+    navigateToProcess,
     notify: (message, type) => toastState.add({ message, type }),
     navigateToParcels,
     setCurrentParcel: (id) => uiStore.setCurrentParcelId(id),

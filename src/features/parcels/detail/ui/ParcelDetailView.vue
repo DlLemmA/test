@@ -54,7 +54,7 @@ const {
   parcelId,
   parcelDetailDeps(
     () => void router.push({ name: "parcels" }),
-    (id) => void router.push({ name: "receive", params: { parcelId: String(id) } }),
+    (id) => void router.push({ name: "process", params: { parcelId: String(id) } }),
   ),
 );
 
