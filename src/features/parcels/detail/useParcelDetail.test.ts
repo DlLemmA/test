@@ -113,7 +113,7 @@ function makeDeps(overrides: Partial<ParcelDetailDeps> = {}): ParcelDetailDeps {
       error: "",
     })),
     exportParcel: vi.fn<ParcelDetailDeps["exportParcel"]>(),
-    navigateToReceive: vi.fn<ParcelDetailDeps["navigateToReceive"]>(),
+    navigateToProcess: vi.fn<ParcelDetailDeps["navigateToProcess"]>(),
     notify: vi.fn<ParcelDetailDeps["notify"]>(),
     navigateToParcels: vi.fn<ParcelDetailDeps["navigateToParcels"]>(),
     setCurrentParcel: vi.fn<ParcelDetailDeps["setCurrentParcel"]>(),

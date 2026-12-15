@@ -251,7 +251,7 @@ class. Never style a bare `button` in a feature file if a primitive matches.
 | Parcel index       | `/parcels`            | `pages/parcels.md`         |
 | Parcel detail      | `/parcel/:id`         | `pages/parcel-detail.md`   |
 | Batch wizard       | `/add/:id?`           | `pages/add.md`             |
-| Receive flow       | `/parcel/:id/receive` | `pages/receive.md`         |
+| Process parcel     | `/parcel/:id/process` | `pages/process.md`         |
 | Customers          | `/people`             | `pages/people.md`          |
 | Customer statement | `/customer/:id`       | `pages/customer-detail.md` |
 | Sign in            | `/sign-in`            | `pages/sign-in.md`         |

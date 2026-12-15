@@ -13,12 +13,17 @@ afterEach(() => {
 });
 
 describe("router views", () => {
-  it.each(["/parcels", "/parcel/7", "/people", "/customer/9", "/add", "/add/7"])(
-    "resolves %s to a lazy view",
-    (path) => {
-      expect(hasView(path)).toBe(true);
-    },
-  );
+  it.each([
+    "/parcels",
+    "/parcel/7",
+    "/parcel/7/process",
+    "/people",
+    "/customer/9",
+    "/add",
+    "/add/7",
+  ])("resolves %s to a lazy view", (path) => {
+    expect(hasView(path)).toBe(true);
+  });
 });
 
 describe("auth gate", () => {

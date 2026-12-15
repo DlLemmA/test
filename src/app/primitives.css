@@ -43,7 +43,7 @@
     block-size: 1em;
   }
   /* One hiding rule for every icon-only label. Keep the alias because older
-     templates and the receive flow both use it. */
+     templates still use it. */
   .visually-hidden {
     @apply sr-only;
   }
