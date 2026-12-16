@@ -330,11 +330,12 @@ export class SupabaseParcelWriteStore implements ParcelWriteStore {
       };
     }
 
+    // The RPC expects camelCase persistence rows (see 0003_atomic_batch.sql).
     const { data, error } = await getSupabaseClient().rpc("create_parcel_with_items", {
-      p_parcel: toCloudParcel(parcel.toPersistence()) as unknown as Json,
-      p_items: items.map((item) => toCloudParcelItem(item.toPersistence())) as unknown as Json,
-      p_payments: plannedPayments as unknown as Json,
-    } as never);
+      p_parcel: parcel.toPersistence() as unknown as Json,
+      p_items: items.map((item) => item.toPersistence()) as unknown as Json[],
+      p_payments: plannedPayments as unknown as Json[],
+    });
     if (error) await throwWriteError(error);
 
     const payload = requireData(data) as {
