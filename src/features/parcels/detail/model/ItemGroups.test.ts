@@ -50,17 +50,20 @@ function visibleIds(view: ReturnType<typeof buildItemGroups>): number[] {
 }
 
 describe("buildItemGroups", () => {
-  it("filters draft items by the 'Треки заполнены' checkbox, not by track presence", () => {
+  it("does not mark draft rows as missing track confirmation on the parcel dashboard", () => {
     const items = [
       item(1, { trackNumbers: [] }),
       item(2, { trackNumbers: ["A"] }),
       item(3, { trackNumbers: ["B"], tracksCompletedAt: "2026-11-23T00:00:00.000Z" }),
     ];
-    const view = buildItemGroups(items, [], "draft", readiness(items, "draft"), "", "tracks");
+    const view = buildItemGroups(items, [], "draft", readiness(items, "draft"), "", null);
 
-    expect(visibleIds(view)).toEqual([1, 2]);
-    expect(view.result).toMatchObject({ visible: 2, total: 3, filter: "tracks" });
-    expect(itemSearchCountText(view.result)).toBe("2 товара без треков из 3");
+    expect(visibleIds(view)).toEqual([1, 2, 3]);
+    expect(view.groups.flatMap((g) => g.rows.map((r) => r.needsTrackConfirmation))).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 
   it("filters received items by missing weight, ignoring lost and trackless goods", () => {

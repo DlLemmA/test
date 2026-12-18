@@ -9,15 +9,17 @@ import type { Customer } from "@/features/customers/kernel/domain";
 import type { SettlementFacts } from "@/features/parcels/kernel/domain";
 import { paymentRead, type PaymentRead } from "@/features/payment/paymentFacts";
 import type { ParcelStatement } from "@/features/statements/service";
-import type {
-  Parcel,
-  ParcelItem,
-  ParcelReadiness,
-  PaymentState,
+import {
+  itemTrackState,
+  type Parcel,
+  type ParcelItem,
+  type ParcelReadiness,
+  type PaymentState,
 } from "@/features/parcels/kernel/domain";
 import { parcelReadModel } from "@/features/parcels/kernel/presentation/ParcelReadModel";
 import {
   ITEM_FORMS,
+  TRACK_FORMS,
   type DateBadge,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 
@@ -37,6 +39,9 @@ export type ParcelDetailFacts = {
   payment: PaymentRead;
   date: DateBadge;
   trackNumbers: string[];
+  /** Track numbers still missing by fact, before the manual confirmation. */
+  tracksRemaining: number;
+  tracksRemainingText: string;
   calculation: ParcelCalculation;
   unpaidItemsHint: string | null;
   nextStep: string;
@@ -64,6 +69,10 @@ export function buildParcelDetailFacts(
   const settlement = payment.settlement;
   const model = parcelReadModel(parcel, items);
   const { readiness } = model;
+  const tracksRemaining = items.reduce((sum, entry) => {
+    const { filled, needed } = itemTrackState(entry);
+    return sum + Math.max(0, needed - filled);
+  }, 0);
 
   // Finishing is a logistics step: unpaid lines stay as debt, but stay visible.
   const paid = settlement.paidItems;
@@ -94,6 +103,9 @@ export function buildParcelDetailFacts(
     trackNumbers: items.flatMap((item) =>
       item.trackNumbers.map((track) => track.trim()).filter(Boolean),
     ),
+    tracksRemaining,
+    tracksRemainingText:
+      tracksRemaining > 0 ? `Осталось: ${t(TRACK_FORMS, tracksRemaining)}` : "Все треки добавлены",
     calculation: {
       remaining: {
         label:

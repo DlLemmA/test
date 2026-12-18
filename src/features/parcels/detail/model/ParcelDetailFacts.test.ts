@@ -67,6 +67,8 @@ describe("buildParcelDetailFacts", () => {
     expect(facts.items.map((item) => item.id)).toEqual([10, 11]);
     expect(facts.customers.map((customer) => customer.id)).toEqual([1, 2]);
     expect(facts.trackNumbers).toEqual(["A10", "B11"]);
+    expect(facts.tracksRemaining).toBe(0);
+    expect(facts.tracksRemainingText).toBe("Все треки добавлены");
     expect(facts.nextStep).toBe("Ждёт распределения");
     expect(facts.calculation.meta[0]).toEqual({ label: "Позиций", value: "2" });
     expect(facts.calculation.meta[1]).toEqual({ label: "Вес коробки", value: `${kg(300)} кг` });
@@ -96,6 +98,38 @@ describe("buildParcelDetailFacts", () => {
     expect(facts.balances.get(2)!.remaining).toBeLessThan(owedBefore);
     expect(statement.settlement.paidItems.has(11)).toBe(false);
     expect(statement.balance.byCustomer.get(2)!.remaining).toBe(owedBefore);
+  });
+
+  it("counts missing track numbers for the draft tracks call to action", () => {
+    const input = data();
+    input.parcels = [
+      Parcel.fromPersistence({
+        id: 1,
+        status: "draft",
+        createdAt: CREATED_AT,
+      }),
+    ];
+    input.items = [
+      ParcelItem.fromPersistence({
+        id: 10,
+        parcelId: 1,
+        name: "Товар Я",
+        priceCNY: 100,
+        priceBYN: 100,
+        quantity: 3,
+        unit: "pcs",
+        customerId: 1,
+        trackNumbers: JSON.stringify(["A10"]),
+        weightsG: JSON.stringify([]),
+        status: "shipped",
+        createdAt: CREATED_AT,
+      }),
+    ];
+
+    const facts = buildParcelDetailFacts(buildParcelStatement(input, 1)!, null);
+
+    expect(facts.tracksRemaining).toBe(2);
+    expect(facts.tracksRemainingText).toBe("Осталось: 2 трека");
   });
 
   it("reports missing weights with the same copy as the finish button", () => {

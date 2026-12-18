@@ -114,6 +114,7 @@ function makeDeps(overrides: Partial<ParcelDetailDeps> = {}): ParcelDetailDeps {
     })),
     exportParcel: vi.fn<ParcelDetailDeps["exportParcel"]>(),
     navigateToProcess: vi.fn<ParcelDetailDeps["navigateToProcess"]>(),
+    navigateToTracks: vi.fn<ParcelDetailDeps["navigateToTracks"]>(),
     notify: vi.fn<ParcelDetailDeps["notify"]>(),
     navigateToParcels: vi.fn<ParcelDetailDeps["navigateToParcels"]>(),
     setCurrentParcel: vi.fn<ParcelDetailDeps["setCurrentParcel"]>(),
@@ -146,6 +147,16 @@ afterEach(() => {
 });
 
 describe("useParcelDetail", () => {
+  it("navigates to the tracks screen through the seam", async () => {
+    const { view, deps, stop } = mount();
+    await view.refresh();
+
+    view.openTracks();
+
+    expect(deps.navigateToTracks).toHaveBeenCalledWith(1);
+    stop();
+  });
+
   it("writes through a quiet refetch instead of swapping in the skeleton", async () => {
     const phasesAtLoad: string[] = [];
     let view!: ParcelDetailController;

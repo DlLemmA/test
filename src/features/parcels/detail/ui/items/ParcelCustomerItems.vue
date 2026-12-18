@@ -9,7 +9,7 @@ import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import type { Parcel } from "@/features/parcels/kernel/domain";
 import { itemRowFacts } from "../../model/ItemRowFacts";
 import { copyTrack } from "../tracks/copyTrack";
-import { TRACK_FORMS, unitLabel } from "@/features/parcels/kernel/presentation/ParcelPresentation";
+import { unitLabel } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import type { ItemRowView } from "../../model/ItemGroups";
 
 const props = defineProps<{
@@ -32,9 +32,7 @@ const emit = defineEmits<{
   editItem: [itemId: number, customerId: number];
   moveItem: [itemId: number, customerId: number];
   deleteItem: [itemId: number, customerId: number];
-  addTrack: [itemId: number, customerId: number];
   toggleItemPayment: [itemId: number];
-  toggleTracksComplete: [itemId: number];
   toggleLost: [itemId: number];
 }>();
 
@@ -58,10 +56,6 @@ function deliveryShare(itemId: number): number {
 function itemPaid(itemId: number): boolean {
   return itemPayment(itemId)?.paid ?? false;
 }
-
-function hasTracks(row: ItemRowView): boolean {
-  return row.item.trackNumbers.some((track) => track.trim().length > 0);
-}
 </script>
 
 <template>
@@ -69,10 +63,8 @@ function hasTracks(row: ItemRowView): boolean {
     v-for="row in props.rows"
     :key="row.item.id"
     class="item parcel-entry item-entry"
-    :class="{ 'is-missing-tracks': row.needsTrackConfirmation }"
     :data-status="row.item.status"
     :data-search="row.searchText"
-    :data-needs-tracks="String(row.needsTrackConfirmation)"
     :data-self="String(props.isSelf)"
   >
     <div class="parcel-entry__body min-w-0">
@@ -121,10 +113,7 @@ function hasTracks(row: ItemRowView): boolean {
         </span>
         <span class="item-entry__sep" aria-hidden="true"> · </span>
         <span class="item-entry__hint-text">
-          {{ row.item.quantity }} {{ unitLabel(row.item.unit)
-          }}{{
-            row.item.trackNumbers.length ? ` · ${t(TRACK_FORMS, row.item.trackNumbers.length)}` : ""
-          }}
+          {{ row.item.quantity }} {{ unitLabel(row.item.unit) }}
         </span>
         <span v-if="deliveryShare(row.item.id) > 0" class="item-entry__without-delivery">
           · без доставки {{ byn(row.item.totalPriceBYN) }}
@@ -152,16 +141,6 @@ function hasTracks(row: ItemRowView): boolean {
             <span class="track-code">—</span>
           </span>
         </template>
-        <div v-if="facts(row).showNoTracksHint" class="item-entry__no-tracks">Треков пока нет</div>
-        <button
-          v-if="facts(row).canAddTrack"
-          type="button"
-          class="text-btn"
-          :data-add-track="row.item.id"
-          @click="emit('addTrack', row.item.id, props.customerId)"
-        >
-          <AppIcon name="plus" /> Добавить трек
-        </button>
       </div>
       <div v-if="facts(row).compactWeight" class="item-entry__weight">
         {{ facts(row).compactWeight }}
@@ -188,25 +167,6 @@ function hasTracks(row: ItemRowView): boolean {
             :class="{ 'is-paid': itemPaid(row.item.id) }"
           >
             {{ byn(row.item.totalPriceBYN + deliveryShare(row.item.id)) }}
-          </span>
-        </label>
-        <label
-          v-if="facts(row).showTracksComplete"
-          class="pay-summary item-flag item-flag--tracks"
-          :class="{ 'is-locked': !hasTracks(row) && !row.item.tracksCompleted }"
-        >
-          <input
-            type="checkbox"
-            class="pay-summary__input"
-            :name="`tracksComplete-${row.item.id}`"
-            :data-toggle-tracks="row.item.id"
-            :checked="row.item.tracksCompleted"
-            :disabled="!hasTracks(row) && !row.item.tracksCompleted"
-            :title="hasTracks(row) ? '' : 'Добавьте трек, чтобы отметить заполненными'"
-            @change="emit('toggleTracksComplete', row.item.id)"
-          />
-          <span class="pay-summary__body">
-            <span class="pay-summary__label">Треки заполнены</span>
           </span>
         </label>
         <label

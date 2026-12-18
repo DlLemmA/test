@@ -29,6 +29,7 @@ const {
   refresh,
   retryFeedback,
   openShip,
+  openTracks,
   openEdit,
   receive,
   markDone,
@@ -40,7 +41,6 @@ const {
   toggleGoods,
   toggleShipping,
   toggleItemPayment,
-  toggleTracksComplete,
   toggleLost,
   closeDelete,
   confirmDelete,
@@ -55,6 +55,7 @@ const {
   parcelDetailDeps(
     () => void router.push({ name: "parcels" }),
     (id) => void router.push({ name: "process", params: { parcelId: String(id) } }),
+    (id) => void router.push({ name: "tracks", params: { parcelId: String(id) } }),
   ),
 );
 
@@ -120,8 +121,6 @@ watch(
         </div>
       </section>
 
-      <ParcelTimeline :parcel="screen.facts.parcel" />
-
       <div
         v-if="screen.feedback.message"
         ref="actionErrorEl"
@@ -164,8 +163,32 @@ watch(
 
       <div class="detail-action">
         <template v-if="screen.facts.parcel.status === 'draft'">
-          <button type="button" class="btn-primary btn-action" id="shipParcel" @click="openShip()">
+          <button
+            v-if="screen.facts.readiness.ship.ok"
+            type="button"
+            class="btn-primary btn-action"
+            id="shipParcel"
+            @click="openShip()"
+          >
             <AppIcon name="package" /> Отправить
+          </button>
+          <button
+            v-else
+            type="button"
+            class="btn-primary btn-action"
+            id="fillTracks"
+            @click="openTracks()"
+          >
+            <AppIcon name="package" /> Заполнить треки
+          </button>
+          <button
+            v-if="screen.facts.readiness.ship.ok"
+            type="button"
+            class="text-btn"
+            id="openTracks"
+            @click="openTracks()"
+          >
+            <AppIcon name="package" /> Треки
           </button>
           <RouterLink
             class="text-btn"
@@ -174,16 +197,23 @@ watch(
           >
             <AppIcon name="plus" /> Партия товаров
           </RouterLink>
+          <p v-if="!screen.facts.readiness.ship.ok" class="detail-action__hint">
+            {{ screen.facts.tracksRemainingText }}
+          </p>
         </template>
-        <button
-          v-else-if="screen.facts.parcel.status === 'shipped'"
-          type="button"
-          class="btn-primary btn-action"
-          id="receiveParcel"
-          @click="receive()"
-        >
-          <AppIcon name="scan" /> Получить посылку
-        </button>
+        <template v-else-if="screen.facts.parcel.status === 'shipped'">
+          <button
+            type="button"
+            class="btn-primary btn-action"
+            id="receiveParcel"
+            @click="receive()"
+          >
+            <AppIcon name="scan" /> Получить посылку
+          </button>
+          <button type="button" class="text-btn" id="openTracks" @click="openTracks()">
+            <AppIcon name="package" /> Треки
+          </button>
+        </template>
         <template v-else-if="screen.facts.parcel.status === 'received'">
           <button type="button" class="btn-primary btn-action" id="markAsDone" @click="markDone()">
             <AppIcon name="checkCircle" /> Завершить
@@ -219,6 +249,8 @@ watch(
         </p>
       </div>
 
+      <ParcelTimeline :parcel="screen.facts.parcel" />
+
       <ParcelImage
         :parcel-id="screen.facts.parcel.id"
         :image-path="screen.facts.parcel.imagePath"
@@ -241,7 +273,6 @@ watch(
         @toggle-goods="(customerId, checked) => toggleGoods(customerId, checked)"
         @toggle-shipping="(customerId) => toggleShipping(customerId)"
         @toggle-item-payment="(itemId) => toggleItemPayment(itemId)"
-        @toggle-tracks-complete="(itemId) => toggleTracksComplete(itemId)"
         @toggle-lost="(itemId) => toggleLost(itemId)"
       />
 

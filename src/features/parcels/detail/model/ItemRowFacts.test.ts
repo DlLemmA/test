@@ -9,24 +9,24 @@ const item = (overrides: Partial<ItemFactsInput> = {}): ItemFactsInput => ({
 });
 
 describe("item row facts", () => {
-  it("keeps tracks and payment in a draft, without weight or a badge", () => {
+  it("keeps draft rows focused on money, not track entry", () => {
     const facts = itemRowFacts("draft", item({ status: "ordered", weightsG: [] }), false);
-    expect(facts.showTracks).toBe(true);
+    expect(facts.showTracks).toBe(false);
     expect(facts.showTrackWeights).toBe(false);
     expect(facts.compactWeight).toBeNull();
     expect(facts.badge).toBeNull();
     expect(facts.canPay).toBe(true);
-    expect(facts.showTracksComplete).toBe(true);
+    expect(facts.showTracksComplete).toBe(false);
     expect(facts.showLost).toBe(false);
   });
 
-  it("keeps tracks while awaiting receipt, without weight or a badge", () => {
+  it("keeps shipped rows read-only for tracks and focused on receipt", () => {
     const facts = itemRowFacts("shipped", item({ status: "shipped", weightsG: [] }), false);
-    expect(facts.showTracks).toBe(true);
+    expect(facts.showTracks).toBe(false);
     expect(facts.showTrackWeights).toBe(false);
     expect(facts.compactWeight).toBeNull();
     expect(facts.badge).toBeNull();
-    expect(facts.showTracksComplete).toBe(true);
+    expect(facts.showTracksComplete).toBe(false);
     expect(facts.showLost).toBe(true);
   });
 
@@ -71,9 +71,9 @@ describe("item row facts", () => {
       canEdit: true,
       canMove: true,
       canDelete: true,
-      canAddTrack: true,
-      showNoTracksHint: true,
-      defaultItemStep: "tracks",
+      canAddTrack: false,
+      showNoTracksHint: false,
+      defaultItemStep: "main",
     });
 
     const shipped = itemRowFacts("shipped", item({ status: "shipped" }), false);
@@ -81,9 +81,17 @@ describe("item row facts", () => {
       canEdit: true,
       canMove: false,
       canDelete: false,
-      canAddTrack: true,
+      canAddTrack: false,
       showNoTracksHint: false,
-      defaultItemStep: "tracks",
+      defaultItemStep: "main",
+    });
+
+    const received = itemRowFacts("received", item({ status: "shipped" }), false);
+    expect(received).toMatchObject({
+      showTracks: true,
+      canAddTrack: false,
+      showNoTracksHint: false,
+      defaultItemStep: "weights",
     });
 
     const done = itemRowFacts("done", item(), false);
@@ -100,7 +108,11 @@ describe("item row facts", () => {
   it("gates readiness flags by the parcel stage", () => {
     const flags = { unconfirmed: true, missingWeight: true };
     expect(itemRowFacts("draft", item(), false, flags)).toMatchObject({
-      needsTrackConfirmation: true,
+      needsTrackConfirmation: false,
+      needsWeight: false,
+    });
+    expect(itemRowFacts("shipped", item(), false, flags)).toMatchObject({
+      needsTrackConfirmation: false,
       needsWeight: false,
     });
     expect(itemRowFacts("received", item(), false, flags)).toMatchObject({
@@ -115,9 +127,9 @@ describe("item row facts", () => {
 
   it("owns the goods section's stage controls and default step", () => {
     expect(itemStageFacts("draft")).toEqual({
-      defaultItemStep: "tracks",
+      defaultItemStep: "main",
       canAddItem: true,
-      canFilterMissingTracks: true,
+      canFilterMissingTracks: false,
       canFilterMissingWeights: false,
     });
     expect(itemStageFacts("received")).toEqual({

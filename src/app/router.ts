@@ -8,7 +8,15 @@ import { authSession } from "@/core/auth";
 import { clearMainScroll, mainScrollTarget, takeMainScroll } from "./scroll";
 import SignInView from "./SignInView.vue";
 
-export type AppRoute = "parcels" | "parcel" | "process" | "people" | "customer" | "add" | "sign-in";
+export type AppRoute =
+  | "parcels"
+  | "parcel"
+  | "tracks"
+  | "process"
+  | "people"
+  | "customer"
+  | "add"
+  | "sign-in";
 
 const routes: RouteRecordRaw[] = [
   {
@@ -26,6 +34,11 @@ const routes: RouteRecordRaw[] = [
     path: "/parcel/:parcelId",
     name: "parcel",
     component: () => import("@/features/parcels/detail/ui/ParcelDetailView.vue"),
+  },
+  {
+    path: "/parcel/:parcelId/tracks",
+    name: "tracks",
+    component: () => import("@/features/parcels/detail/ui/ParcelTracksView.vue"),
   },
   {
     path: "/parcel/:parcelId/process",

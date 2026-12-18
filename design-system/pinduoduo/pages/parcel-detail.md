@@ -9,12 +9,14 @@ Order:
 1. Back text button ("Все посылки").
 2. Detail hero: date block, title, next step, facts, weight/status.
 3. Inline error strip when an action fails.
-4. Comment block.
-5. Customer settlement groups.
-6. Items per customer, tracks and payment checks.
-7. Timeline and photo.
-8. Pinned primary action when the parcel is awaiting processing; it opens the
-   process page (`/parcel/:id/process`).
+4. Action row; it opens the tracks page (`/parcel/:id/tracks`) for `draft` and
+   `shipped`, the ship form for a ready `draft`, the process page for `received`,
+   or the export action for a finished parcel. The row sits immediately under
+   the hero so the next step is reachable without scrolling.
+5. Calculation strip and the rest of the dashboard: comment block, customer
+   settlement groups, items per customer and payment checks.
+6. Timeline and photo come after the dashboard facts; they are reference
+   material, not the work queue.
 
 The screen is a waybill on a desk: no dashboard tiles, no per-section cards.
 `.page-parcel-detail .section` removes the primitive border/background; sections
@@ -51,11 +53,28 @@ are separated by hairlines and whitespace only.
 - Missing tracks: warning text, never a blocking dialog.
 - Lost item: danger state badge with the word "Потерян", not colour alone.
 
-## Pinned action
+## Actions
 
+- `draft` that is not ready: primary "Заполнить треки" with the remaining-track
+  hint (`Осталось: N треков`); "Отправить" is hidden, "Партия товаров" stays
+  secondary.
+- `draft` that is ready: primary "Отправить", secondary "Треки" and "Партия
+  товаров".
+- `shipped`: primary "Получить посылку", secondary "Треки".
+- `received`: primary "Завершить", secondary "Сканировать ещё" and the hints.
+- A finished parcel keeps the export text action.
 - The primary action sits above the dock with safe-area padding and a paper
   background. It never overlaps the last row; the scroll container reserves
   `7rem` plus the dock.
+
+## Goods rows
+
+- For `draft` and `shipped` the row shows name, owner, quantity, price and the
+  lost/payment facts only. Tracks are managed on the tracks page, not inline.
+- For `received` the row shows track codes with per-track weights because that is
+  how goods are identified during weighing.
+- "Треки заполнены" is never shown on the parcel dashboard; the confirmation
+  lives on the tracks page.
 
 ## States
 

@@ -59,6 +59,7 @@ export type ParcelDetailDeps = {
   exportView(parcelId: number | null): ParcelExportView;
   exportParcel(parcel: Parcel): void;
   navigateToProcess(parcelId: number): void;
+  navigateToTracks(parcelId: number): void;
   notify(message: string, type: ToastType): void;
   navigateToParcels(): void;
   setCurrentParcel(id: number | null): void;
@@ -106,6 +107,7 @@ export type ParcelDetailController = {
   reload(): void;
   retryFeedback(): void;
   openShip(): void;
+  openTracks(): void;
   openEdit(): void;
   receive(): Promise<void>;
   rescan(): void;
@@ -322,6 +324,11 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
   function openEdit(): void {
     feedback.value = { message: "", retry: null };
     ui.editOpen = true;
+  }
+
+  function openTracks(): void {
+    const current = facts.value;
+    if (current) deps.navigateToTracks(current.parcel.id);
   }
 
   const receive = (): Promise<void> =>
@@ -601,6 +608,7 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     reload,
     retryFeedback,
     openShip,
+    openTracks,
     openEdit,
     receive,
     rescan,

@@ -135,11 +135,27 @@
     @apply flex min-h-11 items-center gap-2.5;
   }
   .field-check input {
-    @apply size-5 min-h-0 rounded-md p-0;
+    @apply size-4 min-h-0 rounded-xs p-0;
     accent-color: var(--color-accent);
   }
   .field-check label {
     @apply m-0 font-semibold;
+  }
+
+  /* Filter chip — same control as parcel index filters. */
+  .filter-chip {
+    @apply inline-flex min-h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sheet)] border border-line-strong bg-paper px-3.5 py-2 text-sm font-semibold text-muted;
+  }
+  .filter-chip b {
+    @apply tabular-nums text-warning;
+  }
+  .filter-chip[aria-pressed="true"],
+  .filter-chip.is-active {
+    @apply border-accent bg-accent-wash text-accent-strong;
+  }
+  .filter-chip[aria-pressed="true"] b,
+  .filter-chip.is-active b {
+    color: inherit;
   }
 
   /* Search is a field with a stable, touch-sized shell. */
@@ -217,7 +233,7 @@
     .header-btn,
     .bottombar-item,
     .entry-menu__trigger,
-    .item-search__filter,
+    .filter-chip,
     .payment-bullet,
     .customer-combo__option,
     .batch-add__mode,

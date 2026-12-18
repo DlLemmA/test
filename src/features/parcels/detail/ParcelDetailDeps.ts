@@ -21,6 +21,7 @@ import { exportParcel, parcelExport } from "../export/exportParcel";
 export function parcelDetailDeps(
   navigateToParcels: () => void,
   navigateToProcess: (parcelId: number) => void,
+  navigateToTracks: (parcelId: number) => void,
 ): ParcelDetailDeps {
   const uiStore = useUiStore();
   return {
@@ -47,6 +48,7 @@ export function parcelDetailDeps(
     exportView: (parcelId) => parcelExport.viewFor(parcelId),
     exportParcel: (parcel) => void exportParcel(parcel),
     navigateToProcess,
+    navigateToTracks,
     notify: (message, type) => toastState.add({ message, type }),
     navigateToParcels,
     setCurrentParcel: (id) => uiStore.setCurrentParcelId(id),

@@ -26,26 +26,19 @@ const emit = defineEmits<{
   toggleGoods: [customerId: number, checked: boolean];
   toggleShipping: [customerId: number];
   toggleItemPayment: [itemId: number];
-  toggleTracksComplete: [itemId: number];
   toggleLost: [itemId: number];
 }>();
 
 const searchQuery = shallowRef("");
-const unconfirmedOnly = shallowRef(false);
 const unweightedOnly = shallowRef(false);
 const closedFolds = shallowRef<ReadonlySet<number>>(new Set());
 const countText = shallowRef("");
 let countTimer: ReturnType<typeof setTimeout> | null = null;
 
-const unconfirmedItems = computed(() =>
-  props.parcel.status === "draft" ? props.unconfirmedItemIds.size : 0,
-);
 const unweightedItems = computed(() =>
   props.parcel.status === "received" ? props.missingWeightItemIds.size : 0,
 );
-const activeFilter = computed<MissingFilter>(() =>
-  unconfirmedOnly.value ? "tracks" : unweightedOnly.value ? "weights" : null,
-);
+const activeFilter = computed<MissingFilter>(() => (unweightedOnly.value ? "weights" : null));
 const stage = computed(() => itemStageFacts(props.parcel.status));
 
 const itemGroups = computed(() =>
@@ -65,9 +58,6 @@ const searching = computed(
   () => itemGroups.value.result.queryLength > 0 || activeFilter.value !== null,
 );
 const noResults = computed(() => searching.value && itemGroups.value.result.visible === 0);
-const showUnconfirmedFilter = computed(
-  () => stage.value.canFilterMissingTracks && (unconfirmedItems.value > 0 || unconfirmedOnly.value),
-);
 const showUnweightedFilter = computed(
   () => stage.value.canFilterMissingWeights && (unweightedItems.value > 0 || unweightedOnly.value),
 );
@@ -76,7 +66,6 @@ watch(
   () => props.parcel.id,
   () => {
     searchQuery.value = "";
-    unconfirmedOnly.value = false;
     unweightedOnly.value = false;
     closedFolds.value = new Set();
   },
@@ -118,7 +107,6 @@ onScopeDispose(() => {
 
 function clearSearch(): void {
   searchQuery.value = "";
-  unconfirmedOnly.value = false;
   unweightedOnly.value = false;
 }
 
@@ -151,7 +139,9 @@ function openDelete(itemId: number): void {
         type="search"
         class="item-search__input"
         name="itemSearch"
-        placeholder="Название, заказчик или трек"
+        :placeholder="
+          stage.canFilterMissingWeights ? 'Название, заказчик или трек' : 'Название или заказчик'
+        "
         autocomplete="off"
         autocorrect="off"
         autocapitalize="none"
@@ -161,30 +151,16 @@ function openDelete(itemId: number): void {
       />
     </span>
     <button
-      v-if="showUnconfirmedFilter"
-      type="button"
-      id="missingTracksFilter"
-      class="item-search__filter"
-      :class="{ 'is-active': unconfirmedOnly }"
-      :aria-pressed="unconfirmedOnly"
-      :title="unconfirmedOnly ? 'Снять фильтр «Без треков»' : 'Показать товары без треков'"
-      @click="unconfirmedOnly = !unconfirmedOnly"
-    >
-      Без треков <b>{{ unconfirmedItems }}</b
-      ><span class="item-search__filter-x" aria-hidden="true">×</span>
-    </button>
-    <button
       v-if="showUnweightedFilter"
       type="button"
       id="missingWeightFilter"
-      class="item-search__filter"
-      :class="{ 'is-active': unweightedOnly }"
+      class="filter-chip"
       :aria-pressed="unweightedOnly"
       :title="unweightedOnly ? 'Снять фильтр «Без веса»' : 'Показать товары без веса'"
       @click="unweightedOnly = !unweightedOnly"
     >
-      Без веса <b>{{ unweightedItems }}</b
-      ><span class="item-search__filter-x" aria-hidden="true">×</span>
+      <span>Без веса</span>
+      <b>{{ unweightedItems }}</b>
     </button>
     <span
       id="parcelItemSearchCount"
@@ -234,9 +210,7 @@ function openDelete(itemId: number): void {
           @edit-item="(itemId) => openEdit(itemId)"
           @move-item="openMove"
           @delete-item="openDelete"
-          @add-track="(itemId) => openEdit(itemId, 'tracks')"
           @toggle-item-payment="emit('toggleItemPayment', $event)"
-          @toggle-tracks-complete="emit('toggleTracksComplete', $event)"
           @toggle-lost="emit('toggleLost', $event)"
         />
       </ParcelCustomer>
@@ -321,47 +295,7 @@ function openDelete(itemId: number): void {
     center / 12px 12px no-repeat;
   cursor: pointer;
 }
-.item-search__filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex: 0 0 auto;
-  min-block-size: 40px;
-  padding: var(--space-1-5) var(--space-2-5);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--color-paper);
-  color: var(--color-ink-soft);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.item-search__filter b {
-  color: var(--color-warning);
-  font-variant-numeric: tabular-nums;
-}
-.item-search__filter.is-active {
-  border-color: var(--color-accent-strong);
-  background: var(--color-accent-wash);
-  color: var(--color-accent-strong);
-}
-.item-search__filter.is-active b {
-  color: inherit;
-}
-.item-search__filter-x {
-  display: none;
-  place-items: center;
-  inline-size: 16px;
-  block-size: 16px;
-  margin-inline-start: 1px;
-  border-radius: var(--radius-circle);
-  font-size: 14px;
-  line-height: 1;
-}
-.item-search__filter.is-active .item-search__filter-x {
-  display: grid;
-  background: var(--color-accent-strong);
-  color: var(--color-paper);
-}
+
 .item-search__count {
   flex: 0 0 100%;
   padding-inline-start: var(--space-0-5);

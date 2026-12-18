@@ -21,9 +21,10 @@ export interface ItemStageFacts {
 export function itemStageFacts(parcelStatus: ParcelStatus): ItemStageFacts {
   if (parcelStatus === "draft" || parcelStatus === "shipped") {
     return {
-      defaultItemStep: "tracks",
+      // Tracks have their own page; the wizard opens on item facts.
+      defaultItemStep: "main",
       canAddItem: parcelStatus === "draft",
-      canFilterMissingTracks: parcelStatus === "draft",
+      canFilterMissingTracks: false,
       canFilterMissingWeights: false,
     };
   }
@@ -83,22 +84,25 @@ export function itemRowFacts(
 ): ItemRowFacts {
   const lost = item.status === "lost";
   const weightG = itemWeightG(item);
+  const receiving = parcelStatus === "received";
   return {
     ...itemStageFacts(parcelStatus),
     badge: lost ? parcelItemStatusInfo("lost") : null,
-    showTracks: parcelStatus !== "done",
-    showTrackWeights: parcelStatus === "received" && !lost,
+    // Draft/shipped tracks live on the dedicated tracks page; receiving still shows
+    // track+weight pairs because that is how goods are identified and weighed.
+    showTracks: receiving,
+    showTrackWeights: receiving && !lost,
     compactWeight:
       parcelStatus === "done" && !lost ? (weightG > 0 ? `вес ${weightG} г` : "вес не задан") : null,
     canPay: !isSelf,
-    showTracksComplete: parcelStatus === "draft" || parcelStatus === "shipped",
-    showLost: parcelStatus === "shipped" || parcelStatus === "received",
+    showTracksComplete: false,
+    showLost: parcelStatus === "shipped" || receiving,
     canEdit: parcelStatus !== "done",
     canMove: parcelStatus === "draft",
     canDelete: parcelStatus === "draft",
-    canAddTrack: parcelStatus === "draft" || parcelStatus === "shipped",
-    showNoTracksHint: parcelStatus === "draft" && item.trackNumbers.length === 0,
-    needsTrackConfirmation: parcelStatus === "draft" && (readiness.unconfirmed ?? false),
-    needsWeight: parcelStatus === "received" && (readiness.missingWeight ?? false),
+    canAddTrack: false,
+    showNoTracksHint: false,
+    needsTrackConfirmation: false,
+    needsWeight: receiving && (readiness.missingWeight ?? false),
   };
 }
