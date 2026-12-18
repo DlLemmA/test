@@ -50,7 +50,7 @@ const { mutateAsync: saveParcelBatch, isLoading: saving } = useMutation({
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
-const STEP_LABELS = ["Суммы заказа", "Товары", "Проверка"] as const;
+const STEP_LABELS = ["Данные заказа", "Товары", "Проверка"] as const;
 const STEP_IDS = ["sums", "items", "review"] as const;
 
 const step = ref(1);
@@ -212,17 +212,12 @@ function clearFieldError(event: Event): void {
   saveError.value = "";
 }
 
-function submitStep1(): void {
+async function submitStep1(): Promise<void> {
   const draft = batchTotalsDraft({
     expected: expectedRaw.value,
     cny: cnyRaw.value,
     byn: bynRaw.value,
   });
-  const expectedValid = setFieldError(
-    expectedInput.value,
-    draft.ok ? false : draft.fields.includes("expected"),
-    "Укажите количество товаров целым числом от 1",
-  );
   const cnyValid = setFieldError(
     cnyInput.value,
     draft.ok ? false : draft.fields.includes("cny"),
@@ -233,13 +228,33 @@ function submitStep1(): void {
     draft.ok ? false : draft.fields.includes("byn"),
     "Укажите сумму заказа в BYN",
   );
-  if (!draft.ok || !expectedValid || !cnyValid || !bynValid) {
+  const expectedValid = setFieldError(
+    expectedInput.value,
+    draft.ok ? false : draft.fields.includes("expected"),
+    "Укажите количество товаров целым числом от 1",
+  );
+  if (!draft.ok || !cnyValid || !bynValid || !expectedValid) {
     formError.value = draft.ok ? "Проверьте выделенные поля" : draft.message;
-    (!expectedValid ? expectedInput.value : !cnyValid ? cnyInput.value : bynInput.value)?.focus();
+    (!cnyValid ? cnyInput.value : !bynValid ? bynInput.value : expectedInput.value)?.focus();
     return;
   }
-  formError.value = "";
 
+  let selected = syncCustomer();
+  if (!selected) {
+    if (!(await combo.value?.commit())) {
+      formError.value = "Укажите заказчика для партии";
+      combo.value?.focus();
+      return;
+    }
+    selected = syncCustomer();
+  }
+  if (!selected) {
+    formError.value = "Укажите заказчика для партии";
+    combo.value?.focus();
+    return;
+  }
+
+  formError.value = "";
   expectedCount.value = draft.value.expectedCount;
   totalCNY.value = draft.value.totalCNY;
   totalBYN.value = draft.value.totalBYN;
@@ -256,22 +271,25 @@ function syncCustomer(): Customer | null {
   return combo.value?.selectedCustomer() ?? null;
 }
 
+function currentCustomer(): Customer | null {
+  const fromCombo = syncCustomer();
+  if (fromCombo) return fromCombo;
+  return customers.value.find((customer) => customer.id === selectedCustomerId.value) ?? null;
+}
+
 async function checkCustomer(): Promise<boolean> {
-  let selected = syncCustomer();
-  if (!selected) {
-    if (!(await combo.value?.commit())) {
-      formError.value = "Укажите заказчика для партии";
-      combo.value?.focus();
-      return false;
-    }
-    selected = syncCustomer();
+  const selected = currentCustomer();
+  if (selected) return true;
+  if (!(await combo.value?.commit())) {
+    formError.value = "Укажите заказчика для партии";
+    combo.value?.focus();
+    return false;
   }
-  return selected !== null;
+  return currentCustomer() !== null;
 }
 
 function appendRows(rows: ItemRow[]): void {
-  syncCustomer();
-  const customerId = combo.value?.selectedCustomer()?.id ?? selectedCustomerId.value ?? 0;
+  const customerId = currentCustomer()?.id ?? selectedCustomerId.value ?? 0;
   for (const row of rows) {
     items.value.push({
       ...row,
@@ -414,15 +432,6 @@ async function saveBatch(): Promise<void> {
         <h1>
           {{ step === 1 ? "Новая партия" : step === 2 ? "Товары партии" : "Проверка партии" }}
         </h1>
-        <p class="page-head__note">
-          {{
-            step === 1
-              ? "Суммы заказа → товары → проверка"
-              : step === 2
-                ? "Распределите сумму между товарами и заказчиками"
-                : "Последний шаг перед сохранением"
-          }}
-        </p>
       </header>
 
       <WizardSteps
@@ -437,12 +446,17 @@ async function saveBatch(): Promise<void> {
         id="stage1Form"
         ref="stage1Form"
         novalidate
-        aria-label="Суммы заказа"
+        aria-label="Данные заказа"
         @submit.prevent="submitStep1"
         @input="clearFieldError"
         @change="clearFieldError"
       >
         <p v-if="formError" class="field-error" role="alert">{{ formError }}</p>
+        <CustomerCombo
+          ref="combo"
+          :customers="customers"
+          :selected-customer-id="selectedCustomerId"
+        />
         <div class="field">
           <label for="addParcelSelect">Добавить в посылку</label>
           <div class="picker">
@@ -460,25 +474,6 @@ async function saveBatch(): Promise<void> {
             </select>
             <span class="picker__caret" aria-hidden="true" />
           </div>
-        </div>
-        <div class="field">
-          <label for="expectedItemsCount">Ожидаемое количество товаров</label>
-          <span id="expectedItemsHint" class="small muted block mb-1">
-            Сверим с количеством добавленных товаров на шаге проверки
-          </span>
-          <input
-            id="expectedItemsCount"
-            ref="expectedInput"
-            v-model="expectedRaw"
-            name="expectedItemsCount"
-            type="number"
-            inputmode="numeric"
-            min="1"
-            step="1"
-            aria-describedby="expectedItemsHint"
-            enterkeyhint="next"
-            placeholder="Например, 12"
-          />
         </div>
         <div class="field">
           <label for="sumCNY">Сумма заказа, CNY *</label>
@@ -509,8 +504,27 @@ async function saveBatch(): Promise<void> {
             min="0.01"
             step="0.01"
             required
-            enterkeyhint="done"
+            enterkeyhint="next"
             placeholder="Например, 130"
+          />
+        </div>
+        <div class="field">
+          <label for="expectedItemsCount">Ожидаемое количество товаров</label>
+          <span id="expectedItemsHint" class="small muted block mb-1">
+            Сверим с количеством добавленных товаров на шаге проверки
+          </span>
+          <input
+            id="expectedItemsCount"
+            ref="expectedInput"
+            v-model="expectedRaw"
+            name="expectedItemsCount"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            step="1"
+            aria-describedby="expectedItemsHint"
+            enterkeyhint="done"
+            placeholder="Например, 12"
           />
         </div>
         <div class="form-actions">
@@ -567,11 +581,6 @@ async function saveBatch(): Promise<void> {
         </div>
 
         <div class="batch-add">
-          <CustomerCombo
-            ref="combo"
-            :customers="customers"
-            :selected-customer-id="selectedCustomerId"
-          />
           <div class="batch-add__modes" role="group" aria-label="Режим добавления товаров">
             <button
               type="button"

@@ -4,15 +4,18 @@ Override for `design-system/pinduoduo/MASTER.md`.
 
 ## Layout
 
-- Three steps: order amounts → goods → review.
+- Three steps: order details → goods → review.
+- Step 1 collects who the batch is for and the order totals: customer first,
+  then parcel target, CNY/BYN totals, then expected item count.
 - `h1` changes per step: "Новая партия", "Товары партии", "Проверка партии".
-- Note under the title states the step's job, not the step number.
+- No explanatory note under the title; the heading and stepper carry the context.
 - `WizardSteps` sits between the header and the form.
-- The form is one vertical stack of `.field` groups inside `.section` blocks.
+- The form is one vertical stack of `.field` groups.
 
 ## Wizard steps
 
 - Steps are buttons with a numbered mono dot and a label.
+- Labels: "Данные заказа", "Товары", "Проверка".
 - Active: ink label, accent dot, white numeral.
 - Done: ink-soft label, accent outline dot.
 - Locked: 55% opacity, dashed dot, disabled.
@@ -29,6 +32,7 @@ Override for `design-system/pinduoduo/MASTER.md`.
 - Native selects and `CustomerCombo` share `.picker`; reserve 38px inline end
   padding for the caret.
 - Inline errors sit under the control (`field-error`), never in a global banner.
+- Customer is selected on step 1; step 2 uses that selection when adding goods.
 
 ## Import block
 
