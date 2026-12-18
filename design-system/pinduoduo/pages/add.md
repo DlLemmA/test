@@ -9,6 +9,10 @@ Override for `design-system/pinduoduo/MASTER.md`.
   then parcel target, CNY/BYN totals, then expected item count.
 - Step 2 puts the text input and "Add batch" action first, with the added-goods
   overview and the calculation strip below.
+- Added-goods rows are always editable: name, quantity and unit on the first
+  line, price on the second line with a visible CNY suffix and the BYN amount
+  alongside. BYN price is recalculated from the batch rate when the price
+  changes.
 - `h1` changes per step: "Новая партия", "Товары партии", "Проверка партии".
 - No explanatory note under the title; the heading and stepper carry the context.
 - `WizardSteps` sits between the header and the form.
@@ -35,6 +39,8 @@ Override for `design-system/pinduoduo/MASTER.md`.
   padding for the caret.
 - Inline errors sit under the control (`field-error`), never in a global banner.
 - Customer is selected on step 1; step 2 uses that selection when adding goods.
+- Row edits validate on blur; the review action revalidates and normalizes all
+  rows before advancing.
 
 ## Import block
 

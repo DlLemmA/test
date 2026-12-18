@@ -17,7 +17,7 @@ import { previewImport, type ItemRow } from "../model/batchImport";
 import {
   formatDateNumeric,
   ITEM_BARE_FORMS,
-  unitLabel,
+  UNIT_OPTIONS,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { parcelStatusInfo } from "@/features/parcels/kernel/presentation/ParcelStatusInfo";
 import { batchTotalsDraft } from "@/features/parcels/kernel/presentation/detailFormDrafts";
@@ -136,6 +136,14 @@ const notice = computed(() => {
     return `Разница ${cny(r.absCNY)} · ${byn(r.absBYN)} не будет добавлена к ценам товаров: проверьте суммы в обеих валютах.`;
   }
   return "Вся сумма распределена по товарам. Неучтённых BYN нет.";
+});
+const reviewCustomer = computed(() => {
+  const fromItem = items.value[0]?.customerId ?? selectedCustomerId.value;
+  const customer = customers.value.find((c) => c.id === fromItem);
+  return customerLabel({
+    name: customer?.name ?? "Без заказчика",
+    isSelf: customer?.isSelf ?? false,
+  });
 });
 
 const loadScope = new AbortController();
@@ -314,11 +322,60 @@ function removeItem(index: number): void {
   items.value.splice(index, 1);
 }
 
+function itemField(index: number, field: "name" | "price" | "qty"): Field | null {
+  return root.value?.querySelector<Field>(`[data-item-${field}="${index}"]`) ?? null;
+}
+
+function syncItemPrice(index: number): void {
+  const item = items.value[index];
+  if (!item) return;
+  item.priceBYN = Math.round(Number(item.priceCNY) * rate.value * 100) / 100;
+}
+
+function validateItemField(index: number, field: "name" | "price" | "qty"): boolean {
+  const item = items.value[index];
+  const input = itemField(index, field);
+  if (!item) return false;
+  if (field === "name") {
+    return setFieldError(input, !item.name.trim(), "Укажите название товара");
+  }
+  if (field === "qty") {
+    const quantity = Number(item.quantity);
+    return setFieldError(
+      input,
+      !Number.isInteger(quantity) || quantity < 1,
+      "Укажите количество от 1",
+    );
+  }
+  const price = Number(item.priceCNY);
+  const valid = setFieldError(input, !Number.isFinite(price) || price <= 0, "Укажите цену в CNY");
+  if (valid) syncItemPrice(index);
+  return valid;
+}
+
 function goToReview(): void {
   if (items.value.length === 0) {
     formError.value = "Добавьте хотя бы один товар в партию";
     focusNext("#csvText");
     return;
+  }
+  for (const [index, item] of items.value.entries()) {
+    item.name = item.name.trim();
+    if (!validateItemField(index, "name")) {
+      formError.value = "Проверьте выделенные поля";
+      itemField(index, "name")?.focus();
+      return;
+    }
+    if (!validateItemField(index, "qty")) {
+      formError.value = "Проверьте выделенные поля";
+      itemField(index, "qty")?.focus();
+      return;
+    }
+    if (!validateItemField(index, "price")) {
+      formError.value = "Проверьте выделенные поля";
+      itemField(index, "price")?.focus();
+      return;
+    }
   }
   formError.value = "";
   step.value = 3;
@@ -528,23 +585,53 @@ async function saveBatch(): Promise<void> {
         </div>
 
         <div id="batchItemsList" class="batch-items">
-          <template v-if="items.length">
-            <div v-for="(item, index) in items" :key="index" class="item batch-row">
-              <div class="parcel-entry__body min-w-0">
-                <div class="parcel-entry__head">
-                  <b :title="item.name">{{ item.name }}</b>
-                  <span class="item-entry__price">{{ byn(item.priceBYN) }}</span>
-                </div>
-                <div class="parcel-entry__hint">
-                  {{ item.quantity }} {{ unitLabel(item.unit) }} · {{ cny(item.priceCNY) }} ·
-                  {{
-                    customerLabel({
-                      name:
-                        customers.find((c) => c.id === item.customerId)?.name || "Без заказчика",
-                      isSelf: customers.find((c) => c.id === item.customerId)?.isSelf || false,
-                    })
-                  }}
-                </div>
+          <div v-for="(item, index) in items" :key="index" class="item batch-edit-row">
+            <div class="batch-edit-row__main">
+              <label :for="`itemName${index}`" class="sr-only">Название товара</label>
+              <input
+                :id="`itemName${index}`"
+                v-model="item.name"
+                :data-item-name="index"
+                class="batch-edit-row__name"
+                type="text"
+                required
+                autocomplete="off"
+                autocapitalize="sentences"
+                spellcheck="false"
+                enterkeyhint="next"
+                placeholder="Название"
+                @input="clearFieldError"
+                @blur="validateItemField(index, 'name')"
+              />
+              <label :for="`itemQty${index}`" class="sr-only">Количество</label>
+              <input
+                :id="`itemQty${index}`"
+                v-model.number="item.quantity"
+                :data-item-qty="index"
+                class="batch-edit-row__qty"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                step="1"
+                required
+                enterkeyhint="next"
+                aria-label="Количество"
+                @input="clearFieldError"
+                @blur="validateItemField(index, 'qty')"
+              />
+              <label :for="`itemUnit${index}`" class="sr-only">Единица</label>
+              <div class="picker batch-edit-row__unit">
+                <select
+                  :id="`itemUnit${index}`"
+                  v-model="item.unit"
+                  class="picker__control"
+                  enterkeyhint="next"
+                >
+                  <option v-for="option in UNIT_OPTIONS" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+                <span class="picker__caret" aria-hidden="true" />
               </div>
               <button
                 type="button"
@@ -556,8 +643,31 @@ async function saveBatch(): Promise<void> {
                 <AppIcon name="trash" />
               </button>
             </div>
-          </template>
-          <div v-else class="empty">Товаров пока нет. Добавьте первый выше.</div>
+            <div class="batch-edit-row__price">
+              <label :for="`itemPrice${index}`" class="sr-only">Цена в CNY</label>
+              <div class="batch-edit-row__price-field">
+                <input
+                  :id="`itemPrice${index}`"
+                  v-model.number="item.priceCNY"
+                  :data-item-price="index"
+                  class="batch-edit-row__price-input"
+                  type="number"
+                  inputmode="decimal"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  enterkeyhint="done"
+                  placeholder="50"
+                  @input="clearFieldError"
+                  @blur="validateItemField(index, 'price')"
+                  @change="syncItemPrice(index)"
+                />
+                <span class="batch-edit-row__currency">CNY</span>
+              </div>
+              <span class="batch-edit-row__total">{{ byn(item.priceBYN) }}</span>
+            </div>
+          </div>
+          <div v-if="!items.length" class="empty">Товаров пока нет. Добавьте первый выше.</div>
         </div>
 
         <div class="rate-strip" aria-label="Расчёт партии">
@@ -581,6 +691,7 @@ async function saveBatch(): Promise<void> {
       <template v-else>
         <h1 id="checkTitle" tabindex="-1" data-autofocus class="sr-only">Проверка партии</h1>
         <div class="check-list">
+          <div class="check-row"><span>Заказчик</span><b>{{ reviewCustomer }}</b></div>
           <div class="check-row">
             <span>Оплачено</span><b>{{ cny(totalCNY) }} · {{ byn(totalBYN) }}</b>
           </div>
@@ -643,6 +754,61 @@ async function saveBatch(): Promise<void> {
 .batch-items {
   margin-top: var(--space-4);
   border-top: 1px solid var(--color-line);
+}
+.batch-edit-row {
+  padding: var(--space-2-5) var(--space-0-5);
+  border-top: 1px solid var(--color-line);
+}
+.batch-edit-row:first-child {
+  border-top: 0;
+}
+.batch-edit-row__main,
+.batch-edit-row__price {
+  display: grid;
+  align-items: center;
+  gap: var(--space-2);
+}
+.batch-edit-row__main {
+  grid-template-columns: minmax(0, 1fr) 64px 64px auto;
+}
+.batch-edit-row__price {
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: var(--space-2);
+}
+.batch-edit-row__name,
+.batch-edit-row__qty,
+.batch-edit-row__price-input,
+.batch-edit-row__unit .picker__control {
+  padding-inline: var(--space-2);
+}
+.batch-edit-row__qty,
+.batch-edit-row__unit .picker__control {
+  padding-inline-end: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+.batch-edit-row__price-field {
+  position: relative;
+}
+.batch-edit-row__price-input {
+  padding-inline-end: var(--space-8);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.batch-edit-row__currency {
+  position: absolute;
+  inset-inline-end: var(--space-2);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 650;
+  pointer-events: none;
+}
+.batch-edit-row__total {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .batch-add__label {
   margin: 0 0 var(--space-1);
@@ -777,34 +943,6 @@ async function saveBatch(): Promise<void> {
   .rate-fill {
     transition: transform 180ms ease-out;
   }
-}
-.batch-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2-5);
-  padding: 11px var(--space-0-5);
-  border-top: 1px solid var(--color-line);
-  border-bottom: 0;
-}
-.batch-items > .batch-row:first-child {
-  border-top: 0;
-}
-.batch-row b {
-  font-size: 14px;
-}
-.batch-row .parcel-entry__head b {
-  overflow: visible;
-  line-height: 1.3;
-  text-overflow: clip;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.batch-row .parcel-entry__hint {
-  line-height: 1.4;
-  text-overflow: clip;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 .btn-secondary.w-full,
 .btn-primary.w-full {
