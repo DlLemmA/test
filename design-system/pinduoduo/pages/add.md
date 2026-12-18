@@ -7,6 +7,8 @@ Override for `design-system/pinduoduo/MASTER.md`.
 - Three steps: order details → goods → review.
 - Step 1 collects who the batch is for and the order totals: customer first,
   then parcel target, CNY/BYN totals, then expected item count.
+- Step 2 puts the text input and "Add batch" action first, with the added-goods
+  overview and the calculation strip below.
 - `h1` changes per step: "Новая партия", "Товары партии", "Проверка партии".
 - No explanatory note under the title; the heading and stepper carry the context.
 - `WizardSteps` sits between the header and the form.
@@ -36,10 +38,11 @@ Override for `design-system/pinduoduo/MASTER.md`.
 
 ## Import block
 
-- CSV import is optional and collapsed behind the mode switch.
+- Step 2 adds goods by pasted lines only (no file upload, no per-field UI mode).
+  Input sits above the added-goods list.
 - Preview rows show parsed name, price and a 12px success/error note in the
   second column.
-- File input row wraps on narrow screens; buttons stay 44px tall.
+- The "Add batch" action validates the text and appends parsed rows to the list.
 
 ## Review step
 

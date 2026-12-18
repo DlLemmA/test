@@ -13,17 +13,14 @@ import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import WizardSteps from "@/features/shared/ui/WizardSteps.vue";
 import type { WizardStep } from "@/features/shared/ui/wizardSteps";
 import CustomerCombo from "@/features/customers/ui/CustomerCombo.vue";
-import { fromSelect, previewImport, type ItemRow, type ItemUiDraft } from "../model/batchImport";
+import { previewImport, type ItemRow } from "../model/batchImport";
 import {
   formatDateNumeric,
   ITEM_BARE_FORMS,
   unitLabel,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { parcelStatusInfo } from "@/features/parcels/kernel/presentation/ParcelStatusInfo";
-import {
-  batchTotalsDraft,
-  batchUiItemDraft,
-} from "@/features/parcels/kernel/presentation/detailFormDrafts";
+import { batchTotalsDraft } from "@/features/parcels/kernel/presentation/detailFormDrafts";
 import { parcelAddDeps } from "../ParcelAddDeps";
 
 const deps = parcelAddDeps();
@@ -68,10 +65,7 @@ const totalCNY = ref(0);
 const totalBYN = ref(0);
 const items = ref<BatchItemInput[]>([]);
 const selectedCustomerId = ref<number | null>(null);
-const csvMode = ref<"plain" | "ui">("plain");
 const csvText = ref("");
-const csvFileName = ref("");
-const csvUiDraft = ref<ItemUiDraft>({ name: "", priceCNY: "", quantity: "1", unit: "pcs" });
 const csvPreview = computed(() => (csvText.value.trim() ? previewImport(csvText.value) : null));
 const formError = ref("");
 const saveError = ref("");
@@ -79,15 +73,10 @@ const saveErrorEl = useTemplateRef<HTMLDivElement>("saveErrorEl");
 
 const root = useTemplateRef<HTMLElement>("root");
 const stage1Form = useTemplateRef<HTMLFormElement>("stage1Form");
-const uiForm = useTemplateRef<HTMLFormElement>("uiForm");
 const cnyInput = useTemplateRef<HTMLInputElement>("cnyInput");
 const bynInput = useTemplateRef<HTMLInputElement>("bynInput");
 const expectedInput = useTemplateRef<HTMLInputElement>("expectedInput");
 const csvTextArea = useTemplateRef<HTMLTextAreaElement>("csvTextArea");
-const uiNameInput = useTemplateRef<HTMLInputElement>("uiNameInput");
-const uiPriceInput = useTemplateRef<HTMLInputElement>("uiPriceInput");
-const uiQtyInput = useTemplateRef<HTMLInputElement>("uiQtyInput");
-const csvFileInput = useTemplateRef<HTMLInputElement>("csvFileInput");
 const combo = useTemplateRef<InstanceType<typeof CustomerCombo>>("combo");
 
 let initialized = false;
@@ -299,26 +288,12 @@ function appendRows(rows: ItemRow[]): void {
   }
 }
 
-async function onCsvFileChange(event: Event): Promise<void> {
-  const file = (event.target as HTMLInputElement).files?.[0];
-  if (!file) return;
-  try {
-    csvText.value = await file.text();
-    csvFileName.value = file.name;
-    clearFieldError({ target: csvTextArea.value } as unknown as Event);
-    toastState.add({ message: `Файл выбран: ${file.name}`, type: "success" });
-  } catch {
-    formError.value = "Не удалось прочитать файл. Попробуйте выбрать его ещё раз.";
-    csvTextArea.value?.focus();
-  }
-}
-
 async function addPlainBatch(): Promise<void> {
   // iOS only opens the keyboard inside the tap gesture, before any await.
   csvTextArea.value?.focus();
   if (!(await checkCustomer())) return;
   if (!csvText.value.trim()) {
-    formError.value = "Вставьте строки или выберите файл";
+    formError.value = "Вставьте строки для импорта";
     csvTextArea.value?.focus();
     return;
   }
@@ -331,48 +306,8 @@ async function addPlainBatch(): Promise<void> {
   }
   appendRows(preview.rows);
   csvText.value = "";
-  csvFileName.value = "";
   toastState.add({ message: `Добавлено в партию: ${preview.rows.length}`, type: "success" });
   focusNext("[data-autofocus]");
-}
-
-async function submitUiItem(): Promise<void> {
-  uiNameInput.value?.focus();
-  if (!(await checkCustomer())) return;
-  const draft = batchUiItemDraft(csvUiDraft.value);
-  const nameValid = setFieldError(
-    uiNameInput.value,
-    draft.ok ? false : draft.fields.includes("name"),
-    "Укажите название товара",
-  );
-  const priceValid = setFieldError(
-    uiPriceInput.value,
-    draft.ok ? false : draft.fields.includes("priceCNY"),
-    "Укажите цену в CNY",
-  );
-  const qtyValid = setFieldError(
-    uiQtyInput.value,
-    draft.ok ? false : draft.fields.includes("quantity"),
-    "Укажите количество от 1",
-  );
-  if (!draft.ok || !nameValid || !priceValid || !qtyValid) {
-    formError.value = draft.ok ? "Проверьте выделенные поля" : draft.message;
-    (!nameValid ? uiNameInput.value : !priceValid ? uiPriceInput.value : uiQtyInput.value)?.focus();
-    return;
-  }
-  formError.value = "";
-
-  const unit = fromSelect(csvUiDraft.value.unit);
-  appendRows([{ ...draft.value, unit }]);
-  csvUiDraft.value = { name: "", priceCNY: "", quantity: "1", unit };
-  toastState.add({ message: "Добавлено в партию: 1", type: "success" });
-  focusNext("[data-csv-ui-name]");
-}
-
-function switchMode(mode: "plain" | "ui"): void {
-  if (csvMode.value === mode) return;
-  csvMode.value = mode;
-  focusNext(mode === "ui" ? "[data-csv-ui-name]" : "#csvText");
 }
 
 function removeItem(index: number): void {
@@ -382,7 +317,7 @@ function removeItem(index: number): void {
 function goToReview(): void {
   if (items.value.length === 0) {
     formError.value = "Добавьте хотя бы один товар в партию";
-    focusNext(csvMode.value === "ui" ? "[data-csv-ui-name]" : "#csvText");
+    focusNext("#csvText");
     return;
   }
   formError.value = "";
@@ -535,17 +470,62 @@ async function saveBatch(): Promise<void> {
       </form>
 
       <template v-else-if="step === 2">
-        <div class="rate-strip" aria-label="Расчёт партии">
-          <div><span>Курс</span><b>1 CNY = {{ rate.toFixed(4) }}</b></div>
-          <div><span>Цель</span><b>{{ cny(totalCNY) }}</b></div>
-          <div><span>Добавлено</span><b>{{ cny(currentCNY) }}</b></div>
-          <div><span>Остаток</span><b>{{ cny(remaining) }}</b></div>
-          <div class="rate-track" aria-hidden="true">
-            <div class="rate-fill" :style="rateFillStyle" />
+        <p v-if="formError" class="field-error" role="alert">{{ formError }}</p>
+
+        <div class="batch-add">
+          <div class="batch-add__group">
+            <p class="batch-add__label">Добавить строки</p>
+            <p class="small muted">
+              Формат строки: название, количество, единица (шт/уп/пар), цена CNY. Например: «Носки 1
+              шт 22,35».
+            </p>
+            <label for="csvText">Строки товаров</label>
+            <textarea
+              id="csvText"
+              ref="csvTextArea"
+              v-model="csvText"
+              rows="5"
+              data-autofocus
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="enter"
+              placeholder="Носки 1 шт 22,35&#10;Кроссовки беговые 2 уп 45.50"
+            />
+            <div v-if="csvPreview" class="import-preview" aria-live="polite">
+              <p class="import-preview__title">Проверка строк</p>
+              <ol class="import-preview__lines">
+                <li
+                  v-for="line in csvPreview.lines"
+                  :key="line.number"
+                  class="import-preview__line"
+                  :class="{ 'is-error': Boolean(line.error) }"
+                  :data-line="line.number"
+                >
+                  <span class="import-preview__num">{{ line.number }}</span>
+                  <span class="import-preview__raw">{{ line.raw }}</span>
+                  <span v-if="line.error" class="import-preview__error">
+                    Строка {{ line.number }}: {{ line.error }}
+                  </span>
+                  <span v-else-if="line.row" class="import-preview__ok">
+                    {{ line.row.name }} · {{ line.row.quantity }} × {{ cny(line.row.priceCNY) }}
+                  </span>
+                </li>
+              </ol>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button
+              type="button"
+              class="btn-secondary w-full"
+              id="addBatchBtn"
+              @click="addPlainBatch"
+            >
+              <AppIcon name="plus" /> Добавить партию
+            </button>
           </div>
         </div>
-        <p class="small muted">{{ byn(currentBYN) }} из {{ byn(totalBYN) }}</p>
-        <p v-if="formError" class="field-error" role="alert">{{ formError }}</p>
 
         <div id="batchItemsList" class="batch-items">
           <template v-if="items.length">
@@ -577,198 +557,19 @@ async function saveBatch(): Promise<void> {
               </button>
             </div>
           </template>
-          <div v-else class="empty">Товаров пока нет. Добавьте первый ниже.</div>
+          <div v-else class="empty">Товаров пока нет. Добавьте первый выше.</div>
         </div>
 
-        <div class="batch-add">
-          <div class="batch-add__modes" role="group" aria-label="Режим добавления товаров">
-            <button
-              type="button"
-              class="batch-add__mode"
-              data-batch-mode="plain"
-              :aria-pressed="csvMode === 'plain'"
-              @click="switchMode('plain')"
-            >
-              Строки
-            </button>
-            <button
-              type="button"
-              class="batch-add__mode"
-              data-batch-mode="ui"
-              :aria-pressed="csvMode === 'ui'"
-              @click="switchMode('ui')"
-            >
-              UI
-            </button>
+        <div class="rate-strip" aria-label="Расчёт партии">
+          <div><span>Курс</span><b>1 CNY = {{ rate.toFixed(4) }}</b></div>
+          <div><span>Цель</span><b>{{ cny(totalCNY) }}</b></div>
+          <div><span>Добавлено</span><b>{{ cny(currentCNY) }}</b></div>
+          <div><span>Остаток</span><b>{{ cny(remaining) }}</b></div>
+          <div class="rate-track" aria-hidden="true">
+            <div class="rate-fill" :style="rateFillStyle" />
           </div>
-
-          <template v-if="csvMode === 'plain'">
-            <div class="batch-add__group">
-              <p class="batch-add__label">Строки или файл .csv/.txt</p>
-              <p class="small muted">
-                Формат строки: название, количество, единица (шт/уп/пар), цена CNY. Например: «Носки
-                1 шт 22,35».
-              </p>
-              <div class="csv-file-row">
-                <input
-                  id="csvFile"
-                  ref="csvFileInput"
-                  class="sr-only"
-                  type="file"
-                  accept=".csv,.txt,text/csv,text/plain"
-                  tabindex="-1"
-                  aria-label="Файл со строками"
-                  @change="onCsvFileChange"
-                />
-                <button
-                  type="button"
-                  class="btn-secondary"
-                  id="chooseCsvFile"
-                  @click="csvFileInput?.click()"
-                >
-                  <AppIcon name="sheet" /> Выбрать файл
-                </button>
-                <span id="csvFileName" class="small muted" aria-live="polite">
-                  {{ csvFileName || "Файл не выбран" }}
-                </span>
-              </div>
-              <label for="csvText">Вставьте строки</label>
-              <textarea
-                id="csvText"
-                ref="csvTextArea"
-                v-model="csvText"
-                rows="5"
-                data-autofocus
-                autocomplete="off"
-                autocapitalize="none"
-                autocorrect="off"
-                spellcheck="false"
-                enterkeyhint="enter"
-                placeholder="Носки 1 шт 22,35&#10;Кроссовки беговые 2 уп 45.50"
-              />
-              <div v-if="csvPreview" class="import-preview" aria-live="polite">
-                <p class="import-preview__title">Проверка строк</p>
-                <ol class="import-preview__lines">
-                  <li
-                    v-for="line in csvPreview.lines"
-                    :key="line.number"
-                    class="import-preview__line"
-                    :class="{ 'is-error': Boolean(line.error) }"
-                    :data-line="line.number"
-                  >
-                    <span class="import-preview__num">{{ line.number }}</span>
-                    <span class="import-preview__raw">{{ line.raw }}</span>
-                    <span v-if="line.error" class="import-preview__error">
-                      Строка {{ line.number }}: {{ line.error }}
-                    </span>
-                    <span v-else-if="line.row" class="import-preview__ok">
-                      {{ line.row.name }} · {{ line.row.quantity }} ×
-                      {{ cny(line.row.priceCNY) }}
-                    </span>
-                  </li>
-                </ol>
-              </div>
-            </div>
-            <div class="form-actions">
-              <button
-                type="button"
-                class="btn-secondary w-full"
-                id="addBatchBtn"
-                @click="addPlainBatch"
-              >
-                <AppIcon name="plus" /> Добавить партию
-              </button>
-            </div>
-          </template>
-
-          <template v-else>
-            <div class="batch-add__group">
-              <p class="batch-add__label">По полям</p>
-              <p class="small muted">Заполните поля — товар сразу попадёт в партию.</p>
-              <form
-                id="csvUiForm"
-                ref="uiForm"
-                class="csv-ui-form"
-                novalidate
-                @submit.prevent="submitUiItem"
-                @input="clearFieldError"
-                @change="clearFieldError"
-              >
-                <p v-if="formError" class="field-error" role="alert">{{ formError }}</p>
-                <div class="field">
-                  <label for="csvUiName">Название *</label>
-                  <input
-                    id="csvUiName"
-                    ref="uiNameInput"
-                    v-model="csvUiDraft.name"
-                    data-csv-ui-name
-                    data-autofocus
-                    type="text"
-                    required
-                    autocomplete="off"
-                    autocorrect="off"
-                    autocapitalize="sentences"
-                    spellcheck="false"
-                    enterkeyhint="next"
-                    placeholder="Например, Носки спортивные"
-                  />
-                </div>
-                <div class="field">
-                  <label for="csvUiPrice">Цена, CNY *</label>
-                  <input
-                    id="csvUiPrice"
-                    ref="uiPriceInput"
-                    v-model="csvUiDraft.priceCNY"
-                    type="number"
-                    inputmode="decimal"
-                    min="0.01"
-                    step="0.01"
-                    required
-                    enterkeyhint="next"
-                    placeholder="Например, 25.50"
-                  />
-                </div>
-                <div class="batch-grid">
-                  <div class="field">
-                    <label for="csvUiQty">Количество *</label>
-                    <input
-                      id="csvUiQty"
-                      ref="uiQtyInput"
-                      v-model="csvUiDraft.quantity"
-                      type="number"
-                      inputmode="numeric"
-                      min="1"
-                      step="1"
-                      required
-                      enterkeyhint="next"
-                    />
-                  </div>
-                  <div class="field">
-                    <label for="csvUiUnit">Единица</label>
-                    <div class="picker">
-                      <select
-                        id="csvUiUnit"
-                        v-model="csvUiDraft.unit"
-                        class="picker__control"
-                        enterkeyhint="done"
-                      >
-                        <option value="pcs">шт</option>
-                        <option value="packs">уп</option>
-                        <option value="pairs">пар</option>
-                      </select>
-                      <span class="picker__caret" aria-hidden="true" />
-                    </div>
-                  </div>
-                </div>
-                <div class="form-actions">
-                  <button type="submit" class="btn-secondary w-full">
-                    <AppIcon name="plus" /> Добавить в партию
-                  </button>
-                </div>
-              </form>
-            </div>
-          </template>
         </div>
+        <p class="small muted">{{ byn(currentBYN) }} из {{ byn(totalBYN) }}</p>
 
         <div class="form-actions form-actions--final">
           <button type="button" class="btn-primary w-full" id="checkStepBtn" @click="goToReview">
@@ -836,36 +637,11 @@ async function saveBatch(): Promise<void> {
   margin-top: var(--space-3);
 }
 .batch-add {
-  margin-top: var(--space-3-5);
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-line);
 }
-.batch-add__modes {
-  display: flex;
-  gap: var(--space-4);
-  margin: var(--space-2) 0 var(--space-1);
-  border-bottom: 1px solid var(--color-line);
-}
-.batch-add__mode {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 var(--space-0-5) var(--space-2);
-  border: 0;
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--color-muted);
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 650;
-}
-.batch-add__mode[aria-pressed="true"] {
-  border-bottom-color: var(--color-accent);
-  color: var(--color-accent-strong);
-}
-.batch-add__group + .batch-add__group {
-  margin-top: var(--space-3-5);
-  padding-top: var(--space-3-5);
+.batch-items {
+  margin-top: var(--space-4);
   border-top: 1px solid var(--color-line);
 }
 .batch-add__label {
@@ -873,16 +649,6 @@ async function saveBatch(): Promise<void> {
   color: var(--color-ink);
   font-size: 14px;
   font-weight: 650;
-}
-.csv-file-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  flex-wrap: wrap;
-  margin: var(--space-2-5) 0;
-}
-.csv-file-row .btn-secondary {
-  min-height: 44px;
 }
 .import-preview {
   margin-top: var(--space-2-5);
@@ -932,10 +698,6 @@ async function saveBatch(): Promise<void> {
 .import-preview__error {
   color: var(--color-negative);
 }
-.csv-ui-form {
-  padding-top: var(--space-2-5);
-  border-top: 1px solid var(--color-line);
-}
 .batch-add textarea {
   min-height: 96px;
   font-size: 16px;
@@ -972,19 +734,11 @@ async function saveBatch(): Promise<void> {
 .check-notice.is-ok {
   border-left-color: var(--color-positive);
 }
-.batch-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2-5);
-  margin-top: var(--space-3);
-}
-.batch-grid .field + .field {
-  margin-top: 0;
-}
 .rate-strip {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-4);
   padding: 11px 0;
   border-top: 1px solid var(--color-line);
   border-bottom: 1px solid var(--color-line);
@@ -1033,7 +787,7 @@ async function saveBatch(): Promise<void> {
   border-top: 1px solid var(--color-line);
   border-bottom: 0;
 }
-.batch-row:first-of-type {
+.batch-items > .batch-row:first-child {
   border-top: 0;
 }
 .batch-row b {

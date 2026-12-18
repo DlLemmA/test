@@ -52,5 +52,5 @@ defineExpose({ commit, focus, selectedCustomer, snapshot });
 </script>
 
 <template>
-  <div ref="host" />
+  <div ref="host" class="contents" />
 </template>
