@@ -26,12 +26,23 @@ class Parcels implements ParcelRepository {
   async findById(id: number): Promise<Parcel | null> {
     return this.data.parcels.get(id) ?? null;
   }
+  async findByIds(ids: readonly number[]): Promise<Parcel[]> {
+    const set = new Set(ids);
+    return [...this.data.parcels.values()].filter((parcel) => set.has(parcel.id));
+  }
 }
 
 class Items implements ParcelItemRepository {
   constructor(private readonly data: SharedData) {}
   async findByParcelId(parcelId: number): Promise<ParcelItem[]> {
     return [...this.data.items.values()].filter((item) => item.parcelId === parcelId);
+  }
+  async findByParcelIds(parcelIds: readonly number[]): Promise<ParcelItem[]> {
+    const set = new Set(parcelIds);
+    return [...this.data.items.values()].filter((item) => set.has(item.parcelId));
+  }
+  async findByCustomerId(customerId: number): Promise<ParcelItem[]> {
+    return [...this.data.items.values()].filter((item) => item.customerId === customerId);
   }
   async findAll(): Promise<ParcelItem[]> {
     return [...this.data.items.values()];

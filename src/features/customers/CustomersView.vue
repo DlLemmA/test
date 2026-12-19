@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, shallowRef } from "vue";
+import { computed, shallowRef } from "vue";
 import type { AsyncPhase } from "@/features/shared/types";
 import { RouterLink } from "vue-router";
 import { toastState } from "@/core/state";
@@ -8,8 +8,7 @@ import {
   ITEM_BARE_FORMS,
   PARCEL_FORMS,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
-import { getCustomerStatements } from "@/features/statements/service";
-import type { CustomerStatement } from "@/features/statements/service";
+import type { CustomerListFact } from "@/features/statements/service";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
@@ -22,12 +21,12 @@ import {
 import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
 import { filterCustomerStatements } from "./ui/customerListFilter";
 
-const { data, status, refresh } = useCustomersQuery();
+const { data, status, asyncStatus, refresh } = useCustomersQuery();
 const statements = computed(() => data.value ?? []);
 const phase = computed<AsyncPhase>(() =>
   status.value === "pending" ? "loading" : status.value === "error" ? "error" : "ready",
 );
-const refreshing = shallowRef(false);
+const refreshing = computed(() => asyncStatus.value === "loading" && statements.value.length > 0);
 const formTarget = shallowRef<number | "new" | null>(null);
 const query = shallowRef("");
 
@@ -42,15 +41,12 @@ const formCustomer = computed(
   () => statements.value.find((statement) => statement.customer.id === formTarget.value)?.customer,
 );
 
-onMounted(() => void refresh());
-
-async function onSaved(): Promise<void> {
+function onSaved(): void {
   formTarget.value = null;
-  await refresh();
   toastState.add({ message: "Заказчик сохранён", type: "success" });
 }
 
-function balanceAmount(statement: CustomerStatement): string {
+function balanceAmount(statement: CustomerListFact): string {
   const { balance } = statement;
   return balance.remaining > 0 ? `долг ${byn(balance.remaining)}` : `оплачено ${byn(balance.paid)}`;
 }

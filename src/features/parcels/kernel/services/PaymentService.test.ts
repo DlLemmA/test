@@ -19,6 +19,11 @@ class InMemoryPayments implements PaymentRepository {
     return this.filter((p) => p.parcelId === parcelId && p.customerId === customerId);
   }
 
+  async findByParcelIds(parcelIds: readonly number[]): Promise<Payment[]> {
+    const set = new Set(parcelIds);
+    return this.filter((p) => set.has(p.parcelId));
+  }
+
   async findByCustomer(customerId: number): Promise<Payment[]> {
     return this.filter((p) => p.customerId === customerId);
   }

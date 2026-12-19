@@ -1,10 +1,9 @@
 // ============================================
-// Parcel index filtering — pure facts derived from the same statements the
-// detail screens use. The list view owns only the reactive query and chip state.
+// Parcel index filtering — pure facts derived from the list read model.
+// The list view owns only the reactive query and chip state.
 // ============================================
 
-import type { Parcel } from "@/features/parcels/kernel/domain/Parcel";
-import type { ParcelStatement } from "@/features/statements/service";
+import type { ParcelListFact } from "@/features/statements/service";
 
 export const PARCEL_FILTERS = [
   { id: "all", label: "Все" },
@@ -16,23 +15,10 @@ export const PARCEL_FILTERS = [
 
 export type ParcelFilter = (typeof PARCEL_FILTERS)[number]["id"];
 
-export interface ParcelListRow {
-  parcel: Parcel;
-  tracks: string[];
-  customerNames: string[];
-  /** What every customer still owes in this parcel. */
-  remaining: number;
-}
+export type ParcelListRow = ParcelListFact;
 
-export function toParcelListRows(statements: ParcelStatement[]): ParcelListRow[] {
-  return statements.map((statement) => ({
-    parcel: statement.parcel,
-    tracks: statement.items.flatMap((item) => item.trackNumbers),
-    customerNames: statement.customers
-      .filter((customer) => statement.items.some((item) => item.customerId === customer.id))
-      .map((customer) => customer.name),
-    remaining: statement.balance.totals.remaining,
-  }));
+export function toParcelListRows(facts: ParcelListFact[]): ParcelListRow[] {
+  return facts;
 }
 
 function matchesFilter(row: ParcelListRow, filter: ParcelFilter): boolean {

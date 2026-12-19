@@ -99,10 +99,6 @@ export function useCustomerDetail(
     refreshing.value = false;
   }
 
-  function retryFeedback(): void {
-    feedback.retry?.();
-  }
-
   const payment = useCustomerPaymentToggles({
     screen: () => screen.facts,
     deps: deps.payment,
@@ -111,14 +107,15 @@ export function useCustomerDetail(
       feedback.retry = retry;
     },
     clearFeedback,
+    // Payment change affects this customer's detail and parcel/list balances.
     refresh: async () => {
       await Promise.all([
-        queryCache.invalidateQueries({ key: customerKeys.root }),
-        queryCache.invalidateQueries({ key: parcelKeys.root }),
+        queryCache.invalidateQueries({ key: parcelKeys.all }),
+        queryCache.invalidateQueries({ key: customerKeys.list() }),
       ]);
       await load();
     },
-    reload: () => void reload(),
+    reload,
   });
 
   return {
@@ -127,8 +124,8 @@ export function useCustomerDetail(
     missing,
     screen,
     refresh,
-    reload: () => void reload(),
-    retryFeedback,
+    reload,
+    retryFeedback: () => feedback.retry?.(),
     ...payment,
   };
 }

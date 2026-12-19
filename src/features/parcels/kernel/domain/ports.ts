@@ -10,10 +10,13 @@ import type { Payment } from "./Payment";
 export interface ParcelRepository {
   findAll(): Promise<Parcel[]>;
   findById(id: number): Promise<Parcel | null>;
+  findByIds(ids: readonly number[]): Promise<Parcel[]>;
 }
 
 export interface ParcelItemRepository {
   findByParcelId(parcelId: number): Promise<ParcelItem[]>;
+  findByParcelIds(parcelIds: readonly number[]): Promise<ParcelItem[]>;
+  findByCustomerId(customerId: number): Promise<ParcelItem[]>;
   findAll(): Promise<ParcelItem[]>;
   findById(id: number): Promise<ParcelItem | null>;
 }
@@ -21,6 +24,7 @@ export interface ParcelItemRepository {
 export interface PaymentRepository {
   findAll(): Promise<Payment[]>;
   findByParcelId(parcelId: number): Promise<Payment[]>;
+  findByParcelIds(parcelIds: readonly number[]): Promise<Payment[]>;
   findByParcelAndCustomer(parcelId: number, customerId: number): Promise<Payment[]>;
   findByCustomer(customerId: number): Promise<Payment[]>;
   save(payment: Payment): Promise<Payment>;

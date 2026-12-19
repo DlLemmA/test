@@ -82,6 +82,27 @@ export class SupabaseParcelRepository implements ParcelRepository {
     if (error) await throwWriteError(error);
     return data ? Parcel.fromPersistence(fromCloudParcel(data as CloudParcelRow)) : null;
   }
+
+  async findByIds(ids: readonly number[]): Promise<Parcel[]> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return [];
+    if (isTestSession()) {
+      const set = new Set(unique);
+      return getTestSnapshot()
+        .parcels.filter((candidate) => set.has(candidate.id))
+        .map(Parcel.fromPersistence);
+    }
+    const { data, error } = await getSupabaseClient()
+      .from("parcels")
+      .select("*")
+      .in("id", unique)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
+    if (error) await throwWriteError(error);
+    return (data ?? []).map((row) =>
+      Parcel.fromPersistence(fromCloudParcel(row as CloudParcelRow)),
+    );
+  }
 }
 
 export class SupabaseParcelItemRepository implements ParcelItemRepository {
@@ -95,6 +116,43 @@ export class SupabaseParcelItemRepository implements ParcelItemRepository {
       .from("parcel_items")
       .select("*")
       .eq("parcel_id", parcelId)
+      .order("id");
+    if (error) await throwWriteError(error);
+    return (data ?? []).map((row) =>
+      ParcelItem.fromPersistence(fromCloudParcelItem(row as CloudParcelItemRow)),
+    );
+  }
+
+  async findByParcelIds(parcelIds: readonly number[]): Promise<ParcelItem[]> {
+    const unique = [...new Set(parcelIds)];
+    if (unique.length === 0) return [];
+    if (isTestSession()) {
+      const set = new Set(unique);
+      return getTestSnapshot()
+        .parcelItems.filter((row) => set.has(row.parcelId))
+        .map(ParcelItem.fromPersistence);
+    }
+    const { data, error } = await getSupabaseClient()
+      .from("parcel_items")
+      .select("*")
+      .in("parcel_id", unique)
+      .order("id");
+    if (error) await throwWriteError(error);
+    return (data ?? []).map((row) =>
+      ParcelItem.fromPersistence(fromCloudParcelItem(row as CloudParcelItemRow)),
+    );
+  }
+
+  async findByCustomerId(customerId: number): Promise<ParcelItem[]> {
+    if (isTestSession()) {
+      return getTestSnapshot()
+        .parcelItems.filter((row) => row.customerId === customerId)
+        .map(ParcelItem.fromPersistence);
+    }
+    const { data, error } = await getSupabaseClient()
+      .from("parcel_items")
+      .select("*")
+      .eq("customer_id", customerId)
       .order("id");
     if (error) await throwWriteError(error);
     return (data ?? []).map((row) =>
@@ -152,6 +210,26 @@ export class SupabasePaymentRepository implements PaymentRepository {
       .from("payments")
       .select("*")
       .eq("parcel_id", parcelId)
+      .order("id");
+    if (error) await throwWriteError(error);
+    return (data ?? []).map((row) =>
+      Payment.fromPersistence(fromCloudPayment(row as CloudPaymentRow)),
+    );
+  }
+
+  async findByParcelIds(parcelIds: readonly number[]): Promise<Payment[]> {
+    const unique = [...new Set(parcelIds)];
+    if (unique.length === 0) return [];
+    if (isTestSession()) {
+      const set = new Set(unique);
+      return getTestSnapshot()
+        .payments.filter((row) => set.has(row.parcelId))
+        .map(Payment.fromPersistence);
+    }
+    const { data, error } = await getSupabaseClient()
+      .from("payments")
+      .select("*")
+      .in("parcel_id", unique)
       .order("id");
     if (error) await throwWriteError(error);
     return (data ?? []).map((row) =>

@@ -1,14 +1,14 @@
 // ============================================
-// Customer index search — one pure fact derived from the statements the list
-// already loaded. The view owns only the reactive query.
+// Customer index search — one pure fact derived from the list read model.
+// The view owns only the reactive query.
 // ============================================
 
-import type { CustomerStatement } from "@/features/statements/service";
+import type { CustomerListFact } from "@/features/statements/service";
 
 export function filterCustomerStatements(
-  statements: CustomerStatement[],
+  statements: CustomerListFact[],
   query: string,
-): CustomerStatement[] {
+): CustomerListFact[] {
   const needle = query.trim().toLocaleLowerCase("ru-RU");
   if (!needle) return statements;
   return statements.filter((statement) =>

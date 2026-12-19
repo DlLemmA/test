@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, shallowRef } from "vue";
+import { computed, shallowRef } from "vue";
 import type { AsyncPhase } from "@/features/shared/types";
 import { useRouter } from "vue-router";
 import { useMutation, useQueryCache } from "@pinia/colada";
@@ -26,21 +26,21 @@ const parcelDeps = parcelListDeps();
 const uiStore = useUiStore();
 const queryCache = useQueryCache();
 
-const { data, status, refresh } = useParcelListQuery();
+const { data, status, asyncStatus, refresh } = useParcelListQuery();
 const rows = computed<ParcelListRow[]>(() => data.value ?? []);
 const phase = computed<AsyncPhase>(() =>
   status.value === "pending" ? "loading" : status.value === "error" ? "error" : "ready",
 );
-const refreshing = shallowRef(false);
+const refreshing = computed(() => asyncStatus.value === "loading" && rows.value.length > 0);
 const deleteTarget = shallowRef<number | null>(null);
 const query = shallowRef("");
 const filter = shallowRef<ParcelFilter>("all");
 
 const { mutateAsync: deleteParcel } = useMutation({
   mutation: (id: number) => parcelCommands.deleteParcel(id),
-  onSuccess: async (_data, id) => {
+  onSuccess: (_data, id) => {
     if (uiStore.currentParcelId === id) uiStore.setCurrentParcelId(null);
-    await queryCache.invalidateQueries({ key: ["parcels"] });
+    return queryCache.invalidateQueries({ key: parcelKeys.list() });
   },
 });
 
@@ -60,8 +60,6 @@ const deleteOpen = computed({
     if (!open) deleteTarget.value = null;
   },
 });
-
-onMounted(() => void refresh());
 
 function addParcel(): void {
   // The batch wizard creates the parcel and its items in one write; creating an
@@ -83,7 +81,6 @@ function retryDelete(id: number): void {
   void deleteParcel(id)
     .then(() => {
       toastState.add({ message: "Посылка удалена", type: "success" });
-      void refresh();
     })
     .catch((error: unknown) => console.error(error));
 }
@@ -95,7 +92,6 @@ async function confirmDelete(): Promise<void> {
   try {
     await deleteParcel(id);
     toastState.add({ message: "Посылка удалена", type: "success" });
-    await refresh();
   } catch (error) {
     toastState.add({
       message: "Не удалось удалить посылку",

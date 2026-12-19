@@ -38,6 +38,24 @@ export class SupabaseCustomerRepository implements CustomerRepository {
     if (error) await throwWriteError(error);
     return data ? Customer.fromPersistence(fromCloudCustomer(data)) : null;
   }
+
+  async findByIds(ids: readonly number[]): Promise<Customer[]> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return [];
+    if (isTestSession()) {
+      const set = new Set(unique);
+      return getTestSnapshot()
+        .customers.filter((candidate) => set.has(candidate.id))
+        .map(Customer.fromPersistence);
+    }
+    const { data, error } = await getSupabaseClient()
+      .from("customers")
+      .select("*")
+      .in("id", unique)
+      .order("id");
+    if (error) await throwWriteError(error);
+    return (data ?? []).map((row) => Customer.fromPersistence(fromCloudCustomer(row)));
+  }
 }
 
 export class SupabaseCustomerWriteStore implements CustomerWriteStore {

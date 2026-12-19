@@ -18,6 +18,11 @@ class Store implements CustomerRepository, CustomerWriteStore {
     return this.customers.get(id) ?? null;
   }
 
+  async findByIds(ids: readonly number[]): Promise<Customer[]> {
+    const set = new Set(ids);
+    return [...this.customers.values()].filter((customer) => set.has(customer.id));
+  }
+
   async save(customer: Customer): Promise<Customer> {
     const id = customer.id || this.nextId++;
     const saved = Customer.fromPersistence({ ...customer.toPersistence(), id });

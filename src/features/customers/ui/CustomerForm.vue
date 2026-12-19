@@ -18,16 +18,11 @@ const nameInput = useTemplateRef<HTMLInputElement>("nameInput");
 const errorEl = useTemplateRef<HTMLDivElement>("errorEl");
 
 const { mutateAsync: saveCustomer, isLoading: saving } = useMutation({
-  mutation: async (input: { name: string; isSelf: boolean }) => {
-    if (props.isNew) {
-      return customerService.createCustomer(input);
-    }
-    if (!props.customer) throw new Error("Заказчик не выбран");
-    return customerService.updateCustomer(props.customer.id, input);
-  },
-  onSuccess: async () => {
-    await queryCache.invalidateQueries({ key: ["customers"] });
-  },
+  mutation: (input: { name: string; isSelf: boolean }) =>
+    props.isNew
+      ? customerService.createCustomer(input)
+      : customerService.updateCustomer(props.customer!.id, input),
+  onSuccess: () => queryCache.invalidateQueries({ key: customerKeys.list() }),
 });
 
 // One component instance serves "add" and every "edit", so its draft has to

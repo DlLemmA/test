@@ -40,7 +40,7 @@ export function invalidateWorkspaceQueries(): void {
   if (!getActivePinia()) return;
   const queryCache = useQueryCache();
   void Promise.all([
-    queryCache.invalidateQueries({ key: customerKeys.root }),
-    queryCache.invalidateQueries({ key: parcelKeys.root }),
+    queryCache.invalidateQueries({ key: customerKeys.all }),
+    queryCache.invalidateQueries({ key: parcelKeys.all }),
   ]).catch(() => undefined);
 }

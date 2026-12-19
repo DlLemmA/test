@@ -4,6 +4,7 @@ import type { Customer } from "./Customer";
 export interface CustomerRepository {
   findAll(): Promise<Customer[]>;
   findById(id: number): Promise<Customer | null>;
+  findByIds(ids: readonly number[]): Promise<Customer[]>;
 }
 
 export interface CustomerWriteStore {
