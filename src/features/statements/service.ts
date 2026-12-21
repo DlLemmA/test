@@ -86,7 +86,7 @@ export async function getParcelListFacts(): Promise<ParcelListFact[]> {
     group.push(payment);
     paymentsByParcel.set(payment.parcelId, group);
   }
-  const selfCustomerId = customers.find((customer) => customer.isSelf)?.id;
+  const autoPaidCustomerId = customers.find((customer) => customer.autoPaid)?.id;
 
   return parcels.map((parcel) => {
     const parcelItems = itemsByParcel.get(parcel.id) ?? [];
@@ -95,7 +95,7 @@ export async function getParcelListFacts(): Promise<ParcelListFact[]> {
       parcel,
       items: parcelItems,
       paymentState: paymentStateFromPayments(parcelPayments),
-      selfCustomerId,
+      autoPaidCustomerId,
     });
     const names = [...new Set(parcelItems.map((item) => item.customerId))]
       .map((id) => customerNameById.get(id))
@@ -130,14 +130,15 @@ export async function getCustomerStatement(customerId: number): Promise<Customer
     paymentRepository.findByParcelIds(parcelIds),
   ]);
 
-  // Only involved customers + self (self rule affects balance calculation).
+  // Only involved customers + the auto-paid customer (that rule affects balances).
   const involvedIds = [...new Set(parcelItems.map((item) => item.customerId))];
   const customers = await customerRepository.findByIds(involvedIds);
-  const hasSelf = customers.some((c) => c.isSelf);
-  if (!hasSelf) {
+  const hasAutoPaid = customers.some((c) => c.autoPaid);
+  if (!hasAutoPaid) {
     const all = await customerRepository.findAll();
-    const self = all.find((c) => c.isSelf);
-    if (self && !customers.some((c) => c.id === self.id)) customers.push(self);
+    const autoPaidCustomer = all.find((c) => c.autoPaid);
+    if (autoPaidCustomer && !customers.some((c) => c.id === autoPaidCustomer.id))
+      customers.push(autoPaidCustomer);
   }
 
   const data: StatementData = { customers, parcels, items: parcelItems, payments };
@@ -152,7 +153,7 @@ export async function getCustomerListFacts(): Promise<CustomerListFact[]> {
     paymentRepository.findAll(),
   ]);
 
-  const selfCustomerId = customers.find((customer) => customer.isSelf)?.id;
+  const autoPaidCustomerId = customers.find((customer) => customer.autoPaid)?.id;
   const itemsByParcel = new Map<number, ParcelItem[]>();
   for (const item of items) {
     const group = itemsByParcel.get(item.parcelId) ?? [];
@@ -183,7 +184,7 @@ export async function getCustomerListFacts(): Promise<CustomerListFact[]> {
         parcel,
         items: parcelItems,
         paymentState: paymentStateFromPayments(parcelPayments),
-        selfCustomerId,
+        autoPaidCustomerId,
       });
       balances.push(balance.byCustomer.get(customer.id) ?? emptyCustomerBalance());
     }

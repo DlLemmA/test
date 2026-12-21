@@ -11,21 +11,21 @@ export type Database = {
       customers: {
         Row: {
           id: number;
-          is_self: boolean;
+          auto_paid: boolean;
           name: string;
           updated_at: string;
           workspace_id: string;
         };
         Insert: {
           id?: number;
-          is_self?: boolean;
+          auto_paid?: boolean;
           name: string;
           updated_at?: string;
           workspace_id?: string;
         };
         Update: {
           id?: number;
-          is_self?: boolean;
+          auto_paid?: boolean;
           name?: string;
           updated_at?: string;
           workspace_id?: string;

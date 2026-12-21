@@ -69,7 +69,7 @@ export function usePayment(options: UsePaymentOptions): PaymentFlow {
       itemPaid: new Map(Array.from(snapshot.paymentState.itemPaid)),
       shippingPaid: new Map(Array.from(snapshot.paymentState.shippingPaid)),
     };
-    const effective = effectivePaid(input.customerId, snapshot.selfCustomerId, input.paid);
+    const effective = effectivePaid(input.customerId, snapshot.autoPaidCustomerId, input.paid);
     for (const itemId of input.itemIds) state.itemPaid.set(itemId, effective);
     if (input.shipping) state.shippingPaid.set(input.customerId, effective);
     pendingPayment.value = state;

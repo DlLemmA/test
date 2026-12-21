@@ -37,7 +37,7 @@ const payment = computed(() => props.payment.forCustomer(props.group.customerId)
 function debtFacts() {
   return {
     remaining: payment.value.share.remaining,
-    isSelf: payment.value.isSelf,
+    autoPaid: payment.value.autoPaid,
     deliveryInvoiced: payment.value.deliveryInvoiced,
   };
 }
@@ -55,7 +55,7 @@ function onFoldToggle(event: Event): void {
 <template>
   <section
     class="item-group"
-    :class="{ 'is-self': props.group.customer?.isSelf }"
+    :class="{ 'is-auto-paid': props.group.customer?.autoPaid }"
     data-item-group
     :data-customer="props.group.customerId"
   >
@@ -178,7 +178,7 @@ function onFoldToggle(event: Event): void {
 .item-group + .item-group {
   margin-top: 18px;
 }
-.item-group.is-self > .item-group__head .customer-mark--box {
+.item-group.is-auto-paid > .item-group__head .customer-mark--box {
   border-color: var(--color-accent-line);
   background: var(--color-accent-wash);
   color: var(--color-accent-strong);

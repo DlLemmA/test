@@ -21,5 +21,5 @@ export const parcelCommands = new ParcelCommands(
 );
 export const paymentService = new PaymentService(
   paymentRepository,
-  async () => (await customerService.getSelfCustomer())?.id,
+  async () => (await customerService.getAutoPaidCustomer())?.id,
 );

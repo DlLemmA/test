@@ -43,7 +43,7 @@ function makeService() {
 describe("CustomerService write boundary", () => {
   it("validates input before saving", async () => {
     const { service, store } = makeService();
-    await expect(service.createCustomer({ name: "", isSelf: false })).rejects.toThrow(
+    await expect(service.createCustomer({ name: "", autoPaid: false })).rejects.toThrow(
       "Имя обязательно",
     );
     expect(store.customers.size).toBe(0);
@@ -51,13 +51,13 @@ describe("CustomerService write boundary", () => {
 
   it("enforces unique names for both create and update", async () => {
     const { service } = makeService();
-    await service.createCustomer({ name: "Катя", isSelf: false });
+    await service.createCustomer({ name: "Катя", autoPaid: false });
 
-    await expect(service.createCustomer({ name: "Катя", isSelf: false })).rejects.toThrow(
+    await expect(service.createCustomer({ name: "Катя", autoPaid: false })).rejects.toThrow(
       /уже существует/,
     );
 
-    const second = await service.createCustomer({ name: "Игорь", isSelf: false });
+    const second = await service.createCustomer({ name: "Игорь", autoPaid: false });
     await expect(service.updateCustomer(second.id, { name: "Катя" })).rejects.toThrow(
       /уже существует/,
     );

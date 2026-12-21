@@ -8,13 +8,13 @@ import type { Parcel } from "@/features/parcels/kernel/domain/Parcel";
 import type { ParcelItem } from "@/features/parcels/kernel/domain/ParcelItem";
 import type { PaymentState } from "@/features/parcels/kernel/domain/Payment";
 
-/** The self customer is always effectively paid, whatever was requested. */
+/** An auto-paid customer is always effectively paid, whatever was requested. */
 export function effectivePaid(
   customerId: number,
-  selfCustomerId: number | undefined,
+  autoPaidCustomerId: number | undefined,
   requested: boolean,
 ): boolean {
-  return customerId === selfCustomerId || requested;
+  return customerId === autoPaidCustomerId || requested;
 }
 
 /** Both the parcel weight and the invoice amount are known. */
@@ -28,16 +28,16 @@ export function deliveryInvoiced(parcel: Parcel): boolean {
 }
 
 /** Delivery payment may be changed only for a real customer with a non-zero invoiced share. */
-export function canPayDelivery(parcel: Parcel, isSelf: boolean, deliveryOwed: number): boolean {
-  return !isSelf && deliveryInvoiced(parcel) && deliveryOwed > 0;
+export function canPayDelivery(parcel: Parcel, autoPaid: boolean, deliveryOwed: number): boolean {
+  return !autoPaid && deliveryInvoiced(parcel) && deliveryOwed > 0;
 }
 
 export interface SettlementFacts {
   /** Whether this parcel's delivery is included in the amounts. */
   deliveryInvoiced: boolean;
-  /** Item ids that are effectively paid (self rule included). */
+  /** Item ids that are effectively paid (auto-pay rule included). */
   paidItems: ReadonlySet<number>;
-  /** Customer ids whose delivery is effectively paid (self rule included). */
+  /** Customer ids whose delivery is effectively paid (auto-pay rule included). */
   paidDelivery: ReadonlySet<number>;
 }
 
@@ -46,14 +46,18 @@ export function settlementFacts(input: {
   parcel: Parcel;
   items: ParcelItem[];
   paymentState: PaymentState;
-  selfCustomerId?: number;
+  autoPaidCustomerId?: number;
 }): SettlementFacts {
-  const { parcel, items, paymentState, selfCustomerId } = input;
+  const { parcel, items, paymentState, autoPaidCustomerId } = input;
 
   const paidItems = new Set<number>();
   for (const item of items) {
     if (
-      effectivePaid(item.customerId, selfCustomerId, paymentState.itemPaid.get(item.id) ?? false)
+      effectivePaid(
+        item.customerId,
+        autoPaidCustomerId,
+        paymentState.itemPaid.get(item.id) ?? false,
+      )
     ) {
       paidItems.add(item.id);
     }
@@ -66,7 +70,11 @@ export function settlementFacts(input: {
   const paidDelivery = new Set<number>();
   for (const customerId of customerIds) {
     if (
-      effectivePaid(customerId, selfCustomerId, paymentState.shippingPaid.get(customerId) ?? false)
+      effectivePaid(
+        customerId,
+        autoPaidCustomerId,
+        paymentState.shippingPaid.get(customerId) ?? false,
+      )
     ) {
       paidDelivery.add(customerId);
     }

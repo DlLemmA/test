@@ -49,7 +49,7 @@ export function useCustomerPaymentToggles(
     toggleGoods(parcelId, checked) {
       const screen = options.screen();
       const entry = entryFor(parcelId);
-      if (!screen || screen.isSelf || !entry) return Promise.resolve(false);
+      if (!screen || screen.autoPaid || !entry) return Promise.resolve(false);
       return payment.setGoods(
         parcelId,
         screen.customer.id,
@@ -60,7 +60,7 @@ export function useCustomerPaymentToggles(
     toggleShipping(parcelId, checked) {
       const screen = options.screen();
       const entry = entryFor(parcelId);
-      if (!screen || screen.isSelf || !entry?.payment.hasDelivery) return Promise.resolve(false);
+      if (!screen || screen.autoPaid || !entry?.payment.hasDelivery) return Promise.resolve(false);
       return payment.setShipping(parcelId, screen.customer.id, checked);
     },
     toggleItemPayment(parcelId, itemId, checked) {

@@ -13,7 +13,7 @@ import {
 } from "@/features/parcels/kernel/domain";
 import { customerService, parcelCommands, paymentService } from "./wiring";
 
-/** Reconcile a batch, add it to a draft parcel and record self payments. */
+/** Reconcile a batch, add it to a draft parcel and record auto-paid payments. */
 export async function addItemsToParcel(
   parcelId: number,
   items: BatchItemInput[],
@@ -26,16 +26,16 @@ export async function addItemsToParcel(
   return createdItems;
 }
 
-/** Create a new parcel with its whole batch and self payments in one write. */
+/** Create a new parcel with its whole batch and auto-paid payments in one write. */
 export async function createParcelBatch(
   items: BatchItemInput[],
   totals: BatchTotals,
 ): Promise<CreatedParcelBatch> {
   const finalItems = reconcileBatch(items, totals).items;
-  const selfCustomerId = (await customerService.getSelfCustomer())?.id;
+  const autoPaidCustomerId = (await customerService.getAutoPaidCustomer())?.id;
   const payments = paymentService.planBatchPayments(
     finalItems.map((item, index) => ({ index: index + 1, customerId: item.customerId })),
-    selfCustomerId,
+    autoPaidCustomerId,
   );
   return parcelCommands.createParcelWithItems(finalItems, payments);
 }

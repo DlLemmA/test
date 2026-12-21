@@ -32,9 +32,9 @@ export class CustomerService {
     return this.repo.findById(id);
   }
 
-  async getSelfCustomer(): Promise<Customer | null> {
+  async getAutoPaidCustomer(): Promise<Customer | null> {
     const all = await this.findAll();
-    return all.find((c) => c.isSelf) ?? null;
+    return all.find((c) => c.autoPaid) ?? null;
   }
 
   async createCustomer(input: CustomerCreateInput): Promise<Customer> {
@@ -55,10 +55,10 @@ export class CustomerService {
     await this.writes.delete(id);
   }
 
-  async ensureSelfCustomerExists(name: string): Promise<Customer> {
-    const existing = await this.getSelfCustomer();
+  async ensureAutoPaidCustomerExists(name: string): Promise<Customer> {
+    const existing = await this.getAutoPaidCustomer();
     if (existing) return existing;
-    return this.writes.save(Customer.create({ name, isSelf: true }));
+    return this.writes.save(Customer.create({ name, autoPaid: true }));
   }
 
   async validateUniqueName(name: string, excludeId?: number): Promise<void> {

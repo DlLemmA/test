@@ -58,7 +58,7 @@ export function fromCloudCustomer(row: CloudRow<"customers">): CachedCustomerRow
   return {
     id: requiredNumber(row.id),
     name: row.name,
-    isSelf: row.is_self,
+    autoPaid: row.auto_paid,
     updatedAt: row.updated_at,
   };
 }
@@ -67,7 +67,7 @@ export function toCloudCustomer(row: CustomerRow): CloudInsert<"customers"> {
   return {
     ...withId(row),
     name: row.name,
-    is_self: row.isSelf,
+    auto_paid: row.autoPaid,
   };
 }
 

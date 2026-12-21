@@ -14,10 +14,7 @@ import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
 import { useCustomersQuery } from "./useCustomersQuery";
 import CustomerForm from "./ui/CustomerForm.vue";
-import {
-  broughtWeight,
-  SELF_SUFFIX,
-} from "@/features/customers/kernel/presentation/CustomerPresentation";
+import { broughtWeight } from "@/features/customers/kernel/presentation/CustomerPresentation";
 import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
 import { filterCustomerStatements } from "./ui/customerListFilter";
 
@@ -115,9 +112,9 @@ function onOpen(event: MouseEvent, customerId: number): void {
               >
                 {{ statement.customer.name }}
                 <span
-                  v-if="statement.customer.isSelf"
-                  class="customer-row__self font-semibold text-muted"
-                  >{{ SELF_SUFFIX }}</span
+                  v-if="statement.customer.autoPaid"
+                  class="customer-row__auto-paid font-semibold text-muted"
+                  >автооплата</span
                 >
               </span>
               <span class="customer-row__meta text-xs text-muted">

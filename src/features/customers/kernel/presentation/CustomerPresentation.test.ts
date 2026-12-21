@@ -10,31 +10,33 @@ import {
   rankCustomers,
 } from "./CustomerPresentation";
 
-const katya = { id: 2, name: "Катя", isSelf: false };
-const self = { id: 1, name: "Марина", isSelf: true };
+const katya = { id: 2, name: "Катя", autoPaid: false };
+const autoPaidCustomer = { id: 1, name: "Марина", autoPaid: true };
 
 describe("customer presentation", () => {
-  it("adds the self suffix only in labels", () => {
+  it("labels use the name; auto-pay is status, not a suffix", () => {
     expect(customerLabel(katya)).toBe("Катя");
-    expect(customerLabel(self)).toBe("Марина (я)");
+    expect(customerLabel(autoPaidCustomer)).toBe("Марина");
     expect(katya.name).toBe("Катя");
   });
 
-  it("uses Я for the self avatar and up to two initials otherwise", () => {
-    expect(customerInitials(self)).toBe("Я");
-    expect(customerInitials({ name: "Иван Иванов", isSelf: false })).toBe("ИИ");
-    expect(customerInitials({ name: "  ", isSelf: false })).toBe("?");
+  it("uses name initials for avatars", () => {
+    expect(customerInitials(autoPaidCustomer)).toBe("М");
+    expect(customerInitials({ name: "Иван Иванов", autoPaid: false })).toBe("ИИ");
+    expect(customerInitials({ name: "  ", autoPaid: false })).toBe("?");
   });
 
   it("compares typed names and displayed labels equally", () => {
     expect(customerKey(" Марина (Я) ")).toBe("марина");
-    expect(findCustomerByName([katya, self], "марина")?.id).toBe(1);
-    expect(findCustomerByName([katya, self], customerLabel(self))?.id).toBe(1);
-    expect(findCustomerByName([katya, self], "нет")).toBeUndefined();
+    expect(findCustomerByName([katya, autoPaidCustomer], "марина")?.id).toBe(1);
+    expect(findCustomerByName([katya, autoPaidCustomer], customerLabel(autoPaidCustomer))?.id).toBe(
+      1,
+    );
+    expect(findCustomerByName([katya, autoPaidCustomer], "нет")).toBeUndefined();
   });
 
-  it("ranks exact matches first and puts self first without a query", () => {
-    const customers = [katya, { id: 3, name: "Катя Петрова", isSelf: false }, self];
+  it("ranks exact matches first and puts auto-paid first without a query", () => {
+    const customers = [katya, { id: 3, name: "Катя Петрова", autoPaid: false }, autoPaidCustomer];
     expect(rankCustomers(customers, "").map((c) => c.id)).toEqual([1, 2, 3]);
     expect(rankCustomers(customers, "катя").map((c) => c.id)).toEqual([2, 3]);
     expect(rankCustomers(customers, "петрова").map((c) => c.id)).toEqual([3]);

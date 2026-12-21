@@ -83,7 +83,7 @@ describe("usePayment", () => {
       writes: pending,
       snapshot: () => ({
         paymentState: { itemPaid: new Map([[10, false]]), shippingPaid: new Map() },
-        selfCustomerId: 1,
+        autoPaidCustomerId: 1,
       }),
     });
 

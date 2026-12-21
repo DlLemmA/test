@@ -14,7 +14,7 @@ class FailingScanner extends ScriptedScanner {
 }
 
 const CREATED_AT = "2026-01-01T00:00:00.000Z";
-const customers = [Customer.fromPersistence({ id: 2, name: "Катя", isSelf: false })];
+const customers = [Customer.fromPersistence({ id: 2, name: "Катя", autoPaid: false })];
 const parcel = Parcel.fromPersistence({
   id: 1,
   status: "received",

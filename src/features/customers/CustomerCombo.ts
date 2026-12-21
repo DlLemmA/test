@@ -188,7 +188,7 @@ export function mountCustomerCombo(
       return false;
     }
     try {
-      const customer = await customerService.createCustomer({ name, isSelf: false });
+      const customer = await customerService.createCustomer({ name, autoPaid: false });
       select(customer);
       toastState.add({ message: `Заказчик «${customer.name}» добавлен`, type: "success" });
       return true;

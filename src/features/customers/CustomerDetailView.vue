@@ -88,12 +88,15 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
       </RouterLink>
     </div>
 
-    <section class="detail-hero" :class="{ 'is-self': screen.facts.isSelf }">
+    <section class="detail-hero" :class="{ 'is-auto-paid': screen.facts.autoPaid }">
       <CustomerMark :customer="screen.facts.customer" variant="avatar" />
       <div class="detail-hero__body min-w-0">
-        <div class="detail-hero__title-row"><h1>{{ screen.facts.label }}</h1></div>
+        <div class="detail-hero__title-row">
+          <h1>{{ screen.facts.label }}</h1>
+          <span v-if="screen.facts.autoPaid" class="auto-paid-badge">Автооплата</span>
+        </div>
         <p class="detail-hero__next">
-          {{ screen.facts.isSelf ? "Мой профиль" : "Заказчик" }}
+          {{ screen.facts.autoPaid ? "Мой профиль" : "Заказчик" }}
         </p>
         <p class="detail-hero__facts">
           {{ t(ITEM_FORMS, screen.facts.itemsCount) }} в
@@ -127,7 +130,7 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
       >
         <span>{{
           screen.facts.balance.remaining > 0
-            ? screen.facts.isSelf
+            ? screen.facts.autoPaid
               ? "Остаток"
               : "Долг"
             : "Всё оплачено"
@@ -135,7 +138,9 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
         <b>{{ byn(Math.abs(screen.facts.balance.remaining)) }}</b>
       </div>
     </div>
-    <p v-if="screen.facts.isSelf" class="customer-note">«Я» — считаем потрачено по всем посылкам</p>
+    <p v-if="screen.facts.autoPaid" class="customer-note">
+      Автооплата — долг по покупкам не считается, показываем только потраченное
+    </p>
 
     <template v-if="screen.facts.parcelsCount">
       <section
@@ -175,7 +180,7 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
               :data-toggle-goods="entry.id"
               :checked="entry.payment.goodsPaid"
               :indeterminate="entry.payment.goodsIndeterminate"
-              :disabled="screen.facts.isSelf"
+              :disabled="screen.facts.autoPaid"
               @change="goodsChanged($event, entry.id)"
             />
             <span class="pay-summary__body">
@@ -193,14 +198,14 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
               class="pay-summary__input"
               :data-toggle-shipping="entry.id"
               :checked="entry.payment.hasDelivery && entry.payment.deliveryPaid"
-              :disabled="screen.facts.isSelf || !entry.payment.hasDelivery"
+              :disabled="screen.facts.autoPaid || !entry.payment.hasDelivery"
               @change="shippingChanged($event, entry.id)"
             />
             <span class="pay-summary__body">
               <span class="pay-summary__label">Доставка оплачена</span>
               <span class="pay-summary__note">
                 {{
-                  screen.facts.isSelf
+                  screen.facts.autoPaid
                     ? "учтено в общем остатке"
                     : entry.payment.hasDelivery
                       ? "включена в цены товаров"
@@ -230,7 +235,7 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
                 :data-toggle-payment="row.item.id"
                 :data-parcel="entry.id"
                 :checked="row.paid"
-                :disabled="screen.facts.isSelf"
+                :disabled="screen.facts.autoPaid"
                 @change="itemChanged($event, entry.id, row.item.id)"
               />
               <span class="item-check__title">
@@ -274,7 +279,7 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
   border-radius: var(--radius-xl);
   font-size: 17px;
 }
-.detail-hero.is-self .customer-mark--avatar {
+.detail-hero.is-auto-paid .customer-mark--avatar {
   background: var(--color-accent-soft);
   color: var(--color-accent-strong);
 }
@@ -319,6 +324,15 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
   margin: var(--space-1-5) var(--space-0-5) 0;
   color: var(--color-muted);
   font-size: 12px;
+}
+.auto-paid-badge {
+  padding: 3px var(--space-1-5);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
 }
 .customer-statement + .customer-statement {
   margin-top: var(--space-2);

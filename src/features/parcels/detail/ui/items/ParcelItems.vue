@@ -204,7 +204,7 @@ function openDelete(itemId: number): void {
           :rows="group.visibleRows"
           :customer="group.customer"
           :customer-id="group.customerId"
-          :is-self="group.customer?.isSelf ?? false"
+          :auto-paid="group.customer?.autoPaid ?? false"
           :parcel="props.parcel"
           :payment="props.payment"
           @edit-item="(itemId) => openEdit(itemId)"

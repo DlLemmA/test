@@ -12,13 +12,13 @@ const queryCache = useQueryCache();
 
 const title = computed(() => (props.isNew ? "Новый заказчик" : "Редактировать заказчика"));
 const name = ref("");
-const isSelf = ref(false);
+const autoPaid = ref(false);
 const error = ref("");
 const nameInput = useTemplateRef<HTMLInputElement>("nameInput");
 const errorEl = useTemplateRef<HTMLDivElement>("errorEl");
 
 const { mutateAsync: saveCustomer, isLoading: saving } = useMutation({
-  mutation: (input: { name: string; isSelf: boolean }) =>
+  mutation: (input: { name: string; autoPaid: boolean }) =>
     props.isNew
       ? customerService.createCustomer(input)
       : customerService.updateCustomer(props.customer!.id, input),
@@ -32,7 +32,7 @@ watch(
   (open) => {
     if (!open) return;
     name.value = props.customer?.name ?? "";
-    isSelf.value = props.customer?.isSelf ?? false;
+    autoPaid.value = props.customer?.autoPaid ?? false;
     error.value = "";
   },
   { immediate: true },
@@ -62,7 +62,7 @@ async function submit(): Promise<void> {
 
   error.value = "";
   try {
-    await saveCustomer({ name: trimmed, isSelf: isSelf.value });
+    await saveCustomer({ name: trimmed, autoPaid: autoPaid.value });
     emit("saved");
   } catch {
     showSaveError("Не удалось сохранить заказчика. Проверьте соединение и попробуйте ещё раз.");
@@ -122,8 +122,8 @@ async function submit(): Promise<void> {
         </div>
       </div>
       <div class="field field-check">
-        <input id="customerSelf" v-model="isSelf" name="is_self" type="checkbox" />
-        <label for="customerSelf">Это я</label>
+        <input id="customerAutoPaid" v-model="autoPaid" name="auto_paid" type="checkbox" />
+        <label for="customerAutoPaid">Автооплата (долг не считается)</label>
       </div>
       <div class="form-actions">
         <button type="submit" class="btn-primary w-full" :disabled="saving">

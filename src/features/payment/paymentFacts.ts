@@ -22,13 +22,13 @@ import { withPaymentState, type ParcelStatement } from "@/features/statements/do
 
 export type PaymentSnapshot = {
   paymentState: PaymentState;
-  selfCustomerId?: number;
+  autoPaidCustomerId?: number;
 };
 
 type PaymentFactsInput = {
   parcel: Parcel;
   customerId: number;
-  isSelf: boolean;
+  autoPaid: boolean;
   itemIds: number[];
   paidItems: ReadonlySet<number>;
   paidDelivery: ReadonlySet<number>;
@@ -63,7 +63,7 @@ export type PaymentItemRead = {
 /** All checkbox facts plus the money reads behind them, for one customer. */
 export type PaymentCustomerRead = PaymentFacts & {
   id: number;
-  isSelf: boolean;
+  autoPaid: boolean;
   deliveryInvoiced: boolean;
   itemIds: number[];
   share: CustomerBalance;
@@ -82,7 +82,7 @@ export type PaymentRead = {
 };
 
 function deriveFacts(input: PaymentFactsInput): PaymentFacts {
-  const { parcel, customerId, isSelf, itemIds, paidItems, paidDelivery, deliveryOwed } = input;
+  const { parcel, customerId, autoPaid, itemIds, paidItems, paidDelivery, deliveryOwed } = input;
   const paidCount = itemIds.filter((id) => paidItems.has(id)).length;
   const goodsPaid = itemIds.length > 0 && paidCount === itemIds.length;
   const hasDelivery = deliveryInvoiced(parcel) && deliveryOwed > 0;
@@ -92,8 +92,8 @@ function deriveFacts(input: PaymentFactsInput): PaymentFacts {
     goodsIndeterminate: !goodsPaid && paidCount > 0,
     hasDelivery,
     deliveryPaid: paidDelivery.has(customerId),
-    canPayShipping: canPayDelivery(parcel, isSelf, deliveryOwed),
-    canToggleGoods: !isSelf,
+    canPayShipping: canPayDelivery(parcel, autoPaid, deliveryOwed),
+    canToggleGoods: !autoPaid,
   };
 }
 
@@ -128,14 +128,14 @@ export function paymentRead(
   const byId = new Map(allItems.map((read) => [read.id, read]));
 
   function forCustomer(customerId: number): PaymentCustomerRead {
-    const isSelf =
-      applied.customers.find((customer) => customer.id === customerId)?.isSelf ?? false;
+    const autoPaid =
+      applied.customers.find((customer) => customer.id === customerId)?.autoPaid ?? false;
     const own = applied.items.filter((item) => item.customerId === customerId);
     const share = applied.balance.byCustomer.get(customerId) ?? emptyCustomerBalance();
     const facts = deriveFacts({
       parcel: applied.parcel,
       customerId,
-      isSelf,
+      autoPaid,
       itemIds: own.map((item) => item.id),
       paidItems: applied.settlement.paidItems,
       paidDelivery: applied.settlement.paidDelivery,
@@ -144,7 +144,7 @@ export function paymentRead(
 
     return {
       id: customerId,
-      isSelf,
+      autoPaid,
       deliveryInvoiced: applied.settlement.deliveryInvoiced,
       itemIds: own.map((item) => item.id),
       share,
@@ -168,7 +168,7 @@ export function paymentRead(
             Array.from(applied.settlement.paidDelivery, (id) => [id, true] as const),
           ),
         },
-        selfCustomerId: applied.customers.find((customer) => customer.isSelf)?.id,
+        autoPaidCustomerId: applied.customers.find((customer) => customer.autoPaid)?.id,
       };
     },
   };

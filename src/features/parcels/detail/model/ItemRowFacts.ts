@@ -79,7 +79,7 @@ export interface ItemRowFacts extends ItemStageFacts {
 export function itemRowFacts(
   parcelStatus: ParcelStatus,
   item: ItemFactsInput,
-  isSelf: boolean,
+  autoPaid: boolean,
   readiness: ItemReadinessInput = {},
 ): ItemRowFacts {
   const lost = item.status === "lost";
@@ -94,7 +94,7 @@ export function itemRowFacts(
     showTrackWeights: receiving && !lost,
     compactWeight:
       parcelStatus === "done" && !lost ? (weightG > 0 ? `вес ${weightG} г` : "вес не задан") : null,
-    canPay: !isSelf,
+    canPay: !autoPaid,
     showTracksComplete: false,
     showLost: parcelStatus === "shipped" || receiving,
     canEdit: parcelStatus !== "done",

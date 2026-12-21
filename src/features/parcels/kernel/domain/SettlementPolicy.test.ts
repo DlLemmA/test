@@ -70,7 +70,7 @@ describe("settlement policy", () => {
       parcel: parcel("received", 100, 10),
       items: [item(10, 1, 3), item(11, 2, 5)],
       paymentState: createEmptyPaymentState(),
-      selfCustomerId: 1,
+      autoPaidCustomerId: 1,
     });
 
     expect(facts.deliveryInvoiced).toBe(true);
@@ -86,7 +86,12 @@ describe("settlement policy", () => {
     paymentState.itemPaid.set(12, true);
     paymentState.shippingPaid.set(2, true);
 
-    const input = { parcel: parcel("received", 100, 10), items, paymentState, selfCustomerId: 1 };
+    const input = {
+      parcel: parcel("received", 100, 10),
+      items,
+      paymentState,
+      autoPaidCustomerId: 1,
+    };
     const facts = settlementFacts(input);
     const balance = customerBalances(input);
 

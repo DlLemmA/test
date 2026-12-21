@@ -4,7 +4,7 @@
   "backupVersion": 1,
   "tables": ["customers", "parcels", "parcelItems", "payments"],
   "stores": {
-    "customers": "++id, name, isSelf",
+    "customers": "++id, name, autoPaid",
     "parcels": "++id, status, createdAt, shippedAt, receivedAt, completedAt",
     "parcelItems": "++id, parcelId, customerId, status, createdAt",
     "payments": "++id, parcelId, customerId, itemId, type"
@@ -15,5 +15,5 @@
   "units": ["pcs", "packs", "pairs"],
   "cnyToByn": 0.13,
   "jsonFields": ["trackNumbers", "weightsG"],
-  "selfCustomerName": "Марина"
+  "autoPaidCustomerName": "Марина"
 }

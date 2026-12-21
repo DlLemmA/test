@@ -24,7 +24,7 @@ export interface CustomerBalanceInput {
   parcel: Parcel;
   items: ParcelItem[];
   paymentState: PaymentState;
-  selfCustomerId?: number;
+  autoPaidCustomerId?: number;
 }
 
 function emptyAmounts(): Amounts {
@@ -61,13 +61,13 @@ function finishAmounts(amounts: Amounts): Amounts {
 
 /**
  * The full balance calculation for one parcel: goods and delivery are kept
- * separate at both customer and item level, and self customer is auto-paid.
+ * separate at both customer and item level, and the auto-paid customer is always paid.
  */
 export function customerBalances({
   parcel,
   items,
   paymentState,
-  selfCustomerId,
+  autoPaidCustomerId,
 }: CustomerBalanceInput): CustomerBalanceResult {
   const byCustomer = new Map<number, CustomerBalance>();
   const itemsByCustomer = new Map<number, ParcelItem[]>();
@@ -90,7 +90,9 @@ export function customerBalances({
     const goods = emptyAmounts();
     for (const item of customerItems) {
       goods.owed += item.totalPriceBYN;
-      if (effectivePaid(customerId, selfCustomerId, paymentState.itemPaid.get(item.id) ?? false)) {
+      if (
+        effectivePaid(customerId, autoPaidCustomerId, paymentState.itemPaid.get(item.id) ?? false)
+      ) {
         goods.paid += item.totalPriceBYN;
       }
     }
@@ -101,7 +103,11 @@ export function customerBalances({
       0,
     );
     if (
-      effectivePaid(customerId, selfCustomerId, paymentState.shippingPaid.get(customerId) ?? false)
+      effectivePaid(
+        customerId,
+        autoPaidCustomerId,
+        paymentState.shippingPaid.get(customerId) ?? false,
+      )
     ) {
       delivery.paid = delivery.owed;
     }

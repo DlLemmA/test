@@ -5,7 +5,7 @@ import { filterCustomerStatements } from "./customerListFilter";
 
 function statement(id: number, name: string): CustomerStatement {
   return {
-    customer: Customer.fromPersistence({ id, name, isSelf: name === "Я" }),
+    customer: Customer.fromPersistence({ id, name, autoPaid: name === "Я" }),
     items: [],
     parcels: [],
     parcelCount: 0,

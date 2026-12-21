@@ -86,7 +86,7 @@ export function buildItemGroups(
       const searchText = [
         item.name,
         name,
-        customer?.isSelf ? "я" : "",
+        customer?.autoPaid ? "автооплата я" : "",
         status.label,
         ...item.trackNumbers,
       ]
@@ -117,7 +117,7 @@ export function buildItemGroups(
       customerId,
       customer,
       name,
-      label: customerLabel({ name, isSelf: customer?.isSelf || false }),
+      label: customerLabel({ name, autoPaid: customer?.autoPaid || false }),
       rows,
       visibleRows,
     });

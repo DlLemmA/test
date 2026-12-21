@@ -6,8 +6,6 @@
 import { kg } from "@/core/utils";
 import { itemsWeightG, type WeightLike } from "@/features/parcels/kernel/domain";
 
-export const SELF_SUFFIX = "(я)";
-export const SELF_INITIAL = "Я";
 export const CUSTOMER_FORMS =
   "нет заказчиков | {count} заказчик | {count} заказчика | {count} заказчиков";
 
@@ -17,14 +15,14 @@ export function broughtWeight(items: readonly WeightLike[]): string | null {
   return grams > 0 ? `${kg(grams)} кг` : null;
 }
 
-export type CustomerLike = { name: string; isSelf: boolean };
+export type CustomerLike = { name: string; autoPaid: boolean };
 
+/** Display name. Auto-pay is a status (`autoPaid`), not part of the name. */
 export function customerLabel(customer: CustomerLike): string {
-  return customer.isSelf ? `${customer.name} ${SELF_SUFFIX}` : customer.name;
+  return customer.name;
 }
 
 export function customerInitials(customer: CustomerLike): string {
-  if (customer.isSelf) return SELF_INITIAL;
   return (
     customer.name
       .trim()
@@ -35,7 +33,7 @@ export function customerInitials(customer: CustomerLike): string {
   );
 }
 
-/** Typed names and displayed labels compare equally: "Марина" === "Марина (я)". */
+/** Normalizes typed names for matching; strips legacy "(я)" suffix. */
 export function customerKey(value: string): string {
   return value
     .trim()
@@ -61,8 +59,8 @@ const SUBSTRING = 3;
 function matchScore(customer: CustomerLike, key: string): number {
   const name = customer.name.toLocaleLowerCase("ru-RU");
 
-  // With no query, show everyone; "self" simply goes first.
-  if (!key) return customer.isSelf ? EXACT : PREFIX;
+  // With no query, show everyone; auto-paid customers simply go first.
+  if (!key) return customer.autoPaid ? EXACT : PREFIX;
   if (customerKey(customer.name) === key) return EXACT;
   if (name.startsWith(key)) return PREFIX;
   if (name.split(/\s+/).some((word) => word.startsWith(key))) return WORD_PREFIX;

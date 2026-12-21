@@ -56,7 +56,7 @@ export interface CustomerStatement {
 }
 
 /**
- * One indexed slice of the loaded ledger. Filtering and the self rule happen
+ * One indexed slice of the loaded ledger. Filtering and the auto-pay rule happen
  * once here; every builder below reads from this slice.
  */
 interface StatementSlice {
@@ -66,7 +66,7 @@ interface StatementSlice {
   items: ParcelItem[];
   itemsByParcel: Map<number, ParcelItem[]>;
   paymentsByParcel: Map<number, Payment[]>;
-  selfCustomerId?: number;
+  autoPaidCustomerId?: number;
 }
 
 function statementSlice(data: StatementData): StatementSlice {
@@ -92,7 +92,7 @@ function statementSlice(data: StatementData): StatementSlice {
     items: data.items,
     itemsByParcel,
     paymentsByParcel,
-    selfCustomerId: data.customers.find((customer) => customer.isSelf)?.id,
+    autoPaidCustomerId: data.customers.find((customer) => customer.autoPaid)?.id,
   };
 }
 
@@ -101,12 +101,12 @@ function parcelFacts(input: {
   parcel: Parcel;
   items: ParcelItem[];
   paymentState: PaymentState;
-  selfCustomerId?: number;
+  autoPaidCustomerId?: number;
 }): { balance: CustomerBalanceResult; settlement: SettlementFacts } {
-  const { parcel, items, paymentState, selfCustomerId } = input;
+  const { parcel, items, paymentState, autoPaidCustomerId } = input;
   return {
-    balance: customerBalances({ parcel, items, paymentState, selfCustomerId }),
-    settlement: settlementFacts({ parcel, items, paymentState, selfCustomerId }),
+    balance: customerBalances({ parcel, items, paymentState, autoPaidCustomerId }),
+    settlement: settlementFacts({ parcel, items, paymentState, autoPaidCustomerId }),
   };
 }
 
@@ -120,7 +120,7 @@ function factsFromPayments(
     parcel,
     items,
     paymentState: paymentStateFromPayments(payments),
-    selfCustomerId: slice.selfCustomerId,
+    autoPaidCustomerId: slice.autoPaidCustomerId,
   });
 }
 
@@ -164,14 +164,14 @@ export function withPaymentState(
   statement: ParcelStatement,
   paymentState: PaymentState,
 ): ParcelStatement {
-  const selfId = statement.customers.find((customer) => customer.isSelf)?.id;
+  const autoPaidId = statement.customers.find((customer) => customer.autoPaid)?.id;
   return {
     ...statement,
     ...parcelFacts({
       parcel: statement.parcel,
       items: statement.items,
       paymentState,
-      selfCustomerId: selfId,
+      autoPaidCustomerId: autoPaidId,
     }),
   };
 }

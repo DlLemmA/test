@@ -9,8 +9,8 @@ const CREATED_AT = "2026-11-23T00:00:00.000Z";
 function data(shippingCostBYN = 30): StatementData {
   return {
     customers: [
-      Customer.fromPersistence({ id: 1, name: "Я", isSelf: true }),
-      Customer.fromPersistence({ id: 2, name: "Катя", isSelf: false }),
+      Customer.fromPersistence({ id: 1, name: "Я", autoPaid: true }),
+      Customer.fromPersistence({ id: 2, name: "Катя", autoPaid: false }),
     ],
     parcels: [
       Parcel.fromPersistence({
@@ -68,7 +68,7 @@ describe("paymentRead", () => {
 
     expect(payment.forCustomer(2)).toMatchObject({
       id: 2,
-      isSelf: false,
+      autoPaid: false,
       deliveryInvoiced: true,
       itemIds: [11],
       goodsPaid: true,
@@ -141,7 +141,7 @@ describe("paymentRead", () => {
           [2, true],
         ]),
       },
-      selfCustomerId: 1,
+      autoPaidCustomerId: 1,
     });
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Payment } from "@/features/parcels/kernel/domain/Payment";
 import type { PaymentRepository } from "@/features/parcels/kernel/domain/ports";
-import { PaymentService, type SelfCustomerIdProvider } from "./PaymentService";
+import { PaymentService, type AutoPaidCustomerIdProvider } from "./PaymentService";
 
 class InMemoryPayments implements PaymentRepository {
   private stored = new Map<number, Payment>();
@@ -44,14 +44,14 @@ class InMemoryPayments implements PaymentRepository {
   }
 }
 
-const noSelf: SelfCustomerIdProvider = async () => undefined;
+const noAutoPaid: AutoPaidCustomerIdProvider = async () => undefined;
 
 const paidItemIds = (payments: Payment[]) =>
   payments.filter((p) => p.type === "item" && p.paid).map((p) => p.itemId);
 
 describe("PaymentService", () => {
   it("creates a paid payment on first toggle and flips it on the next", async () => {
-    const service = new PaymentService(new InMemoryPayments(), noSelf);
+    const service = new PaymentService(new InMemoryPayments(), noAutoPaid);
 
     const first = await service.toggleItemPayment(1, 10, 2);
     expect(first.paid).toBe(true);
@@ -68,7 +68,7 @@ describe("PaymentService", () => {
     await repo.save(
       Payment.create({ parcelId: 1, customerId: 2, itemId: 11, type: "item", paid: false }),
     );
-    const service = new PaymentService(repo, noSelf);
+    const service = new PaymentService(repo, noAutoPaid);
 
     const changed = await service.setParcelPayment(1, 2, [10, 11], true, false);
 
@@ -85,7 +85,7 @@ describe("PaymentService", () => {
     await repo.save(
       Payment.create({ parcelId: 1, customerId: 2, itemId: 11, type: "item", paid: true }),
     );
-    const service = new PaymentService(repo, noSelf);
+    const service = new PaymentService(repo, noAutoPaid);
 
     await service.setParcelPayment(1, 2, [10, 11], false, false);
 
@@ -125,7 +125,7 @@ describe("PaymentService", () => {
 
   it("records nothing when there is no self customer yet", async () => {
     const repo = new InMemoryPayments();
-    const service = new PaymentService(repo, noSelf);
+    const service = new PaymentService(repo, noAutoPaid);
 
     expect(await service.markSelfItemsPaid(1, [{ id: 10, customerId: 1 }])).toEqual([]);
     expect(await repo.findAll()).toEqual([]);
@@ -147,7 +147,7 @@ describe("PaymentService", () => {
   });
 
   it("plans nothing when the batch has no self customer", () => {
-    const service = new PaymentService(new InMemoryPayments(), noSelf);
+    const service = new PaymentService(new InMemoryPayments(), noAutoPaid);
     expect(service.planBatchPayments([{ index: 1, customerId: 7 }], undefined)).toEqual([]);
   });
 });

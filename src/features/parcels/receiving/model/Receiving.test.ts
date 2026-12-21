@@ -14,7 +14,7 @@ import {
 } from "./Receiving";
 
 const CREATED_AT = "2026-01-01T00:00:00.000Z";
-const customers = [Customer.fromPersistence({ id: 2, name: "Катя", isSelf: false })];
+const customers = [Customer.fromPersistence({ id: 2, name: "Катя", autoPaid: false })];
 
 function parcel(): Parcel {
   return Parcel.create().ship().receive(600, 12);

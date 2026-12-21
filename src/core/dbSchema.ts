@@ -6,7 +6,7 @@
 
 import raw from "./schema.json";
 
-export const SELF_CUSTOMER_NAME = raw.selfCustomerName;
+export const AUTO_PAID_CUSTOMER_NAME = raw.autoPaidCustomerName;
 export const CNY_TO_BYN = raw.cnyToByn;
 
 export const TABLES = raw.tables as unknown as readonly [
@@ -46,7 +46,7 @@ export type Unit = (typeof UNITS)[number];
 export interface CustomerRow {
   id?: number;
   name: string;
-  isSelf: boolean;
+  autoPaid: boolean;
 }
 
 export interface ParcelRow {

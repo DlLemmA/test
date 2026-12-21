@@ -47,7 +47,12 @@ export function findTrackSection(
   const rows: TrackQueueRow[] = items.map((item) => {
     const customer = customerMap.get(item.customerId);
     const customerName = customer?.name || "Без заказчика";
-    const searchText = [item.name, customerName, customer?.isSelf ? "я" : "", ...item.trackNumbers]
+    const searchText = [
+      item.name,
+      customerName,
+      customer?.autoPaid ? "автооплата я" : "",
+      ...item.trackNumbers,
+    ]
       .filter(Boolean)
       .join(" ")
       .toLocaleLowerCase("ru-RU");

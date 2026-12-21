@@ -16,16 +16,16 @@ const props = defineProps<{
   rows: ItemRowView[];
   customer?: Customer;
   customerId: number;
-  isSelf: boolean;
+  autoPaid: boolean;
   parcel: Parcel;
   payment: PaymentRead;
 }>();
 
 const ownerLabel = computed(() =>
-  props.customer?.isSelf ? "Вы" : (props.customer?.name ?? "Без заказчика"),
+  props.customer?.autoPaid ? "Вы" : (props.customer?.name ?? "Без заказчика"),
 );
 const ownerTitle = computed(() =>
-  props.customer?.isSelf ? "Ваш товар" : `Товар: ${props.customer?.name ?? "без заказчика"}`,
+  props.customer?.autoPaid ? "Ваш товар" : `Товар: ${props.customer?.name ?? "без заказчика"}`,
 );
 
 const emit = defineEmits<{
@@ -37,7 +37,7 @@ const emit = defineEmits<{
 }>();
 
 function facts(row: ItemRowView) {
-  return itemRowFacts(props.parcel.status, row.item, props.isSelf);
+  return itemRowFacts(props.parcel.status, row.item, props.autoPaid);
 }
 
 function badgeClass(row: ItemRowView): string {
@@ -65,7 +65,7 @@ function itemPaid(itemId: number): boolean {
     class="item parcel-entry item-entry"
     :data-status="row.item.status"
     :data-search="row.searchText"
-    :data-self="String(props.isSelf)"
+    :data-auto-paid="String(props.autoPaid)"
   >
     <div class="parcel-entry__body min-w-0">
       <div class="parcel-entry__head">
@@ -108,7 +108,11 @@ function itemPaid(itemId: number): boolean {
         </div>
       </div>
       <div class="parcel-entry__hint">
-        <span class="item-entry__owner" :class="{ 'is-self': props.isSelf }" :title="ownerTitle">
+        <span
+          class="item-entry__owner"
+          :class="{ 'is-auto-paid': props.autoPaid }"
+          :title="ownerTitle"
+        >
           {{ ownerLabel }}
         </span>
         <span class="item-entry__sep" aria-hidden="true"> · </span>
@@ -233,7 +237,7 @@ function itemPaid(itemId: number): boolean {
   color: var(--color-ink-soft);
   font-weight: 600;
 }
-.item-entry__owner.is-self {
+.item-entry__owner.is-auto-paid {
   color: var(--color-accent-strong);
 }
 .item-entry__sep {

@@ -142,8 +142,12 @@ const reviewCustomer = computed(() => {
   const customer = customers.value.find((c) => c.id === fromItem);
   return customerLabel({
     name: customer?.name ?? "Без заказчика",
-    isSelf: customer?.isSelf ?? false,
+    autoPaid: customer?.autoPaid ?? false,
   });
+});
+const reviewSelfPay = computed(() => {
+  const fromItem = items.value[0]?.customerId ?? selectedCustomerId.value;
+  return customers.value.find((c) => c.id === fromItem)?.autoPaid ?? false;
 });
 
 const loadScope = new AbortController();
@@ -692,6 +696,9 @@ async function saveBatch(): Promise<void> {
         <h1 id="checkTitle" tabindex="-1" data-autofocus class="sr-only">Проверка партии</h1>
         <div class="check-list">
           <div class="check-row"><span>Заказчик</span><b>{{ reviewCustomer }}</b></div>
+          <p v-if="reviewSelfPay" class="info-box">
+            Автооплата: долг по покупкам этого заказчика не считается.
+          </p>
           <div class="check-row">
             <span>Оплачено</span><b>{{ cny(totalCNY) }} · {{ byn(totalBYN) }}</b>
           </div>
@@ -886,6 +893,16 @@ async function saveBatch(): Promise<void> {
   .page-batch :is(input, select) {
     min-height: 52px;
   }
+}
+.info-box {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2-5) var(--space-3);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-xs);
+  background: var(--color-accent-wash);
+  color: var(--color-ink-soft);
+  font-size: 13px;
+  line-height: 1.45;
 }
 .check-notice {
   margin: var(--space-3) 0 0;

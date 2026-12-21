@@ -79,7 +79,7 @@ describe("customerBalances", () => {
       parcel: parcel(),
       items: [item(1, 1, 100, [300]), item(2, 2, 100, [700])],
       paymentState: createEmptyPaymentState(),
-      selfCustomerId: 1,
+      autoPaidCustomerId: 1,
     });
 
     const self = result.byCustomer.get(1)!;

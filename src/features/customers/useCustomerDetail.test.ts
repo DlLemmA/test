@@ -17,8 +17,8 @@ const CREATED_AT = "2026-11-23T00:00:00.000Z";
 function data(shippingCostBYN = 30): StatementData {
   return {
     customers: [
-      Customer.fromPersistence({ id: 1, name: "Я", isSelf: true }),
-      Customer.fromPersistence({ id: 2, name: "Катя", isSelf: false }),
+      Customer.fromPersistence({ id: 1, name: "Я", autoPaid: true }),
+      Customer.fromPersistence({ id: 2, name: "Катя", autoPaid: false }),
     ],
     parcels: [
       Parcel.fromPersistence({

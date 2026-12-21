@@ -24,8 +24,8 @@ const parcel = Parcel.fromPersistence({
   createdAt: CREATED_AT,
 });
 const customers = [
-  Customer.fromPersistence({ id: 1, name: "Я", isSelf: true }),
-  Customer.fromPersistence({ id: 2, name: "Катя", isSelf: false }),
+  Customer.fromPersistence({ id: 1, name: "Я", autoPaid: true }),
+  Customer.fromPersistence({ id: 2, name: "Катя", autoPaid: false }),
 ];
 
 function item(

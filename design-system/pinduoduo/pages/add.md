@@ -41,6 +41,8 @@ Override for `design-system/pinduoduo/MASTER.md`.
 - Customer is selected on step 1; step 2 uses that selection when adding goods.
 - Row edits validate on blur; the review action revalidates and normalizes all
   rows before advancing.
+- The review step shows the customer and an accent info box when that customer
+  is auto-paid (`isSelf`), explaining that their purchases are not a debt.
 
 ## Import block
 

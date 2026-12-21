@@ -2,18 +2,18 @@ import { effectivePaid } from "@/features/parcels/kernel/domain";
 import { Payment } from "@/features/parcels/kernel/domain/Payment";
 import type { PaymentRepository, PlannedPayment } from "@/features/parcels/kernel/domain/ports";
 
-export type SelfCustomerIdProvider = () => Promise<number | undefined>;
+export type AutoPaidCustomerIdProvider = () => Promise<number | undefined>;
 
 /**
  * One seam for recording payments: lookup, paid-state transitions, batch
- * updates and the self-is-always-paid rule live here. Callers only describe
- * which lines should change; the module resolves the self customer itself, so
- * no caller can accidentally mark self as unpaid.
+ * updates and the auto-paid rule live here. Callers only describe
+ * which lines should change; the module resolves the auto-paid customer itself, so
+ * no caller can accidentally mark it as unpaid.
  */
 export class PaymentService {
   constructor(
     private paymentRepo: PaymentRepository,
-    private selfCustomerId: SelfCustomerIdProvider,
+    private autoPaidCustomerId: AutoPaidCustomerIdProvider,
   ) {}
 
   async setItemPaid(
@@ -22,21 +22,21 @@ export class PaymentService {
     customerId: number,
     paid: boolean,
   ): Promise<Payment> {
-    const selfCustomerId = await this.selfCustomerId();
+    const autoPaidCustomerId = await this.autoPaidCustomerId();
     const payments = await this.paymentRepo.findByParcelAndCustomer(parcelId, customerId);
     const current = payments.find((p) => p.type === "item" && p.itemId === itemId);
-    return this.saveItem(current, parcelId, itemId, customerId, paid, selfCustomerId);
+    return this.saveItem(current, parcelId, itemId, customerId, paid, autoPaidCustomerId);
   }
 
   async setShippingPaid(parcelId: number, customerId: number, paid: boolean): Promise<Payment> {
-    const selfCustomerId = await this.selfCustomerId();
+    const autoPaidCustomerId = await this.autoPaidCustomerId();
     const payments = await this.paymentRepo.findByParcelAndCustomer(parcelId, customerId);
     const current = payments.find((p) => p.type === "shipping");
-    return this.saveShipping(current, parcelId, customerId, paid, selfCustomerId);
+    return this.saveShipping(current, parcelId, customerId, paid, autoPaidCustomerId);
   }
 
   async toggleItemPayment(parcelId: number, itemId: number, customerId: number): Promise<Payment> {
-    const selfCustomerId = await this.selfCustomerId();
+    const autoPaidCustomerId = await this.autoPaidCustomerId();
     const payments = await this.paymentRepo.findByParcelAndCustomer(parcelId, customerId);
     const current = payments.find((p) => p.type === "item" && p.itemId === itemId);
     return this.saveItem(
@@ -45,12 +45,12 @@ export class PaymentService {
       itemId,
       customerId,
       !(current?.paid ?? false),
-      selfCustomerId,
+      autoPaidCustomerId,
     );
   }
 
   async toggleShippingPayment(parcelId: number, customerId: number): Promise<Payment> {
-    const selfCustomerId = await this.selfCustomerId();
+    const autoPaidCustomerId = await this.autoPaidCustomerId();
     const payments = await this.paymentRepo.findByParcelAndCustomer(parcelId, customerId);
     const current = payments.find((p) => p.type === "shipping");
     return this.saveShipping(
@@ -58,7 +58,7 @@ export class PaymentService {
       parcelId,
       customerId,
       !(current?.paid ?? false),
-      selfCustomerId,
+      autoPaidCustomerId,
     );
   }
 
@@ -70,23 +70,25 @@ export class PaymentService {
     paid: boolean,
     shipping: boolean,
   ): Promise<Payment[]> {
-    const selfCustomerId = await this.selfCustomerId();
+    const autoPaidCustomerId = await this.autoPaidCustomerId();
     const payments = await this.paymentRepo.findByParcelAndCustomer(parcelId, customerId);
-    const effective = effectivePaid(customerId, selfCustomerId, paid);
+    const effective = effectivePaid(customerId, autoPaidCustomerId, paid);
     const itemPayment = (itemId: number) =>
       payments.find((p) => p.type === "item" && p.itemId === itemId);
 
     const pending = itemIds.filter((itemId) => (itemPayment(itemId)?.paid ?? false) !== effective);
     const changed = await Promise.all(
       pending.map((itemId) =>
-        this.saveItem(itemPayment(itemId), parcelId, itemId, customerId, paid, selfCustomerId),
+        this.saveItem(itemPayment(itemId), parcelId, itemId, customerId, paid, autoPaidCustomerId),
       ),
     );
 
     if (shipping) {
       const current = payments.find((p) => p.type === "shipping");
       if ((current?.paid ?? false) !== effective) {
-        changed.push(await this.saveShipping(current, parcelId, customerId, paid, selfCustomerId));
+        changed.push(
+          await this.saveShipping(current, parcelId, customerId, paid, autoPaidCustomerId),
+        );
       }
     }
 
@@ -94,19 +96,19 @@ export class PaymentService {
   }
 
   /**
-   * Plan the self customer's payments for a batch that does not exist yet.
+   * Plan the auto-paid customer’s payments for a batch that does not exist yet.
    * itemIndex is 1-based so the RPC can resolve the generated item ids.
    */
   planBatchPayments(
     items: Array<{ index: number; customerId: number }>,
-    selfCustomerId: number | undefined,
+    autoPaidCustomerId: number | undefined,
   ): PlannedPayment[] {
-    if (selfCustomerId === undefined) return [];
+    if (autoPaidCustomerId === undefined) return [];
     const now = new Date();
     const paidAt = now.toISOString().split("T")[0];
     const createdAt = now.toISOString();
     return items
-      .filter((item) => effectivePaid(item.customerId, selfCustomerId, false))
+      .filter((item) => effectivePaid(item.customerId, autoPaidCustomerId, false))
       .map((item) => ({
         itemIndex: item.index,
         customerId: item.customerId,
@@ -117,15 +119,15 @@ export class PaymentService {
       }));
   }
 
-  /** Record the self customer's share of a new batch as paid in one call. */
+  /** Record the auto-paid customer’s share of a new batch as paid in one call. */
   async markSelfItemsPaid(
     parcelId: number,
     items: Array<{ id: number; customerId: number }>,
   ): Promise<Payment[]> {
-    const selfCustomerId = await this.selfCustomerId();
-    if (selfCustomerId === undefined) return [];
-    const itemIds = items.filter((item) => item.customerId === selfCustomerId).map((i) => i.id);
-    return this.setParcelPayment(parcelId, selfCustomerId, itemIds, true, false);
+    const autoPaidCustomerId = await this.autoPaidCustomerId();
+    if (autoPaidCustomerId === undefined) return [];
+    const itemIds = items.filter((item) => item.customerId === autoPaidCustomerId).map((i) => i.id);
+    return this.setParcelPayment(parcelId, autoPaidCustomerId, itemIds, true, false);
   }
 
   private async saveItem(
@@ -134,9 +136,9 @@ export class PaymentService {
     itemId: number,
     customerId: number,
     paid: boolean,
-    selfCustomerId: number | undefined,
+    autoPaidCustomerId: number | undefined,
   ): Promise<Payment> {
-    const effective = effectivePaid(customerId, selfCustomerId, paid);
+    const effective = effectivePaid(customerId, autoPaidCustomerId, paid);
     if (current) {
       return current.paid === effective
         ? current
@@ -152,9 +154,9 @@ export class PaymentService {
     parcelId: number,
     customerId: number,
     paid: boolean,
-    selfCustomerId: number | undefined,
+    autoPaidCustomerId: number | undefined,
   ): Promise<Payment> {
-    const effective = effectivePaid(customerId, selfCustomerId, paid);
+    const effective = effectivePaid(customerId, autoPaidCustomerId, paid);
     if (current) {
       return current.paid === effective
         ? current

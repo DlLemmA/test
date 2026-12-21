@@ -47,7 +47,7 @@ export type CustomerParcelRead = {
 export type CustomerScreen = {
   customer: Customer;
   label: string;
-  isSelf: boolean;
+  autoPaid: boolean;
   balance: CustomerBalance;
   broughtWeight: string | null;
   itemsCount: number;
@@ -66,7 +66,7 @@ function parcelRead(entry: CustomerParcelStatement, customer: Customer): Custome
   const payment = read.forCustomer(customer.id);
   const debt: ParcelDebtFacts = {
     remaining: payment.share.remaining,
-    isSelf: payment.isSelf,
+    autoPaid: payment.autoPaid,
     deliveryInvoiced: payment.deliveryInvoiced,
   };
 
@@ -96,7 +96,7 @@ export function buildScreen(statement: CustomerStatement): CustomerScreen {
   return {
     customer: statement.customer,
     label: customerLabel(statement.customer),
-    isSelf: statement.customer.isSelf,
+    autoPaid: statement.customer.autoPaid,
     balance: statement.balance,
     broughtWeight: broughtWeight(statement.items),
     itemsCount: statement.items.length,
