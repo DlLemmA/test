@@ -142,11 +142,11 @@ const saveLabel = computed(() =>
   screen.value.currentWeight != null ? "Перезаписать вес" : "Сохранить вес",
 );
 
-const manualHint = computed(() =>
-  hint.value === "Сканируйте трек-номер"
-    ? "Выберите трек из списка или введите номер."
-    : hint.value,
-);
+const manualHint = computed(() => {
+  if (error.value) return "Введите номер с этикетки или выберите товар из списка.";
+  if (hint.value === "Сканируйте трек-номер") return "Выберите трек из списка или введите номер.";
+  return hint.value;
+});
 
 const cameraHint = computed(() => {
   if (cameraOn.value) return hint.value;
@@ -297,6 +297,7 @@ function reload(): void {
         id="processCamera"
         v-show="state.step === 'scanning'"
         class="process-camera"
+        :class="{ 'is-unavailable': Boolean(error) && !cameraOn }"
         aria-label="Сканер штрихкодов"
       >
         <video
@@ -524,6 +525,36 @@ function reload(): void {
   border-radius: var(--radius-lg);
   background: var(--color-night);
   color: var(--color-paper);
+}
+/* A failed or blocked camera collapses to a compact notice instead of keeping
+   a dead 4:3 night frame between the error and the manual track field. */
+.process-camera.is-unavailable {
+  aspect-ratio: auto;
+  border-color: var(--color-line-strong);
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+.process-camera.is-unavailable .process-camera__video,
+.process-camera.is-unavailable .process-reticle {
+  display: none;
+}
+.process-camera.is-unavailable .process-camera__hint {
+  position: static;
+  margin: 0;
+  padding: var(--space-3) var(--space-3-5) var(--space-1);
+  background: transparent;
+  color: var(--color-muted);
+  text-align: left;
+}
+.process-camera.is-unavailable .process-camera__bar {
+  position: static;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+.process-camera.is-unavailable .process-camera__toggle {
+  border-color: var(--color-line-strong);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  backdrop-filter: none;
 }
 .process-camera__video {
   position: absolute;

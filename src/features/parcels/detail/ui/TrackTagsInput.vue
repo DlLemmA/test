@@ -231,7 +231,7 @@ watch(
 }
 /* Override the global input rule: the shell above is the visible control. */
 .track-add__input {
-  flex: 1 1 8rem;
+  flex: 1 1 10rem;
   min-inline-size: 6rem;
   min-block-size: 24px;
   margin: 0;

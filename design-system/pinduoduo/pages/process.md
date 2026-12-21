@@ -44,6 +44,10 @@ When no tracks remain, the work area becomes a finished state with "Все тр�
 - A camera failure is recoverable: the inline error keeps a retry action, the
   toggle can restart the camera, and the track combobox stays usable below the
   camera section.
+- While a camera error is showing and the camera is off, the night `4:3` frame
+  collapses to a compact paper notice with the `Камера недоступна` hint and the
+  start-camera pill. Do not keep a dead black viewfinder between the error and
+  the manual track field.
 
 ## Track search
 

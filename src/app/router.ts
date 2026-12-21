@@ -4,7 +4,7 @@
 // ============================================
 
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from "vue-router";
-import { authSession } from "@/core/auth";
+import { authSession, waitForAuth } from "@/core/auth";
 import { clearMainScroll, mainScrollTarget, takeMainScroll } from "./scroll";
 import SignInView from "./SignInView.vue";
 
@@ -18,6 +18,29 @@ export type AppRoute =
   | "add"
   | "sign-in";
 
+const loadParcelList = () => import("@/features/parcels/list/ui/ParcelListView.vue");
+const loadParcelDetail = () => import("@/features/parcels/detail/ui/ParcelDetailView.vue");
+const loadParcelTracks = () => import("@/features/parcels/detail/ui/ParcelTracksView.vue");
+const loadParcelProcess = () => import("@/features/parcels/receiving/ui/ParcelProcessView.vue");
+const loadCustomers = () => import("@/features/customers/CustomersView.vue");
+const loadCustomerDetail = () => import("@/features/customers/CustomerDetailView.vue");
+const loadParcelAdd = () => import("@/features/parcels/add/ui/ParcelAddView.vue");
+
+const routeLoaders = [
+  loadParcelList,
+  loadParcelDetail,
+  loadParcelTracks,
+  loadParcelProcess,
+  loadCustomers,
+  loadCustomerDetail,
+  loadParcelAdd,
+];
+
+/** Warm lazy route chunks while the browser is idle so navigation is instant. */
+export function prefetchAppRoutes(): void {
+  for (const load of routeLoaders) void load().catch(() => undefined);
+}
+
 const routes: RouteRecordRaw[] = [
   {
     path: "/sign-in",
@@ -28,37 +51,37 @@ const routes: RouteRecordRaw[] = [
   {
     path: "/parcels",
     name: "parcels",
-    component: () => import("@/features/parcels/list/ui/ParcelListView.vue"),
+    component: loadParcelList,
   },
   {
     path: "/parcel/:parcelId",
     name: "parcel",
-    component: () => import("@/features/parcels/detail/ui/ParcelDetailView.vue"),
+    component: loadParcelDetail,
   },
   {
     path: "/parcel/:parcelId/tracks",
     name: "tracks",
-    component: () => import("@/features/parcels/detail/ui/ParcelTracksView.vue"),
+    component: loadParcelTracks,
   },
   {
     path: "/parcel/:parcelId/process",
     name: "process",
-    component: () => import("@/features/parcels/receiving/ui/ParcelProcessView.vue"),
+    component: loadParcelProcess,
   },
   {
     path: "/people",
     name: "people",
-    component: () => import("@/features/customers/CustomersView.vue"),
+    component: loadCustomers,
   },
   {
     path: "/customer/:customerId",
     name: "customer",
-    component: () => import("@/features/customers/CustomerDetailView.vue"),
+    component: loadCustomerDetail,
   },
   {
     path: "/add/:parcelId?",
     name: "add",
-    component: () => import("@/features/parcels/add/ui/ParcelAddView.vue"),
+    component: loadParcelAdd,
   },
   { path: "/:pathMatch(.*)*", redirect: { name: "parcels", params: {} } },
 ];
@@ -78,7 +101,10 @@ export const appRouter = createRouter({
   },
 });
 
-appRouter.beforeEach((to) => {
+appRouter.beforeEach(async (to) => {
+  // The shell mounts before the stored session/PKCE callback is resolved.
+  // Waiting here prevents a deep link from bouncing to sign-in on cold start.
+  await waitForAuth();
   if (to.name === "sign-in") {
     return authSession.value ? { name: "parcels" } : true;
   }

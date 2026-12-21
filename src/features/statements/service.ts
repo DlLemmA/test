@@ -52,15 +52,18 @@ export interface CustomerListFact {
 }
 
 export async function getParcelStatement(parcelId: number): Promise<ParcelStatement | null> {
-  const parcel = await parcelRepository.findById(parcelId);
-  if (!parcel) return null;
-
-  const [items, payments] = await Promise.all([
+  // One network round trip: the parcel, its items, payments and the small
+  // customer table load together instead of waiting for each other.
+  const [parcel, items, payments, allCustomers] = await Promise.all([
+    parcelRepository.findById(parcelId),
     parcelItemRepository.findByParcelId(parcelId),
     paymentRepository.findByParcelId(parcelId),
+    customerRepository.findAll(),
   ]);
-  const customerIds = [...new Set(items.map((item) => item.customerId))];
-  const customers = await customerRepository.findByIds(customerIds);
+  if (!parcel) return null;
+
+  const customerIds = new Set(items.map((item) => item.customerId));
+  const customers = allCustomers.filter((customer) => customerIds.has(customer.id));
 
   return buildParcelStatement({ customers, parcels: [parcel], items, payments }, parcelId);
 }
@@ -111,9 +114,13 @@ export async function getParcelListFacts(): Promise<ParcelListFact[]> {
 }
 
 export async function getCustomerStatement(customerId: number): Promise<CustomerStatement | null> {
-  const [customer, customerItems] = await Promise.all([
+  // Load the customer, their items and the small customer table together.
+  // The parcel slice then loads in one parallel batch, so the whole statement
+  // costs two round trips instead of four.
+  const [customer, customerItems, allCustomers] = await Promise.all([
     customerRepository.findById(customerId),
     parcelItemRepository.findByCustomerId(customerId),
+    customerRepository.findAll(),
   ]);
   if (!customer) return null;
   if (customerItems.length === 0) {
@@ -130,16 +137,9 @@ export async function getCustomerStatement(customerId: number): Promise<Customer
     paymentRepository.findByParcelIds(parcelIds),
   ]);
 
-  // Only involved customers + the auto-paid customer (that rule affects balances).
-  const involvedIds = [...new Set(parcelItems.map((item) => item.customerId))];
-  const customers = await customerRepository.findByIds(involvedIds);
-  const hasAutoPaid = customers.some((c) => c.autoPaid);
-  if (!hasAutoPaid) {
-    const all = await customerRepository.findAll();
-    const autoPaidCustomer = all.find((c) => c.autoPaid);
-    if (autoPaidCustomer && !customers.some((c) => c.id === autoPaidCustomer.id))
-      customers.push(autoPaidCustomer);
-  }
+  // Every involved customer + the auto-paid customer (that rule affects balances).
+  const involvedIds = new Set(parcelItems.map((item) => item.customerId));
+  const customers = allCustomers.filter((entry) => involvedIds.has(entry.id) || entry.autoPaid);
 
   const data: StatementData = { customers, parcels, items: parcelItems, payments };
   return buildCustomerStatement(data, customerId);

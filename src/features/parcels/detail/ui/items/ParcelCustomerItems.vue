@@ -21,12 +21,9 @@ const props = defineProps<{
   payment: PaymentRead;
 }>();
 
-const ownerLabel = computed(() =>
-  props.customer?.autoPaid ? "Вы" : (props.customer?.name ?? "Без заказчика"),
-);
-const ownerTitle = computed(() =>
-  props.customer?.autoPaid ? "Ваш товар" : `Товар: ${props.customer?.name ?? "без заказчика"}`,
-);
+// Auto-pay is a status, not a replacement for the customer's name.
+const ownerLabel = computed(() => props.customer?.name ?? "Без заказчика");
+const ownerTitle = computed(() => `Товар: ${ownerLabel.value}`);
 
 const emit = defineEmits<{
   editItem: [itemId: number, customerId: number];
@@ -114,6 +111,7 @@ function itemPaid(itemId: number): boolean {
           :title="ownerTitle"
         >
           {{ ownerLabel }}
+          <span v-if="props.autoPaid" class="owner-auto-paid">автооплата</span>
         </span>
         <span class="item-entry__sep" aria-hidden="true"> · </span>
         <span class="item-entry__hint-text">
@@ -239,6 +237,12 @@ function itemPaid(itemId: number): boolean {
 }
 .item-entry__owner.is-auto-paid {
   color: var(--color-accent-strong);
+}
+.owner-auto-paid {
+  margin-inline-start: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
 }
 .item-entry__sep {
   margin-inline: 3px;

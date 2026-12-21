@@ -96,7 +96,7 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
           <span v-if="screen.facts.autoPaid" class="auto-paid-badge">Автооплата</span>
         </div>
         <p class="detail-hero__next">
-          {{ screen.facts.autoPaid ? "Мой профиль" : "Заказчик" }}
+          {{ screen.facts.autoPaid ? "Профиль" : "Заказчик" }}
         </p>
         <p class="detail-hero__facts">
           {{ t(ITEM_FORMS, screen.facts.itemsCount) }} в

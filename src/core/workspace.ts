@@ -13,13 +13,21 @@ function throwIfError(error: PostgrestError | null): void {
   if (error) throw cloudError(error);
 }
 
+/** The signed-in account is real, but it is not invited to this workspace. */
+export class WorkspaceAccessError extends Error {
+  constructor() {
+    super("Этот аккаунт не добавлен в общий доступ");
+    this.name = "WorkspaceAccessError";
+  }
+}
+
 /** RLS is silent about missing membership; ask explicitly so the UI can explain it. */
 export async function assertWorkspaceMember(): Promise<void> {
   if (isTestSession()) return;
   const { data, error } = await getSupabaseClient().rpc("is_workspace_member");
   throwIfError(error);
   if (data !== true) {
-    throw new Error("Этот аккаунт не добавлен в общий доступ");
+    throw new WorkspaceAccessError();
   }
 }
 

@@ -254,6 +254,7 @@ describe("parcel process camera", () => {
     expect(wrapper.find(".inline-error").text()).toContain("запрещён");
     expect(wrapper.find("#processToggleCamera").text()).toContain("Включить камеру");
     expect(wrapper.find("#processHint").text()).toBe("Камера недоступна");
+    expect(wrapper.find("#processCamera").classes()).toContain("is-unavailable");
 
     const input = wrapper.find<HTMLInputElement>("#processTrack");
     expect(input.exists()).toBe(true);

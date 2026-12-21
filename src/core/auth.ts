@@ -1,6 +1,7 @@
 // ============================================
-// Magic-link auth state. The router must not start until the PKCE callback has
-// been exchanged, so initAuth() is awaited by main.ts before app.mount().
+// Magic-link auth state. The app shell mounts before auth settles, so the
+// router guard awaits waitForAuth() instead of flashing the sign-in screen
+// while the stored session or PKCE callback is still being exchanged.
 // ============================================
 
 import type { AuthError, Session } from "@supabase/supabase-js";
@@ -21,6 +22,22 @@ export const authSession = shallowRef<Session | null>(null);
 export const authReady = shallowRef(false);
 
 let unsubscribe: (() => void) | null = null;
+let authInitStarted = false;
+let authReadyWaiter: (() => void) | null = null;
+
+function markAuthReady(): void {
+  authReady.value = true;
+  authReadyWaiter?.();
+  authReadyWaiter = null;
+}
+
+/** Resolves once the initial auth check has settled (or immediately if it never started). */
+export function waitForAuth(): Promise<void> {
+  if (authReady.value || !authInitStarted) return Promise.resolve();
+  return new Promise((resolve) => {
+    authReadyWaiter = resolve;
+  });
+}
 
 export function isTestSession(): boolean {
   return isTestMode();
@@ -29,7 +46,7 @@ export function isTestSession(): boolean {
 export function enableTestSession(): void {
   setTestMode(true);
   authSession.value = TEST_SESSION;
-  authReady.value = true;
+  markAuthReady();
 }
 
 function authMessage(error: AuthError): Error {
@@ -37,27 +54,32 @@ function authMessage(error: AuthError): Error {
 }
 
 export async function initAuth(): Promise<void> {
+  authInitStarted = true;
   authReady.value = false;
 
   if (isTestSession()) {
     authSession.value = TEST_SESSION;
-    authReady.value = true;
+    markAuthReady();
     return;
   }
 
-  const supabase = getSupabaseClient();
-  const { data, error } = await supabase.auth.getSession();
-  if (error) throw authMessage(error);
-  authSession.value = data.session;
+  try {
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw authMessage(error);
+    authSession.value = data.session;
 
-  unsubscribe?.();
-  const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-    authSession.value = session;
-    if (!session) clearTestStore();
-  });
-  unsubscribe = () => subscription.subscription.unsubscribe();
-
-  authReady.value = true;
+    unsubscribe?.();
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      authSession.value = session;
+      if (!session) clearTestStore();
+    });
+    unsubscribe = () => subscription.subscription.unsubscribe();
+  } finally {
+    // The guard must stop waiting even when the check failed; the caller
+    // decides whether to show an error or the sign-in screen.
+    markAuthReady();
+  }
 }
 
 export async function sendMagicLink(email: string): Promise<void> {
