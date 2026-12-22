@@ -23,6 +23,7 @@ export type ItemGroupsSearchResult = {
   total: number;
   queryLength: number;
   filter: MissingFilter;
+  customerId: number | null;
 };
 
 export interface ItemRowView {
@@ -62,9 +63,10 @@ export function buildItemGroups(
   readiness: ItemReadinessIds,
   query: string,
   filter: MissingFilter = null,
+  customerId: number | null = null,
 ): ItemGroupsView {
   const tokens = query.trim().toLocaleLowerCase("ru-RU").split(/\s+/).filter(Boolean);
-  const searching = tokens.length > 0 || filter !== null;
+  const searching = tokens.length > 0 || filter !== null || customerId !== null;
   const customerMap = new Map(customers.map((customer) => [customer.id, customer]));
   const grouped = new Map<number, ParcelItem[]>();
 
@@ -78,8 +80,8 @@ export function buildItemGroups(
   let visible = 0;
   const groups: ItemGroupView[] = [];
 
-  for (const [customerId, groupItems] of grouped) {
-    const customer = customerMap.get(customerId);
+  for (const [groupCustomerId, groupItems] of grouped) {
+    const customer = customerMap.get(groupCustomerId);
     const name = customer?.name || "Без заказчика";
     const rows = groupItems.map((item) => {
       const status = parcelItemStatusInfo(item.status);
@@ -106,6 +108,7 @@ export function buildItemGroups(
       };
     });
     const visibleRows = rows.filter((row) => {
+      if (customerId !== null && groupCustomerId !== customerId) return false;
       if (!tokens.every((token) => row.searchText.includes(token))) return false;
       if (filter === "tracks") return row.needsTrackConfirmation;
       if (filter === "weights") return row.needsWeight;
@@ -114,7 +117,7 @@ export function buildItemGroups(
     if (searching && visibleRows.length === 0) continue;
     visible += visibleRows.length;
     groups.push({
-      customerId,
+      customerId: groupCustomerId,
       customer,
       name,
       label: customerLabel({ name, autoPaid: customer?.autoPaid || false }),
@@ -125,16 +128,19 @@ export function buildItemGroups(
 
   return {
     groups,
-    result: { visible, total: items.length, queryLength: tokens.length, filter },
+    result: { visible, total: items.length, queryLength: tokens.length, filter, customerId },
   };
 }
 
 export function itemSearchCountText(result: ItemGroupsSearchResult): string {
-  const { visible, total, queryLength, filter } = result;
-  if (queryLength === 0 && filter === null) return "";
+  const { visible, total, queryLength, filter, customerId } = result;
+  if (queryLength === 0 && filter === null && customerId === null) return "";
   if (queryLength === 0) {
-    const missing = filter === "weights" ? "веса" : "треков";
-    return `${t(ITEM_BARE_FORMS, visible)} без ${missing} из ${total}`;
+    if (filter !== null) {
+      const missing = filter === "weights" ? "веса" : "треков";
+      return `${t(ITEM_BARE_FORMS, visible)} без ${missing} из ${total}`;
+    }
+    return `${t(ITEM_BARE_FORMS, visible)} из ${total}`;
   }
   return `${t(FOUND_FORMS, visible)} ${visible} из ${total}`;
 }

@@ -57,7 +57,7 @@ test.describe("MakeAnOrder", () => {
     const selfGroup = page.locator('[data-item-group][data-customer="1"]');
     await expect(selfGroup).toContainText("Товар Я из партии");
     await expect(selfGroup.locator("[data-toggle-payment]").first()).toBeChecked();
-    await expect(selfGroup.locator(".item-pay-summary")).toContainText("Оплачено");
+    await expect(selfGroup.locator(".item-entry__price")).toContainText("BYN");
   });
 
   test("adds a batch to the preselected draft", async ({ page }) => {

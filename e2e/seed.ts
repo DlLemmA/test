@@ -37,8 +37,8 @@ const CREATED_AT = "2026-01-01T00:00:00.000Z";
 
 const DEMO_SNAPSHOT = (createdAt: string, schema: AppSchema): SchemaSnapshot => ({
   customers: [
-    { id: 1, name: "Я", isSelf: true },
-    { id: 2, name: "Катя", isSelf: false },
+    { id: 1, name: "Я", autoPaid: true },
+    { id: 2, name: "Катя", autoPaid: false },
   ],
   parcels: [
     { id: 1, status: schema.parcelStatus[0], createdAt },

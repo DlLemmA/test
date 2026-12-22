@@ -41,7 +41,6 @@ const {
   toggleGoods,
   toggleShipping,
   toggleItemPayment,
-  toggleLost,
   closeDelete,
   confirmDelete,
   saveParcel,
@@ -273,7 +272,6 @@ watch(
         @toggle-goods="(customerId, checked) => toggleGoods(customerId, checked)"
         @toggle-shipping="(customerId) => toggleShipping(customerId)"
         @toggle-item-payment="(itemId) => toggleItemPayment(itemId)"
-        @toggle-lost="(itemId) => toggleLost(itemId)"
       />
 
       <ParcelShipForm

@@ -65,8 +65,6 @@ export interface ItemRowFacts extends ItemStageFacts {
   canPay: boolean;
   /** Confirmation belongs to the stages where tracks can still be corrected. */
   showTracksComplete: boolean;
-  /** Loss is a receiving fact, not a draft or finished-ledger control. */
-  showLost: boolean;
   canEdit: boolean;
   canMove: boolean;
   canDelete: boolean;
@@ -96,7 +94,6 @@ export function itemRowFacts(
       parcelStatus === "done" && !lost ? (weightG > 0 ? `вес ${weightG} г` : "вес не задан") : null,
     canPay: !autoPaid,
     showTracksComplete: false,
-    showLost: parcelStatus === "shipped" || receiving,
     canEdit: parcelStatus !== "done",
     canMove: parcelStatus === "draft",
     canDelete: parcelStatus === "draft",

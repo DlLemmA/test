@@ -283,6 +283,29 @@
   @apply mt-1 text-sm text-muted;
 }
 
+/* --- Receipt footer settlement checks --- */
+.settle-entry__checks {
+  display: grid;
+}
+.settle-entry__checks .pay-summary {
+  gap: var(--space-2);
+  min-block-size: 40px;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.settle-entry__checks .pay-summary:last-child {
+  border-bottom: 0;
+}
+.settle-entry__checks .pay-summary.is-locked {
+  color: var(--color-muted);
+  cursor: default;
+}
+.settle-entry__checks .pay-summary.is-paid,
+.settle-entry__checks .pay-summary.is-paid .pay-summary__note,
+.settle-entry__checks .pay-summary.is-paid .pay-summary__amount {
+  color: var(--color-positive);
+}
+
 /* Errors live next to the field or action that caused them. */
 .field-error,
 .inline-error {

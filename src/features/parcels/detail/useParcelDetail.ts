@@ -7,7 +7,6 @@
 import { computed, reactive, shallowRef, type ShallowRef } from "vue";
 import { useQuery } from "@pinia/colada";
 import { parcelKeys } from "@/core/queryKeys";
-import type { ParcelItemStatus } from "@/core/dbSchema";
 import type { ToastType } from "@/core/state";
 import type { Customer } from "@/features/customers/kernel/domain";
 import type { PaymentDeps } from "@/features/payment/PaymentDeps";
@@ -116,7 +115,6 @@ export type ParcelDetailController = {
   toggleShipping(customerId: number): Promise<void>;
   toggleItemPayment(itemId: number): Promise<void>;
   toggleTracksComplete(itemId: number): Promise<void>;
-  toggleLost(itemId: number): Promise<void>;
   openWizard(itemId: number | null, step: ItemFormStep): void;
   openMove(itemId: number): void;
   openDelete(itemId: number): void;
@@ -413,27 +411,6 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     });
   };
 
-  const toggleLost = (itemId: number): Promise<void> => {
-    const current = facts.value;
-    const item = current?.items.find((candidate) => candidate.id === itemId);
-    if (!current || !item) return Promise.resolve();
-    const lost = item.status !== "lost";
-    const nextStatus: ParcelItemStatus = lost
-      ? "lost"
-      : current.parcel.status === "received"
-        ? "received"
-        : "shipped";
-    return run({
-      run: () => deps.updateItem(itemId, { status: nextStatus }),
-      errorCopy: "Не удалось изменить отметку о потере",
-      retry: () => void toggleLost(itemId),
-      success: {
-        message: `${item.name} — ${lost ? "потерян" : "не потерян"}`,
-        type: lost ? "warn" : "info",
-      },
-    });
-  };
-
   let wizardLoad = 0;
   function openWizard(itemId: number | null, step: ItemFormStep): void {
     const load = ++wizardLoad;
@@ -617,7 +594,6 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     toggleShipping,
     toggleItemPayment,
     toggleTracksComplete,
-    toggleLost,
     openWizard,
     openMove,
     openDelete,

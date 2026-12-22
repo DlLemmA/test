@@ -10,6 +10,7 @@ import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
 import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
+import ParcelReceipt from "./ui/ParcelReceipt.vue";
 import { customerDetailDeps } from "./CustomerDetailDeps";
 import { useCustomerDetail } from "./useCustomerDetail";
 
@@ -142,119 +143,16 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
       Автооплата — долг по покупкам не считается, показываем только потраченное
     </p>
 
-    <template v-if="screen.facts.parcelsCount">
-      <section
+    <div v-if="screen.facts.parcelsCount" class="customer-receipts">
+      <ParcelReceipt
         v-for="entry in screen.facts.entries"
         :key="entry.id"
-        class="section customer-statement"
-      >
-        <div class="parcel-entry parcel-line" :data-status="entry.parcel.status">
-          <div class="parcel-entry__date" :title="entry.view.date.title">
-            <b>{{ entry.view.date.day }}</b>
-            <span>{{ entry.view.date.month }}</span>
-          </div>
-          <div class="parcel-entry__body min-w-0">
-            <div class="parcel-entry__head">
-              <b :title="entry.view.title">{{ entry.view.title }}</b>
-            </div>
-            <div class="parcel-entry__hint customer-parcel-hint">
-              <span class="customer-parcel-hint__text">{{ entry.view.nextStep }}</span>
-              <span class="parcel-debt" :class="entry.debtClass">{{ entry.debtLabel }}</span>
-            </div>
-          </div>
-          <RouterLink
-            class="btn-icon btn-primary"
-            :data-open-parcel="entry.id"
-            :aria-label="`Открыть посылку ${entry.parcel.name || `Посылка №${entry.id}`}`"
-            :to="{ name: 'parcel', params: { parcelId: String(entry.id) } }"
-          >
-            <AppIcon name="arrowRight" />
-          </RouterLink>
-        </div>
-
-        <div class="pay-row">
-          <label class="pay-summary">
-            <input
-              type="checkbox"
-              class="pay-summary__input"
-              :data-toggle-goods="entry.id"
-              :checked="entry.payment.goodsPaid"
-              :indeterminate="entry.payment.goodsIndeterminate"
-              :disabled="screen.facts.autoPaid"
-              @change="goodsChanged($event, entry.id)"
-            />
-            <span class="pay-summary__body">
-              <span class="pay-summary__label">Товары оплачены</span>
-              <span class="pay-summary__note">без доставки</span>
-            </span>
-            <span class="pay-summary__amount">{{ byn(entry.payment.share.goods.owed) }}</span>
-          </label>
-        </div>
-
-        <div class="pay-row pay-row--delivery">
-          <label class="pay-summary pay-summary--delivery">
-            <input
-              type="checkbox"
-              class="pay-summary__input"
-              :data-toggle-shipping="entry.id"
-              :checked="entry.payment.hasDelivery && entry.payment.deliveryPaid"
-              :disabled="screen.facts.autoPaid || !entry.payment.hasDelivery"
-              @change="shippingChanged($event, entry.id)"
-            />
-            <span class="pay-summary__body">
-              <span class="pay-summary__label">Доставка оплачена</span>
-              <span class="pay-summary__note">
-                {{
-                  screen.facts.autoPaid
-                    ? "учтено в общем остатке"
-                    : entry.payment.hasDelivery
-                      ? "включена в цены товаров"
-                      : "цена не задана"
-                }}
-              </span>
-            </span>
-            <span class="pay-summary__amount">{{
-              entry.payment.hasDelivery ? byn(entry.payment.share.delivery.owed) : "—"
-            }}</span>
-          </label>
-        </div>
-
-        <details class="customer-items-fold">
-          <summary class="customer-items-fold__summary">
-            <AppIcon name="chevronRight" />
-            <span>{{ t(ITEM_FORMS, entry.items.length) }}</span>
-            <span class="customer-items-fold__meta">
-              {{ entry.itemsWeightG > 0 ? `${entry.itemsWeightG} г` : "вес —" }} ·
-              {{ byn(entry.payment.share.goods.owed) }}
-            </span>
-          </summary>
-          <div class="customer-items">
-            <label v-for="row in entry.items" :key="row.item.id" class="item-check">
-              <input
-                type="checkbox"
-                :data-toggle-payment="row.item.id"
-                :data-parcel="entry.id"
-                :checked="row.paid"
-                :disabled="screen.facts.autoPaid"
-                @change="itemChanged($event, entry.id, row.item.id)"
-              />
-              <span class="item-check__title">
-                <span class="item-check__name" :title="row.item.name">{{ row.item.name }}</span>
-                <span v-if="row.weightG > 0" class="item-check__weight"> {{ row.weightG }} г </span>
-              </span>
-              <span class="item-check__prices">
-                <span class="item-check__price">{{
-                  byn(row.totalPriceBYN + row.deliveryShare)
-                }}</span>
-                <span v-if="row.deliveryShare > 0" class="item-check__without-delivery">
-                  без доставки {{ byn(row.totalPriceBYN) }}
-                </span>
-              </span>
-            </label>
-          </div>
-        </details>
-      </section>
-    </template>
+        :entry="entry"
+        @toggle-goods="(parcelId, event) => goodsChanged(event, parcelId)"
+        @toggle-shipping="(parcelId, event) => shippingChanged(event, parcelId)"
+        @toggle-item-payment="(parcelId, itemId, event) => itemChanged(event, parcelId, itemId)"
+      />
+    </div>
     <div v-else class="empty">Посылок пока нет</div>
   </div>
 </template>
@@ -303,126 +201,25 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
 .check-row--total.is-paid b {
   color: var(--color-positive);
 }
-.pay-row {
-  border-bottom: 1px solid var(--color-line);
-}
-.pay-row .pay-summary {
-  border-bottom: 0;
-}
-.pay-row--delivery {
-  background: var(--color-canvas);
-}
-.pay-summary--delivery .pay-summary__label,
-.pay-summary--delivery .pay-summary__amount {
-  color: var(--color-ink-soft);
-}
-.pay-summary--delivery:has(input:checked) .pay-summary__label,
-.pay-summary--delivery:has(input:checked) .pay-summary__amount {
-  color: var(--color-positive);
-}
 .customer-note {
   margin: var(--space-1-5) var(--space-0-5) 0;
   color: var(--color-muted);
   font-size: 12px;
 }
 .auto-paid-badge {
-  padding: 3px var(--space-1-5);
-  border: 1px solid var(--color-accent);
+  padding: 2px var(--space-1-5);
+  border: 1px solid var(--color-accent-line);
   border-radius: var(--radius-pill);
-  color: var(--color-accent);
-  font-size: 11px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-.customer-statement + .customer-statement {
-  margin-top: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-line);
-}
-.parcel-line {
-  padding-top: var(--space-3);
-  padding-bottom: var(--space-1-5);
-}
-.parcel-line .btn-icon {
-  align-self: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-color: var(--color-accent-line);
-  background: var(--color-accent-soft);
+  background: var(--color-accent-wash);
   color: var(--color-accent-strong);
-}
-.parcel-line .btn-icon:hover {
-  background: var(--color-accent-line);
-  box-shadow: none;
-}
-.customer-parcel-hint {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1-5);
-}
-.customer-parcel-hint__text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Goods rows on the statement are one ledger line each. The checkbox itself
-   keeps the shared .pay-summary__input treatment. */
-.item-check {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2-5);
-  min-height: 44px;
-  padding: 7px var(--space-0-5);
-  border-bottom: 1px solid var(--color-line);
-  color: var(--color-ink);
-  cursor: pointer;
-  font-size: 13px;
-}
-.customer-items .item-check:last-child {
-  border-bottom: 0;
-}
-.item-check:has(input:checked) {
-  color: var(--color-positive);
-}
-.item-check__title {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 1px;
-}
-.item-check__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.item-check__weight {
-  color: var(--color-muted);
   font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.25;
-}
-.item-check__prices {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 1px;
-  line-height: 1.25;
-}
-.item-check__price {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
   font-weight: 650;
   white-space: nowrap;
 }
-.item-check__without-delivery {
-  color: var(--color-muted);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.customer-receipts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-top: var(--space-1);
 }
 </style>

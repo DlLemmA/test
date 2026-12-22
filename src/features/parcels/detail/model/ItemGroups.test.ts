@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Customer } from "@/features/customers/kernel/domain";
 import { Parcel, ParcelItem } from "@/features/parcels/kernel/domain";
 import { parcelReadModel } from "@/features/parcels/kernel/presentation/ParcelReadModel";
 import { buildItemGroups, itemSearchCountText } from "./ItemGroups";
@@ -10,6 +11,7 @@ function item(
     weightsG?: number[];
     status?: "ordered" | "shipped" | "received" | "lost";
     tracksCompletedAt?: string;
+    customerId?: number;
   } = {},
 ) {
   const trackNumbers = overrides.trackNumbers ?? [];
@@ -21,7 +23,7 @@ function item(
     priceBYN: 1.3,
     quantity: 1,
     unit: "pcs",
-    customerId: 1,
+    customerId: overrides.customerId ?? 1,
     trackNumbers: JSON.stringify(trackNumbers),
     weightsG: JSON.stringify(overrides.weightsG ?? trackNumbers.map(() => 100)),
     status: overrides.status ?? "shipped",
@@ -85,5 +87,41 @@ describe("buildItemGroups", () => {
     expect(visibleIds(view)).toEqual([3]);
     expect(view.result).toMatchObject({ visible: 1, total: 4, filter: "weights" });
     expect(itemSearchCountText(view.result)).toBe("1 товар без веса из 4");
+  });
+
+  it("filters rows to the customer selected in the combobox", () => {
+    const customers = [
+      Customer.fromPersistence({ id: 1, name: "Я", autoPaid: true }),
+      Customer.fromPersistence({ id: 2, name: "Катя", autoPaid: false }),
+    ];
+    const katyaItem = item(2, { customerId: 2 });
+    const other = ParcelItem.fromPersistence({
+      id: 1,
+      parcelId: 1,
+      name: "Товар 1",
+      priceCNY: 10,
+      priceBYN: 1.3,
+      quantity: 1,
+      unit: "pcs",
+      customerId: 1,
+      trackNumbers: "[]",
+      weightsG: "[]",
+      status: "shipped",
+      createdAt: "2026-11-23T00:00:00.000Z",
+    });
+    const items = [other, katyaItem];
+    const view = buildItemGroups(
+      items,
+      customers,
+      "shipped",
+      readiness(items, "shipped"),
+      "",
+      null,
+      2,
+    );
+
+    expect(visibleIds(view)).toEqual([2]);
+    expect(view.result).toMatchObject({ visible: 1, total: 2, customerId: 2 });
+    expect(itemSearchCountText(view.result)).toBe("1 товар из 2");
   });
 });

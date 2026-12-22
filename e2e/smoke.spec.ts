@@ -1,5 +1,25 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { seedPaidDraftFixture, seedSmokeData, seedUnweighedFixture, type AppCache } from "./seed";
+
+/** Resolve a token-based CSS value the same way the browser does. */
+async function cssValue(
+  page: Page,
+  property: "color" | "backgroundColor",
+  value: string,
+): Promise<string> {
+  return page.evaluate(
+    ({ property: target, value: token }) => {
+      const cssProperty = target === "color" ? "color" : "background-color";
+      const probe = document.createElement("span");
+      probe.style.setProperty(cssProperty, token);
+      document.body.appendChild(probe);
+      const resolved = getComputedStyle(probe).getPropertyValue(cssProperty);
+      probe.remove();
+      return resolved;
+    },
+    { property, value },
+  );
+}
 
 test.beforeEach(async ({ page }) => {
   await seedSmokeData(page);
@@ -31,69 +51,75 @@ test("brand returns to the parcel index", async ({ page }) => {
 test("goods stay visible when the customer heading is clicked", async ({ page }) => {
   await page.goto("/#/parcel/2");
   const group = page.locator('[data-item-group][data-customer="2"]');
-  const fold = group.locator(".customer-items-fold");
+  const fold = group.locator("[data-customer-fold]");
   const goods = group.locator(".item-entry");
-  await expect(fold).toHaveAttribute("open", "");
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
   await expect(goods).toBeVisible();
 
   await group.locator(".item-group__head b").first().click();
-  await expect(fold).toHaveAttribute("open", "");
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
   await expect(goods).toBeVisible();
   await expect(goods).toHaveCount(1);
 });
 
-test("settlement checks span the full group width", async ({ page }) => {
+test("settlement footer is detached from the goods rows", async ({ page }) => {
   await page.goto("/#/parcel/2");
   const group = page.locator('[data-item-group][data-customer="2"]');
-  const entry = group.locator(".item-group__head");
-  const checks = entry.locator(".settle-entry__checks");
-  const rows = checks.locator(".pay-summary");
+  const header = group.locator(".receipt-card__head");
+  const footer = group.locator(".receipt-card__footer");
+  const rows = footer.locator(".settle-entry__checks .pay-summary");
+  expect(await group.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+    await cssValue(page, "backgroundColor", "var(--color-canvas)"),
+  );
   await expect(rows).toHaveCount(2);
   expect(await rows.first().evaluate((el) => getComputedStyle(el).marginBottom)).toBe("0px");
+  expect(await footer.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe("dashed");
 
-  const entryBox = await entry.boundingBox();
-  const checksBox = await checks.boundingBox();
-  expect(checksBox!.x).toBe(entryBox!.x);
-  expect(Math.abs(checksBox!.width - entryBox!.width)).toBeLessThan(1);
+  const groupBox = await group.boundingBox();
+  const headerBox = await header.boundingBox();
+  const footerBox = await footer.boundingBox();
+  expect(headerBox!.x).toBeGreaterThanOrEqual(groupBox!.x);
+  expect(Math.abs(headerBox!.width - footerBox!.width)).toBeLessThan(1);
+  expect(Math.abs(footerBox!.x - headerBox!.x)).toBeLessThan(1);
+
+  const goodsRow = await group.locator(".item-entry").first().boundingBox();
+  expect(footerBox!.y).toBeGreaterThanOrEqual(goodsRow!.y + goodsRow!.height - 1);
 
   const goods = await rows.nth(0).boundingBox();
   const delivery = await rows.nth(1).boundingBox();
-  expect(goods!.y).toBe(delivery!.y);
+  expect(delivery!.y).toBeGreaterThan(goods!.y);
 });
 
 test("items fold collapses without removing the rows", async ({ page }) => {
   await page.goto("/#/parcel/2");
   const group = page.locator('[data-item-group][data-customer="2"]');
-  const fold = group.locator(".customer-items-fold");
+  const fold = group.locator("[data-customer-fold]");
   const goods = group.locator(".item-entry");
-  await expect(fold).toHaveAttribute("open", "");
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
   await expect(goods).toHaveCount(1);
 
-  await fold.locator("summary").click();
-  await expect(fold).not.toHaveAttribute("open", "");
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
   await expect(goods).toBeHidden();
   await expect(goods).toHaveCount(1);
   await expect(group.locator(".item-paid-all")).toBeVisible();
 
-  await fold.locator("summary").click();
-  await expect(fold).toHaveAttribute("open", "");
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
   await expect(goods).toBeVisible();
 });
 
 test("presentation vocabulary stays consistent across screens", async ({ page }) => {
   await page.goto("/#/people");
-  await expect(page.locator(".customer-row__name").first()).toHaveText("Я (я)");
+  await expect(page.locator(".customer-row__name").first()).toHaveText("Я автооплата");
   await expect(page.locator(".customer-row__meta").nth(1)).toHaveText(
     "1 товар · 1 посылка · привезено 0.200 кг",
   );
 
   await page.goto("/#/parcel/2");
-  await expect(
-    page.locator(".item-entry").filter({ hasText: "Товар Кати" }).locator(".parcel-entry__hint"),
-  ).toContainText("1 шт");
-  await expect(
-    page.locator(".item-entry").filter({ hasText: "Товар Кати" }).locator(".parcel-entry__hint"),
-  ).toContainText("Катя · 1 шт · 1 трек");
+  const row = page.locator(".item-entry").filter({ hasText: "Товар Кати" });
+  await expect(row.locator(".item-entry__meta")).not.toContainText("1 шт");
+  await expect(row.locator(".item-entry__meta")).toContainText("без доставки 2,60 BYN");
 });
 
 test("amounts agree between the parcel and customer screens", async ({ page }) => {
@@ -129,18 +155,19 @@ test("unpaid items warn without blocking finish", async ({ page }) => {
   await expect(page.locator("#exportParcel")).toBeVisible();
 });
 
-test("draft rows offer tracks and payment; received rows show weight", async ({ page }) => {
+test("received rows show weight; draft rows keep tracks on the tracks page", async ({ page }) => {
   await page.goto("/#/parcel/2");
   const receivedRow = page.locator('.item-entry:has([data-edit="11"])');
   await expect(receivedRow.locator('[data-add-track="11"]')).toHaveCount(0);
   await expect(receivedRow.locator(".track-weight")).toHaveText("200 г");
   await expect(receivedRow.locator(".track-code")).toHaveText("KAT-1");
   await expect(receivedRow.locator('[data-toggle-payment="11"]')).toBeVisible();
-  await expect(receivedRow.locator('[data-toggle-lost="11"]')).toBeVisible();
+  await expect(receivedRow.locator('[data-toggle-lost="11"]')).toHaveCount(0);
   await expect(receivedRow.locator('[data-toggle-tracks="11"]')).toHaveCount(0);
   await expect(receivedRow.locator(".item-entry__index")).toHaveCount(0);
   await expect(receivedRow.locator(".parcel-entry__state")).toHaveCount(0);
   await expect(receivedRow.locator(".entry-menu__trigger")).toHaveCount(0);
+  await expect(receivedRow.locator(".item-entry__actions [data-edit]")).toBeVisible();
 
   await receivedRow.locator("[data-edit]").click();
   await expect(page.locator("[data-panel='weights']")).toBeVisible();
@@ -159,23 +186,21 @@ test("draft rows offer tracks and payment; received rows show weight", async ({ 
   });
   await page.reload();
   const draftRow = page.locator('.item-entry:has([data-edit="11"])');
-  await expect(draftRow.locator('.item-row__tracks [data-add-track="11"]')).toBeVisible();
+  await expect(draftRow.locator(".item-entry__tracks")).toHaveCount(0);
+  await expect(draftRow.locator(".track-value-row")).toHaveCount(0);
   await expect(draftRow.locator('[data-toggle-payment="11"]')).toBeVisible();
-  await expect(draftRow.locator('[data-toggle-tracks="11"]')).toBeChecked();
   await expect(draftRow.locator('[data-toggle-lost="11"]')).toHaveCount(0);
-  await expect(draftRow.locator(".track-weight")).toHaveCount(0);
-  await expect(draftRow.locator(".track-code")).toHaveText("KAT-1");
-
-  await draftRow.locator('[data-toggle-tracks="11"]').uncheck();
-  await expect(draftRow.locator('[data-toggle-tracks="11"]')).not.toBeChecked();
-  await draftRow.locator('[data-toggle-tracks="11"]').check();
-  await expect(draftRow.locator('[data-toggle-tracks="11"]')).toBeChecked();
+  await expect(draftRow.locator('[data-toggle-tracks="11"]')).toHaveCount(0);
+  await expect(draftRow.locator(".entry-menu__trigger")).toBeVisible();
 
   await draftRow.locator('[data-toggle-payment="11"]').check();
   await expect(draftRow.locator('[data-toggle-payment="11"]')).toBeChecked();
 
-  await page.locator('.item-entry:has([data-edit="11"]) [data-edit="11"]').click();
+  await draftRow.locator("[data-edit]").click();
+  await expect(page.locator("[data-panel='main']")).toBeVisible();
+  await page.locator('[data-step="tracks"]').click();
   await expect(page.locator("[data-panel='tracks']")).toBeVisible();
+  await expect(page.locator("#itemTrack0")).toBeEnabled();
   await expect(page.locator('[data-step="weights"]')).toBeDisabled();
   await expect(page.locator("#itemWeight0")).toBeDisabled();
   await page.locator(".drawer-close").click();
@@ -186,16 +211,19 @@ test("draft rows offer tracks and payment; received rows show weight", async ({ 
   });
   await page.reload();
   const shippedRow = page.locator('.item-entry:has([data-edit="11"])');
-  await expect(shippedRow.locator('.item-row__tracks [data-add-track="11"]')).toBeVisible();
-  await expect(shippedRow.locator('[data-toggle-tracks="11"]')).toBeVisible();
-  await expect(shippedRow.locator('[data-toggle-lost="11"]')).toBeVisible();
+  await expect(shippedRow.locator(".item-entry__tracks")).toHaveCount(0);
+  await expect(shippedRow.locator('[data-toggle-payment="11"]')).toBeVisible();
+  await expect(shippedRow.locator('[data-toggle-lost="11"]')).toHaveCount(0);
+  await expect(shippedRow.locator(".entry-menu__trigger")).toHaveCount(0);
   await shippedRow.locator("[data-edit]").click();
+  await expect(page.locator("[data-panel='main']")).toBeVisible();
+  await page.locator('[data-step="tracks"]').click();
   await expect(page.locator("[data-panel='tracks']")).toBeVisible();
   await expect(page.locator("#itemTrack0")).toBeEnabled();
   await expect(page.locator("input[name='tracksCompleted']")).toBeEnabled();
 });
 
-test("toggling track confirmation keeps the detail scroll position", async ({ page }) => {
+test("toggling item payment keeps the detail scroll position", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 480 });
   await page.goto("/#/parcel/2");
   await page.evaluate(async () => {
@@ -204,8 +232,8 @@ test("toggling track confirmation keeps the detail scroll position", async ({ pa
   });
   await page.reload();
 
-  const checkbox = page.locator('[data-toggle-tracks="11"]');
-  await expect(checkbox).toBeChecked();
+  const checkbox = page.locator('[data-toggle-payment="11"]');
+  await expect(checkbox).not.toBeChecked();
 
   const main = page.locator("#main-content");
   await main.evaluate((element) => {
@@ -224,8 +252,8 @@ test("toggling track confirmation keeps the detail scroll position", async ({ pa
     }).observe(panel, { childList: true, subtree: true });
   });
 
-  await checkbox.uncheck();
-  await expect(checkbox).not.toBeChecked();
+  await checkbox.check();
+  await expect(checkbox).toBeChecked();
 
   expect(await main.evaluate((element) => element.scrollTop)).toBe(scrollTop);
   expect(
@@ -291,7 +319,7 @@ test("received parcels filter items without weight", async ({ page }) => {
   await expect(page.locator("#parcelItemSearchCount")).toBeHidden();
 });
 
-test("state checkboxes fit a narrow ledger", async ({ page }) => {
+test("goods rows fit a narrow card", async ({ page }) => {
   await page.goto("/#/parcel/2");
   await page.evaluate(async () => {
     const cache = (window as unknown as { appCache: AppCache }).appCache;
@@ -299,8 +327,9 @@ test("state checkboxes fit a narrow ledger", async ({ page }) => {
   });
   await page.reload();
   const row = page.locator('.item-entry:has([data-edit="11"])');
-  await expect(row.locator('[data-toggle-tracks="11"]')).toBeVisible();
-  await expect(row.locator('[data-toggle-lost="11"]')).toBeVisible();
+  await expect(row.locator('[data-toggle-payment="11"]')).toBeVisible();
+  await expect(row.locator(".item-entry__actions [data-edit]")).toBeVisible();
+  await expect(page.locator("[data-toggle-lost]")).toHaveCount(0);
 
   const overflow = () =>
     page.evaluate(
@@ -312,31 +341,58 @@ test("state checkboxes fit a narrow ledger", async ({ page }) => {
   expect(await overflow(), "horizontal overflow at 320px").toBe(0);
 });
 
-test("item rows use the ledger line treatment", async ({ page }) => {
+test("item rows use the bounded card row layout", async ({ page }) => {
   await page.goto("/#/parcel/2");
-  const row = page.locator('.item-entry:has([data-edit="11"])');
-  await expect(row.locator(".item-pay-summary")).toBeVisible();
-  await expect(row.locator(".item-entry__price")).toBeVisible();
-  await expect(row.locator(".item-pay-summary")).toBeVisible();
+  const group = page.locator('[data-item-group][data-customer="2"]');
+  const row = group.locator('.item-entry:has([data-edit="11"])');
+  await expect(row.locator('[data-toggle-payment="11"]')).toBeVisible();
+  await expect(row.locator(".item-entry__price")).toHaveText(/9,27\s+BYN/);
   await expect(row.locator(".track-value-row")).toHaveCount(1);
-  await expect(row.locator(".item-entry__index")).toHaveCount(0);
-  await expect(row.locator(".parcel-entry__head .parcel-entry__actions [data-edit]")).toBeVisible();
-  await expect(row.locator(".parcel-entry__hint")).toContainText("Катя · 1 шт · 1 трек");
-  await expect(
-    page.locator('[data-item-group][data-customer="2"] .customer-items-fold > summary'),
-  ).toContainText("1 товар");
+  await expect(row.locator(".item-entry__meta")).not.toContainText("1 шт");
+  await expect(row.locator(".item-entry__meta")).toContainText("без доставки 2,60 BYN");
 
-  await row.locator('[data-toggle-lost="11"]').check();
-  await expect(row.locator(".parcel-entry__state")).toHaveText("Потерян");
-  await row.locator('[data-toggle-lost="11"]').uncheck();
-  await expect(row.locator(".parcel-entry__state")).toHaveCount(0);
+  const checkBox = await row.locator(".item-entry__check").boundingBox();
+  const mainBox = await row.locator(".item-entry__main").boundingBox();
+  const metaBox = await row.locator(".item-entry__meta").boundingBox();
+  const tracksBox = await row.locator(".item-entry__tracks").boundingBox();
+  const sideBox = await row.locator(".item-entry__side").boundingBox();
+  expect(checkBox!.x + checkBox!.width).toBeLessThanOrEqual(mainBox!.x + 1);
+  expect(Math.abs(metaBox!.x - mainBox!.x)).toBeLessThan(1);
+  expect(Math.abs(tracksBox!.x - mainBox!.x)).toBeLessThan(1);
+  expect(sideBox!.x).toBeGreaterThanOrEqual(mainBox!.x + mainBox!.width - 1);
+
+  await expect(row.locator(".item-entry__actions [data-edit]")).toBeVisible();
+  await expect(row.locator(".entry-menu__trigger")).toHaveCount(0);
+  await expect(page.locator(".item-entry__owner")).toHaveCount(0);
+  await expect(group.locator(".user-receipt__who small")).toContainText("1 товар");
+  await expect(group.locator(".user-receipt__tag")).toHaveCount(0);
+  await expect(page.locator('[data-item-group][data-customer="1"] .user-receipt__tag')).toHaveText(
+    "автооплата",
+  );
+  await expect(page.locator("[data-toggle-lost]")).toHaveCount(0);
 
   await page.locator("#markAsDone").click();
   await expect(page.locator('.detail-hero[data-status="done"]')).toBeVisible();
   const doneRow = page.locator(".item-entry", { hasText: "Товар Кати" });
   await expect(doneRow.locator(".item-entry__weight")).toHaveText("вес 200 г");
+  await expect(doneRow.locator(".item-entry__price")).toHaveText(/9,27\s+BYN/);
   await expect(doneRow.locator(".track-value-row")).toHaveCount(0);
-  await expect(doneRow.locator(".pay-summary__label")).toHaveText("Оплачено");
+  await expect(doneRow.locator(".item-entry__actions")).toHaveCount(0);
+
+  // Lost is display-only on the parcel detail; the toggle lives in receiving.
+  await page.evaluate(async () => {
+    const cache = (window as unknown as { appCache: AppCache }).appCache;
+    await cache.parcelItems.update(11, { status: "lost" });
+  });
+  await page.reload();
+  const lostRow = page.locator(".item-entry", { hasText: "Товар Кати" });
+  await expect(lostRow.locator(".parcel-entry__state")).toHaveText("Потерян");
+  await expect(lostRow).toHaveClass(/is-lost/);
+  await expect(lostRow.locator(".item-entry__name")).toHaveCSS(
+    "text-decoration-line",
+    "line-through",
+  );
+  await expect(page.locator("[data-toggle-lost]")).toHaveCount(0);
 });
 
 test("delivery follows one fact on both screens when weight is missing", async ({ page }) => {
@@ -371,12 +427,15 @@ test("a zero delivery share cannot be paid on either screen", async ({ page }) =
   await page.goto("/#/parcel/2");
   const katya = page.locator('[data-item-group][data-customer="2"]');
   await expect(katya.locator(".shipping-paid")).toHaveCount(0);
-  await expect(katya.locator(".payment-bullet").last()).toContainText("Доставка: —");
+  await expect(katya.locator(".payment-bullet").last().locator(".pay-summary__label")).toHaveText(
+    "Доставка —",
+  );
+  await expect(katya.locator(".payment-bullet").last()).toContainText("цена не задана");
 
   await page.goto("/#/customer/2");
   await expect(page.locator("[data-toggle-shipping]")).toBeDisabled();
 
-  await page.locator(".customer-items-fold > summary").click();
+  await page.locator("[data-parcel-fold]").click();
   await page.locator('[data-toggle-payment="11"]').check();
   await expect(page.locator('[data-toggle-goods="2"]')).toBeChecked();
 
@@ -410,27 +469,22 @@ test("paid goods without delivery are not shown as paid", async ({ page }) => {
 
 test("payment toggle sits with the price and self stays paid", async ({ page }) => {
   await page.goto("/#/parcel/2");
-  await expect(page.locator('.item-entry[data-self="true"] .item-entry__owner')).toHaveText("Вы");
-  const otherOwner = page.locator('.item-entry[data-self="false"] .item-entry__owner');
-  await expect(otherOwner).toHaveText("Катя");
-  await expect(otherOwner).toHaveAttribute("title", "Товар: Катя");
   await expect(page.locator('[data-toggle-payment="10"]')).toBeDisabled();
 
   const row = page.locator(".item-entry", { hasText: "Товар Кати" });
   const pay = page.locator('[data-toggle-payment="11"]');
-  const flags = row.locator(".item-flags");
-  const paySummary = flags.locator(".item-pay-summary");
-  await expect(flags).toHaveCSS("flex-wrap", "wrap");
   await expect(pay).not.toBeChecked();
-  await expect(paySummary).toContainText("Оплачено");
-  await expect(paySummary.locator(".pay-summary__amount")).toContainText("BYN");
+  await expect(row.locator(".item-entry__price")).toContainText("BYN");
+  await expect(row).not.toHaveClass(/is-paid/);
 
   await pay.check();
   await expect(pay).toBeChecked();
+  await expect(row).toHaveClass(/is-paid/);
 
   // A mistaken payment can be unchecked from the same spot.
   await pay.uncheck();
   await expect(pay).not.toBeChecked();
+  await expect(row).not.toHaveClass(/is-paid/);
   await pay.check();
   await expect(pay).toBeChecked();
 
@@ -450,7 +504,7 @@ test("goods payment checkbox flips immediately and stays in sync", async ({ page
   await page.goto("/#/parcel/2");
   const check = page.locator('.item-paid-all[data-customer="2"]');
   const label = page.locator('[data-item-group][data-customer="2"] .payment-bullet', {
-    hasText: "Товары:",
+    hasText: "Товары",
   });
   await expect(label).toContainText(/2,60\s+BYN/);
   await expect(check).not.toBeChecked();
@@ -459,7 +513,10 @@ test("goods payment checkbox flips immediately and stays in sync", async ({ page
   await check.check();
   await expect(check).toBeChecked();
   await expect(label).toContainText("оплачено");
-  await expect(label.locator(".pay-summary__amount")).toHaveCSS("color", "rgb(15, 123, 90)");
+  const positive = await cssValue(page, "color", "var(--color-positive)");
+  await expect
+    .poll(() => label.locator(".pay-summary__amount").evaluate((el) => getComputedStyle(el).color))
+    .toBe(positive);
   await expect(page.locator("#toastContainer")).not.toContainText("Не удалось изменить оплату");
 });
 
@@ -467,10 +524,10 @@ test("customer card toggles one item, all goods and shipping", async ({ page }) 
   await page.goto("/#/customer/2");
   await expect(page.locator(".customer-items")).toBeHidden();
   await expect(page.getByText("Посылка оплачена")).toHaveCount(0);
-  await page.locator(".customer-items-fold > summary").click();
+  await page.locator("[data-parcel-fold]").click();
   await expect(page.locator('[data-toggle-payment="11"]')).toBeVisible();
   await expect(
-    page.locator(".pay-summary", { hasText: "Товары оплачены" }).locator(".pay-summary__amount"),
+    page.locator(".pay-summary:has([data-toggle-goods])").locator(".pay-summary__amount"),
   ).toHaveText(/2,60\s+BYN/);
   await expect(page.locator('[data-toggle-shipping="2"]')).not.toBeChecked();
 
@@ -479,17 +536,27 @@ test("customer card toggles one item, all goods and shipping", async ({ page }) 
     page.locator("#toastContainer .toast__message", { hasText: "Товар отмечен как оплаченный" }),
   ).toBeVisible();
   await expect(page.locator('[data-toggle-goods="2"]')).toBeChecked();
-  await expect(
-    page.locator('.item-check:has([data-toggle-payment="11"]) .item-check__price'),
-  ).toHaveCSS("color", "rgb(15, 123, 90)");
+  const positive = await cssValue(page, "color", "var(--color-positive)");
+  await expect
+    .poll(() =>
+      page
+        .locator('.item-check:has([data-toggle-payment="11"]) .item-check__price')
+        .evaluate((el) => getComputedStyle(el).color),
+    )
+    .toBe(positive);
 
   await page.locator('[data-toggle-shipping="2"]').check();
   await expect(
     page.locator("#toastContainer .toast__message", { hasText: "Доставка оплачена" }),
   ).toBeVisible();
-  await expect(
-    page.locator(".pay-summary", { hasText: "Доставка оплачена" }).locator(".pay-summary__amount"),
-  ).toHaveCSS("color", "rgb(15, 123, 90)");
+  await expect
+    .poll(() =>
+      page
+        .locator(".pay-summary:has([data-toggle-shipping])")
+        .locator(".pay-summary__amount")
+        .evaluate((el) => getComputedStyle(el).color),
+    )
+    .toBe(positive);
 
   const state = await page.evaluate(async () => {
     const payments = await (
@@ -513,9 +580,10 @@ test("goods checkbox pays goods only and turns pink", async ({ page }) => {
   await goods.check();
   await expect(page.locator('[data-toggle-payment="11"]')).toBeChecked();
   await expect(page.locator('[data-toggle-shipping="2"]')).not.toBeChecked();
-  expect(await goods.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
-    "rgb(216, 27, 96)",
-  );
+  const accent = await cssValue(page, "backgroundColor", "var(--color-accent)");
+  await expect
+    .poll(() => goods.evaluate((el) => getComputedStyle(el).backgroundColor))
+    .toBe(accent);
 
   await goods.uncheck();
   await expect(page.locator('[data-toggle-payment="11"]')).not.toBeChecked();
@@ -629,23 +697,45 @@ test("bottom dock keeps its own compositing layer and a layered active pill", as
 test("search filters items without toggling a group", async ({ page }) => {
   await page.goto("/#/parcel/2");
   const group = page.locator('[data-item-group][data-customer="2"]');
-  const fold = group.locator(".customer-items-fold");
+  const fold = group.locator("[data-customer-fold]");
   await expect(group).toBeVisible();
-  await expect(fold).toHaveAttribute("open", "");
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
   await expect(group.locator(".item-entry")).toHaveCount(1);
 
-  await fold.locator("summary").click();
-  await expect(fold).not.toHaveAttribute("open", "");
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
 
   await page.locator("#parcelItemSearch").fill("Катя");
   await expect(group).toBeVisible();
-  await expect(fold).toHaveAttribute("open", "");
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
   await expect(group.locator(".item-entry")).toHaveCount(1);
   await expect(group.locator(".item-entry")).toContainText("Товар Кати");
 
   await page.locator("#parcelItemSearch").fill("нет такого товара");
   await expect(group).toHaveCount(0);
   await expect(page.locator("#parcelItemNoResults")).toBeVisible();
+});
+
+test("customer filter chip in the goods search filters one group", async ({ page }) => {
+  await page.goto("/#/parcel/2");
+  const chip = page.locator("[data-customer-chip]");
+  await expect(chip).toBeVisible();
+  await expect(chip.locator(".customer-filter-chip__value")).toHaveText("все");
+
+  await chip.click();
+  await expect(page.locator('[data-customer-option="2"]')).toBeVisible();
+  await expect(page.locator('[data-customer-option="1"]')).toBeVisible();
+  await page.locator('[data-customer-option="2"]').click();
+
+  await expect(page.locator("[data-item-group]")).toHaveCount(1);
+  await expect(page.locator('[data-item-group][data-customer="2"]')).toBeVisible();
+  await expect(chip.locator(".customer-filter-chip__value")).toHaveText("Катя");
+  await expect(page.locator("#parcelItemSearchCount")).toContainText("1 товар из 2");
+
+  await page.locator("[data-customer-filter-clear]").click();
+  await expect(page.locator("[data-item-group]")).toHaveCount(2);
+  await expect(chip.locator(".customer-filter-chip__value")).toHaveText("все");
+  await expect(page.locator("#parcelItemSearchCount")).toBeHidden();
 });
 
 test("drawer keeps its sheet chrome and action buttons", async ({ page }) => {
@@ -685,14 +775,24 @@ test("drawer keeps its sheet chrome and action buttons", async ({ page }) => {
   });
 
   expect(chrome.overlay.position).toBe("fixed");
-  expect(chrome.overlay.background).toBe("rgba(42, 29, 39, 0.45)");
+  expect(chrome.overlay.background).toBe(
+    await cssValue(
+      page,
+      "backgroundColor",
+      "color-mix(in oklab, var(--color-ink) 45%, transparent)",
+    ),
+  );
   expect(chrome.sheet.position).toBe("fixed");
   expect(chrome.sheet.maxWidth).toBe("620px");
-  expect(chrome.sheet.background).toBe("rgb(253, 251, 246)");
+  expect(chrome.sheet.background).toBe(
+    await cssValue(page, "backgroundColor", "var(--color-paper)"),
+  );
   expect(chrome.sheet.radius).toBe("20px");
   expect(chrome.handle.display).toBe("flex");
   expect(chrome.handleBar).toBe("40px");
-  expect(chrome.close.background).toBe("rgb(255, 244, 248)");
+  expect(chrome.close.background).toBe(
+    await cssValue(page, "backgroundColor", "var(--color-accent-wash)"),
+  );
   expect(chrome.close.radius).toBe("999px");
   expect(chrome.content.display).toBe("flex");
   expect(chrome.content.gap).toBe("12px");
@@ -733,19 +833,18 @@ test("shared parcel-entry styles load on every route", async ({ page }) => {
   }
 
   await expectParcelEntryStyles("/#/customer/2");
-  await expectParcelEntryStyles("/#/parcel/2");
   await expectParcelEntryStyles("/#/parcels");
 
   await page.goto("/#/customer/2");
-  const arrow = page.locator(".page-customer-detail .parcel-line .btn-icon").first();
+  const arrow = page.locator(".page-customer-detail .parcel-receipt__open").first();
   await expect(arrow).toBeVisible();
   const arrowStyle = await arrow.evaluate((el) => {
     const style = getComputedStyle(el);
     return { bg: style.backgroundColor, color: style.color, width: style.width };
   });
   expect(arrowStyle).toEqual({
-    bg: "rgb(255, 228, 239)",
-    color: "rgb(157, 20, 80)",
+    bg: await cssValue(page, "backgroundColor", "var(--color-accent-soft)"),
+    color: await cssValue(page, "color", "var(--color-accent-strong)"),
     width: "44px",
   });
 });
@@ -761,7 +860,7 @@ test("parcel status is not repeated next to the next step", async ({ page }) => 
 
   await page.goto("/#/customer/2");
   await expect(page.locator(".customer-statement .parcel-entry__state")).toHaveCount(0);
-  await expect(page.locator(".customer-parcel-hint__text")).toHaveText("Ждёт распределения");
+  await expect(page.locator(".parcel-receipt__next")).toHaveText("Ждёт распределения");
 });
 
 test("parcel deletion drawer cancels and confirms", async ({ page }) => {

@@ -1,36 +1,28 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { byn, t } from "@/core/utils";
-import type { Customer } from "@/features/customers/kernel/domain";
+import { byn } from "@/core/utils";
 import type { PaymentRead } from "@/features/payment/paymentFacts";
 import AppDropdownMenu from "@/features/shared/ui/AppDropdownMenu.vue";
 import AppDropdownMenuItem from "@/features/shared/ui/AppDropdownMenuItem.vue";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import type { Parcel } from "@/features/parcels/kernel/domain";
+import { unitLabel } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { itemRowFacts } from "../../model/ItemRowFacts";
 import { copyTrack } from "../tracks/copyTrack";
-import { unitLabel } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import type { ItemRowView } from "../../model/ItemGroups";
 
 const props = defineProps<{
   rows: ItemRowView[];
-  customer?: Customer;
   customerId: number;
   autoPaid: boolean;
   parcel: Parcel;
   payment: PaymentRead;
 }>();
 
-// Auto-pay is a status, not a replacement for the customer's name.
-const ownerLabel = computed(() => props.customer?.name ?? "Без заказчика");
-const ownerTitle = computed(() => `Товар: ${ownerLabel.value}`);
-
 const emit = defineEmits<{
   editItem: [itemId: number, customerId: number];
   moveItem: [itemId: number, customerId: number];
   deleteItem: [itemId: number, customerId: number];
   toggleItemPayment: [itemId: number];
-  toggleLost: [itemId: number];
 }>();
 
 function facts(row: ItemRowView) {
@@ -53,75 +45,64 @@ function deliveryShare(itemId: number): number {
 function itemPaid(itemId: number): boolean {
   return itemPayment(itemId)?.paid ?? false;
 }
+
+function showQuantity(row: ItemRowView): boolean {
+  return row.item.quantity !== 1 || row.item.unit !== "pcs";
+}
+
+function hasMeta(row: ItemRowView): boolean {
+  return showQuantity(row) || Boolean(facts(row).compactWeight) || deliveryShare(row.item.id) > 0;
+}
 </script>
 
 <template>
-  <div
+  <article
     v-for="row in props.rows"
     :key="row.item.id"
-    class="item parcel-entry item-entry"
+    class="item-entry"
+    :class="{ 'is-paid': itemPaid(row.item.id), 'is-lost': row.item.status === 'lost' }"
     :data-status="row.item.status"
     :data-search="row.searchText"
     :data-auto-paid="String(props.autoPaid)"
   >
-    <div class="parcel-entry__body min-w-0">
-      <div class="parcel-entry__head">
-        <b :title="row.item.name">{{ row.item.name }}</b>
+    <label
+      class="item-entry__check"
+      :class="{ 'is-locked': !facts(row).canPay }"
+      :title="itemPaid(row.item.id) ? 'Оплачено' : 'Отметить оплату'"
+    >
+      <input
+        type="checkbox"
+        class="pay-summary__input"
+        :name="`itemPaid-${row.item.id}`"
+        :data-toggle-payment="row.item.id"
+        :checked="itemPaid(row.item.id)"
+        :disabled="!facts(row).canPay"
+        :aria-label="`Оплачено: ${row.item.name}`"
+        @change="emit('toggleItemPayment', row.item.id)"
+      />
+    </label>
+
+    <div class="item-entry__main">
+      <div class="item-entry__title">
+        <b class="item-entry__name" :title="row.item.name">{{ row.item.name }}</b>
         <span v-if="facts(row).badge" class="parcel-entry__state" :class="badgeClass(row)">
           {{ facts(row).badge?.label }}
         </span>
-        <div class="parcel-entry__actions">
-          <button
-            v-if="facts(row).canEdit"
-            type="button"
-            class="btn-icon btn-primary"
-            :data-edit="row.item.id"
-            @click="emit('editItem', row.item.id, props.customerId)"
-          >
-            <span class="sr-only">Изменить товар «{{ row.item.name }}»</span>
-            <AppIcon name="pencil" />
-          </button>
-          <AppDropdownMenu
-            v-if="facts(row).canMove && facts(row).canDelete"
-            :label="`Действия с товаром «${row.item.name}»`"
-            :title="`Действия с товаром «${row.item.name}»`"
-          >
-            <AppDropdownMenuItem
-              :data-move="row.item.id"
-              :aria-label="`Переместить товар «${row.item.name}»`"
-              @select="emit('moveItem', row.item.id, props.customerId)"
-            >
-              <AppIcon name="arrowRight" /> Переместить
-            </AppDropdownMenuItem>
-            <AppDropdownMenuItem
-              class="is-danger"
-              :data-delete="row.item.id"
-              :aria-label="`Удалить товар «${row.item.name}»`"
-              @select="emit('deleteItem', row.item.id, props.customerId)"
-            >
-              <AppIcon name="trash" /> Удалить
-            </AppDropdownMenuItem>
-          </AppDropdownMenu>
-        </div>
       </div>
-      <div class="parcel-entry__hint">
-        <span
-          class="item-entry__owner"
-          :class="{ 'is-auto-paid': props.autoPaid }"
-          :title="ownerTitle"
-        >
-          {{ ownerLabel }}
-          <span v-if="props.autoPaid" class="owner-auto-paid">автооплата</span>
-        </span>
-        <span class="item-entry__sep" aria-hidden="true"> · </span>
-        <span class="item-entry__hint-text">
+
+      <div v-if="hasMeta(row)" class="item-entry__meta">
+        <span v-if="showQuantity(row)" class="item-entry__qty">
           {{ row.item.quantity }} {{ unitLabel(row.item.unit) }}
         </span>
+        <span v-if="facts(row).compactWeight" class="item-entry__weight">
+          {{ facts(row).compactWeight }}
+        </span>
         <span v-if="deliveryShare(row.item.id) > 0" class="item-entry__without-delivery">
-          · без доставки {{ byn(row.item.totalPriceBYN) }}
+          без доставки {{ byn(row.item.totalPriceBYN) }}
         </span>
       </div>
-      <div v-if="facts(row).showTracks" class="item-row__tracks">
+
+      <div v-if="facts(row).showTracks" class="item-entry__tracks">
         <template v-for="(track, idx) in row.item.trackNumbers" :key="idx">
           <button
             v-if="track.trim()"
@@ -144,181 +125,159 @@ function itemPaid(itemId: number): boolean {
           </span>
         </template>
       </div>
-      <div v-if="facts(row).compactWeight" class="item-entry__weight">
-        {{ facts(row).compactWeight }}
-      </div>
-      <div class="item-flags">
-        <label
-          class="pay-summary item-flag item-pay-summary"
-          :class="{ 'is-paid': itemPaid(row.item.id), 'is-locked': !facts(row).canPay }"
+    </div>
+
+    <div class="item-entry__side">
+      <span class="item-entry__price" :class="{ 'is-paid': itemPaid(row.item.id) }">
+        {{ byn(row.item.totalPriceBYN + deliveryShare(row.item.id)) }}
+      </span>
+      <div
+        v-if="facts(row).canEdit || facts(row).canMove || facts(row).canDelete"
+        class="item-entry__actions"
+      >
+        <button
+          v-if="facts(row).canEdit"
+          type="button"
+          class="btn-icon"
+          :data-edit="row.item.id"
+          @click="emit('editItem', row.item.id, props.customerId)"
         >
-          <input
-            type="checkbox"
-            class="pay-summary__input"
-            :name="`itemPaid-${row.item.id}`"
-            :data-toggle-payment="row.item.id"
-            :checked="itemPaid(row.item.id)"
-            :disabled="!facts(row).canPay"
-            @change="emit('toggleItemPayment', row.item.id)"
-          />
-          <span class="pay-summary__body">
-            <span class="pay-summary__label">Оплачено</span>
-          </span>
-          <span
-            class="pay-summary__amount item-entry__price"
-            :class="{ 'is-paid': itemPaid(row.item.id) }"
+          <span class="sr-only">Изменить товар «{{ row.item.name }}»</span>
+          <AppIcon name="pencil" />
+        </button>
+        <AppDropdownMenu
+          v-if="facts(row).canMove || facts(row).canDelete"
+          :label="`Действия с товаром «${row.item.name}»`"
+          :title="`Действия с товаром «${row.item.name}»`"
+        >
+          <AppDropdownMenuItem
+            v-if="facts(row).canMove"
+            :data-move="row.item.id"
+            :aria-label="`Переместить товар «${row.item.name}»`"
+            @select="emit('moveItem', row.item.id, props.customerId)"
           >
-            {{ byn(row.item.totalPriceBYN + deliveryShare(row.item.id)) }}
-          </span>
-        </label>
-        <label
-          v-if="facts(row).showLost"
-          class="pay-summary item-flag item-flag--lost"
-          :class="{ 'is-lost': row.item.status === 'lost' }"
-        >
-          <input
-            type="checkbox"
-            class="pay-summary__input"
-            :name="`itemLost-${row.item.id}`"
-            :data-toggle-lost="row.item.id"
-            :checked="row.item.status === 'lost'"
-            @change="emit('toggleLost', row.item.id)"
-          />
-          <span class="pay-summary__body">
-            <span class="pay-summary__label">Потерян</span>
-          </span>
-        </label>
+            <AppIcon name="arrowRight" /> Переместить
+          </AppDropdownMenuItem>
+          <AppDropdownMenuItem
+            v-if="facts(row).canDelete"
+            class="is-danger"
+            :data-delete="row.item.id"
+            :aria-label="`Удалить товар «${row.item.name}»`"
+            @select="emit('deleteItem', row.item.id, props.customerId)"
+          >
+            <AppIcon name="trash" /> Удалить
+          </AppDropdownMenuItem>
+        </AppDropdownMenu>
       </div>
     </div>
-  </div>
+  </article>
 </template>
 
 <style scoped>
+/* Payment stays on the left edge, goods facts in the middle and money/actions
+   on the right, so the two kinds of controls never compete for the same tap. */
 .item-entry {
-  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
   align-items: start;
-  gap: var(--space-1-5) var(--space-2-5);
-  padding: 11px 0 var(--space-2-5);
-}
-.item-entry .parcel-entry__head {
-  align-items: center;
   gap: var(--space-2);
+  padding: var(--space-2-5) 0;
+  border-bottom: 1px solid var(--color-line);
 }
-.item-entry .parcel-entry__head b {
-  flex: 1;
-  min-width: 0;
-  overflow: visible;
+.item-entry:last-child {
+  border-bottom: 0;
+}
+.item-entry__check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 20px;
+  min-block-size: 28px;
+  margin-block-start: -4px;
+  cursor: pointer;
+}
+.item-entry__check.is-locked {
+  cursor: not-allowed;
+}
+.item-entry__main {
+  min-inline-size: 0;
+}
+.item-entry__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1-5);
+}
+.item-entry__name {
+  color: var(--color-ink);
   font-size: 14px;
-  line-height: 1.35;
-  text-overflow: clip;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.item-entry .parcel-entry__head .parcel-entry__actions {
-  flex: none;
-  margin-inline-start: auto;
-}
-.item-entry .parcel-entry__state {
-  font-size: var(--text-xs);
-}
-.item-entry .parcel-entry__state.state-bad {
-  color: var(--color-danger);
-}
-.item-entry .parcel-entry__hint {
-  margin-top: var(--space-0-5);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.item-entry__owner {
-  color: var(--color-ink-soft);
   font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
-.item-entry__owner.is-auto-paid {
-  color: var(--color-accent-strong);
-}
-.owner-auto-paid {
-  margin-inline-start: var(--space-1);
-  color: var(--color-muted);
-  font-size: var(--text-xs);
-  font-weight: 500;
-}
-.item-entry__sep {
-  margin-inline: 3px;
-  color: var(--color-muted);
-}
-.item-entry__price.is-paid {
+.item-entry.is-paid .item-entry__name {
   color: var(--color-positive);
 }
-.item-pay-summary.pay-summary {
-  min-block-size: 0;
-  padding: 0;
-  border-bottom: 0;
-  gap: var(--space-2);
-  grid-template-columns: 16px auto auto;
-  justify-self: start;
-}
-.item-pay-summary .pay-summary__label,
-.item-pay-summary .pay-summary__amount {
-  font-size: 12px;
-}
-.item-pay-summary.is-locked {
-  cursor: default;
+.item-entry.is-lost .item-entry__name {
   color: var(--color-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--color-line-strong);
 }
-.item-entry__without-delivery {
+.item-entry .parcel-entry__state {
+  position: static;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-negative-wash);
+  color: var(--color-danger);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.item-entry .parcel-entry__state::before {
+  display: none;
+}
+.item-entry__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1-5);
+  margin-top: 2px;
   color: var(--color-muted);
   font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.item-entry__weight,
+.item-entry__without-delivery {
+  color: var(--color-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.item-entry__weight {
-  margin-top: var(--space-1-5);
-  color: var(--color-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-}
-.item-row__tracks {
+.item-entry__tracks {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 5px var(--space-1-5);
-  margin-top: 7px;
-}
-.item-entry__no-tracks {
-  color: var(--color-muted);
-  font-size: var(--text-xs);
-}
-.item-entry.is-missing-tracks .item-entry__no-tracks {
-  color: var(--color-warning);
+  gap: 2px var(--space-2);
+  margin-top: 3px;
 }
 .track-value-row {
   display: inline-flex;
   align-items: baseline;
   gap: 5px;
-  min-block-size: 22px;
-  padding: var(--space-0-5) 7px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-control);
-  background: var(--color-paper);
-  font-variant-numeric: tabular-nums;
-}
-.track-value-row + .track-value-row {
-  padding-inline-start: 7px;
-  border-inline-start: 1px solid var(--color-line);
-}
-button.track-value-row {
-  min-block-size: 44px;
-  align-items: center;
+  min-block-size: 24px;
+  padding: 1px 0;
+  border: 0;
+  background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
 }
-button.track-value-row:active {
-  border-color: var(--color-accent);
-  background: var(--color-accent-wash);
+button.track-value-row {
+  cursor: pointer;
+}
+button.track-value-row:hover .track-code,
+button.track-value-row:active .track-code {
+  color: var(--color-accent-strong);
 }
 .track-index {
   color: var(--color-muted);
@@ -339,99 +298,61 @@ button.track-value-row:active {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.item-row__tracks .text-btn {
-  min-block-size: 22px;
-  padding: 1px var(--space-1);
-  color: var(--color-muted);
-  font-size: var(--text-xs);
+.item-entry__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
 }
-.item-entry .parcel-entry__actions > .btn-icon {
-  width: 30px;
-  height: 30px;
-  border-color: var(--color-line);
+.item-entry__price {
+  color: var(--color-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.item-entry__price.is-paid {
+  color: var(--color-positive);
+}
+/* Edit and move/delete are utility actions, kept apart from the payment
+   checkbox and the money on the opposite edge. */
+.item-entry__actions {
+  display: flex;
+  gap: 2px;
+}
+.item-entry__actions > .btn-icon {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-muted);
 }
-/* AppIcon injects the SVG, so deep is required to keep its 14px size. */
-.item-entry .parcel-entry__actions > .btn-icon :deep(svg) {
-  width: 14px;
-  height: 14px;
+.item-entry__actions > .btn-icon :deep(svg) {
+  width: 13px;
+  height: 13px;
 }
-.item-entry .parcel-entry__actions > .btn-icon:hover {
-  border-color: var(--color-accent-line);
+.item-entry__actions > .btn-icon:hover {
   background: var(--color-accent-wash);
   color: var(--color-accent-strong);
 }
-.item-flags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-0-5) 0;
-  margin-top: var(--space-1-5);
-}
-.item-flag.pay-summary {
-  display: inline-grid;
-  grid-template-columns: 16px auto;
-  justify-self: auto;
-  gap: var(--space-1-5);
-  min-block-size: 44px;
-  padding: var(--space-1) 0;
-  border-bottom: 0;
-}
-/* Facts sit in one wrapping ledger line; hairlines separate the cells. */
-.item-flags > .pay-summary {
-  padding-inline: var(--space-2-5);
-  border-inline-start: 1px solid var(--color-line);
-}
-.item-flags > .pay-summary:first-child {
-  padding-inline-start: 0;
-  border-inline-start: 0;
-}
-.item-flags .item-pay-summary.pay-summary {
-  grid-template-columns: 16px auto auto;
-}
-.item-flag .pay-summary__label {
-  color: var(--color-ink-soft);
-  font-size: var(--text-xs);
-  font-weight: 500;
-}
-.item-flag.is-locked {
+.item-entry__actions :deep(.entry-menu__trigger) {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--color-muted);
-  cursor: default;
+  font-size: 15px;
+  letter-spacing: 0.05em;
 }
-.item-flags .item-flag:has(input:checked) {
-  color: var(--color-ink-soft);
-}
-.item-flags .item-flag--lost:has(input:checked) {
-  color: var(--color-negative);
-}
-
 @media (pointer: coarse) {
-  .item-entry .parcel-entry__actions button,
-  .item-entry .parcel-entry__actions summary {
-    min-block-size: 44px;
-  }
-  .item-entry .parcel-entry__actions > .btn-icon {
+  .item-entry__actions > .btn-icon,
+  .item-entry__actions :deep(.entry-menu__trigger) {
     min-inline-size: 44px;
-  }
-}
-@media (max-width: 480px) {
-  .item-entry {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 360px) {
-  .item-entry {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@container ledger (max-width: 430px) {
-  .item-entry {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .item-row__tracks {
-    gap: var(--space-1) var(--space-2-5);
+    min-block-size: 44px;
   }
 }
 </style>

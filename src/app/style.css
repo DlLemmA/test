@@ -610,37 +610,6 @@ select.picker__control {
   cursor: not-allowed;
   opacity: 0.55;
 }
-.customer-items-fold {
-  border-bottom: 1px solid var(--color-line);
-}
-.customer-items-fold__summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: 44px;
-  padding: var(--space-2) var(--space-0-5);
-  color: var(--color-ink-soft);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-  list-style: none;
-}
-.customer-items-fold__summary::-webkit-details-marker {
-  display: none;
-}
-.customer-items-fold[open] .customer-items-fold__summary .icon {
-  transform: rotate(90deg);
-}
-.customer-items-fold__meta {
-  margin-inline-start: auto;
-  color: var(--color-muted);
-  font-variant-numeric: tabular-nums;
-  font-weight: 400;
-}
-.customer-items-fold__summary:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
 @media (max-width: 360px) {
   .parcel-entry {
     grid-template-columns: 40px minmax(0, 1fr) auto;

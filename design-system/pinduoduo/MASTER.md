@@ -199,6 +199,7 @@ Use these classes before writing new CSS. They are defined in
 | `.item`                             | Hairline row                                           |
 | `.check-list` / `.check-row`        | Settlement summary rows                                |
 | `.pay-summary`                      | Checkbox + label + amount row (customer/parcel detail) |
+| `.settle-entry__checks`             | Stacked settlement rows in a `ReceiptCard` footer      |
 | `.search-field`                     | 48px search control                                    |
 | `.empty`                            | Empty-row copy                                         |
 | `.visually-hidden`                  | Screen-reader-only label                               |

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, shallowRef, watch } from "vue";
+import CustomerFilterChip from "@/features/customers/ui/CustomerFilterChip.vue";
 import type { Customer } from "@/features/customers/kernel/domain";
 import type { PaymentRead } from "@/features/payment/paymentFacts";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import type { Parcel, ParcelItem } from "@/features/parcels/kernel/domain";
 import { buildItemGroups, itemSearchCountText, type MissingFilter } from "../../model/ItemGroups";
 import { itemStageFacts, type ItemFormStep } from "../../model/ItemRowFacts";
-import ParcelCustomer from "./ParcelCustomer.vue";
 import ParcelCustomerItems from "./ParcelCustomerItems.vue";
+import UserReceipt from "./UserReceipt.vue";
 
 const props = defineProps<{
   items: ParcelItem[];
@@ -26,10 +27,10 @@ const emit = defineEmits<{
   toggleGoods: [customerId: number, checked: boolean];
   toggleShipping: [customerId: number];
   toggleItemPayment: [itemId: number];
-  toggleLost: [itemId: number];
 }>();
 
 const searchQuery = shallowRef("");
+const customerFilter = shallowRef<number | null>(null);
 const unweightedOnly = shallowRef(false);
 const closedFolds = shallowRef<ReadonlySet<number>>(new Set());
 const countText = shallowRef("");
@@ -40,6 +41,10 @@ const unweightedItems = computed(() =>
 );
 const activeFilter = computed<MissingFilter>(() => (unweightedOnly.value ? "weights" : null));
 const stage = computed(() => itemStageFacts(props.parcel.status));
+const customerOptions = computed(() => {
+  const present = new Set(props.items.map((item) => item.customerId));
+  return props.customers.filter((customer) => present.has(customer.id));
+});
 
 const itemGroups = computed(() =>
   buildItemGroups(
@@ -52,10 +57,14 @@ const itemGroups = computed(() =>
     },
     searchQuery.value,
     activeFilter.value,
+    customerFilter.value,
   ),
 );
 const searching = computed(
-  () => itemGroups.value.result.queryLength > 0 || activeFilter.value !== null,
+  () =>
+    itemGroups.value.result.queryLength > 0 ||
+    activeFilter.value !== null ||
+    customerFilter.value !== null,
 );
 const noResults = computed(() => searching.value && itemGroups.value.result.visible === 0);
 const showUnweightedFilter = computed(
@@ -66,6 +75,7 @@ watch(
   () => props.parcel.id,
   () => {
     searchQuery.value = "";
+    customerFilter.value = null;
     unweightedOnly.value = false;
     closedFolds.value = new Set();
   },
@@ -107,6 +117,7 @@ onScopeDispose(() => {
 
 function clearSearch(): void {
   searchQuery.value = "";
+  customerFilter.value = null;
   unweightedOnly.value = false;
 }
 
@@ -130,38 +141,40 @@ function openDelete(itemId: number): void {
     role="search"
     aria-label="Поиск товаров в посылке"
   >
-    <label class="sr-only" for="parcelItemSearch">Поиск товаров</label>
-    <span class="item-search__field">
-      <AppIcon name="search" />
-      <input
-        id="parcelItemSearch"
-        v-model="searchQuery"
-        type="search"
-        class="item-search__input"
-        name="itemSearch"
-        :placeholder="
-          stage.canFilterMissingWeights ? 'Название, заказчик или трек' : 'Название или заказчик'
-        "
-        autocomplete="off"
-        autocorrect="off"
-        autocapitalize="none"
-        spellcheck="false"
-        enterkeyhint="search"
-        @keydown.esc.prevent="clearSearch"
+    <label class="sr-only" for="parcelItemSearch"> Поиск по товарам, заказчикам и трекам </label>
+    <input
+      id="parcelItemSearch"
+      v-model="searchQuery"
+      class="search-field item-search__input"
+      type="search"
+      name="itemSearch"
+      enterkeyhint="search"
+      autocomplete="off"
+      autocorrect="off"
+      autocapitalize="none"
+      spellcheck="false"
+      placeholder="Товар, заказчик или трек"
+      @keydown.esc.prevent="clearSearch"
+    />
+    <div class="item-search__filters">
+      <CustomerFilterChip
+        v-if="customerOptions.length > 0"
+        v-model="customerFilter"
+        :customers="customerOptions"
       />
-    </span>
-    <button
-      v-if="showUnweightedFilter"
-      type="button"
-      id="missingWeightFilter"
-      class="filter-chip"
-      :aria-pressed="unweightedOnly"
-      :title="unweightedOnly ? 'Снять фильтр «Без веса»' : 'Показать товары без веса'"
-      @click="unweightedOnly = !unweightedOnly"
-    >
-      <span>Без веса</span>
-      <b>{{ unweightedItems }}</b>
-    </button>
+      <button
+        v-if="showUnweightedFilter"
+        type="button"
+        id="missingWeightFilter"
+        class="filter-chip"
+        :aria-pressed="unweightedOnly"
+        :title="unweightedOnly ? 'Снять фильтр «Без веса»' : 'Показать товары без веса'"
+        @click="unweightedOnly = !unweightedOnly"
+      >
+        <span>Без веса</span>
+        <b>{{ unweightedItems }}</b>
+      </button>
+    </div>
     <span
       id="parcelItemSearchCount"
       class="item-search__count"
@@ -189,7 +202,7 @@ function openDelete(itemId: number): void {
       <div v-if="props.items.length === 0" class="empty">
         Товаров пока нет. Добавьте позицию — треки можно заполнить позже.
       </div>
-      <ParcelCustomer
+      <UserReceipt
         v-for="group in itemGroups.groups"
         :key="group.customerId"
         :group="group"
@@ -202,7 +215,6 @@ function openDelete(itemId: number): void {
       >
         <ParcelCustomerItems
           :rows="group.visibleRows"
-          :customer="group.customer"
           :customer-id="group.customerId"
           :auto-paid="group.customer?.autoPaid ?? false"
           :parcel="props.parcel"
@@ -211,9 +223,8 @@ function openDelete(itemId: number): void {
           @move-item="openMove"
           @delete-item="openDelete"
           @toggle-item-payment="emit('toggleItemPayment', $event)"
-          @toggle-lost="emit('toggleLost', $event)"
         />
-      </ParcelCustomer>
+      </UserReceipt>
       <p
         v-if="props.items.length > 0"
         id="parcelItemNoResults"
@@ -248,56 +259,21 @@ function openDelete(itemId: number): void {
   font-weight: inherit;
   text-wrap: balance;
 }
-/* Item search — the filter stays in the ledger, not a floating bar */
+/* Goods search follows the tracks page: one field and a filter row. */
 .item-search {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-0-5) var(--space-2);
+  flex-direction: column;
+  gap: var(--space-2);
   padding-block: var(--space-2) var(--space-2-5);
   border-bottom: 1px solid var(--color-line);
 }
-.item-search__field {
-  position: relative;
+.item-search__filters {
   display: flex;
-  flex: 1 1 220px;
   align-items: center;
+  gap: var(--space-2);
   min-inline-size: 0;
 }
-/* AppIcon renders an <svg class="icon"> directly (Lucide), not a <span>
-   wrapper, so the icon must be targeted by its class to stay overlaid. */
-.item-search__field > .icon {
-  position: absolute;
-  inset-inline-start: 12px;
-  display: block;
-  inline-size: 18px;
-  block-size: 18px;
-  color: var(--color-muted);
-  pointer-events: none;
-}
-.item-search__input {
-  flex: 1;
-  min-inline-size: 0;
-  min-block-size: 44px;
-  padding-inline-start: 38px;
-  font-size: 16px;
-}
-/* Native clear of type="search" lives inside the input, so it never steals
-   flex width from the field on narrow screens. */
-.item-search__input::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-  appearance: none;
-  inline-size: 24px;
-  block-size: 24px;
-  border-radius: var(--radius-circle);
-  background: var(--color-line)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a5261' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
-    center / 12px 12px no-repeat;
-  cursor: pointer;
-}
-
 .item-search__count {
-  flex: 0 0 100%;
   padding-inline-start: var(--space-0-5);
   color: var(--color-muted);
   font-size: var(--text-xs);
@@ -306,5 +282,12 @@ function openDelete(itemId: number): void {
 }
 .item-search__empty {
   padding-block: var(--space-3-5) var(--space-1);
+}
+/* Customer cards are separated by a larger gap than the goods rows inside. */
+#parcelItemsList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-top: var(--space-4);
 }
 </style>
