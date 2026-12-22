@@ -48,8 +48,9 @@ screen renders loaded / empty / error / refreshing states.
 
 ## Changes made
 
-- **Instant first paint:** inline boot splash in `index.html` paints the brand
-  and "Загружаем приложение…" before the JS bundle parses.
+- **Instant first paint:** a boot splash injected by Vite (`vite/bootSplash.ts`,
+  `transformIndexHtml`) paints the brand and "Загружаем приложение…" before the
+  JS bundle parses. `index.html` stays a plain shell.
 - **Mount first, boot after:** `main.ts` mounts the shell immediately and runs
   `bootApp()` in the background. `App.vue` shows visible progress states.
 - **Guard waits for auth:** `waitForAuth()` lets the router wait for the stored
@@ -77,10 +78,14 @@ screen renders loaded / empty / error / refreshing states.
    offline/online banner.
 2. **Optimistic list paint.** Persist the last parcel/customer list snapshot
    and show it immediately with a `RefreshBar` while the fresh query runs.
-3. **Single-RPC statements.** Replace the client-side joins with
-   `get_parcel_statement` / `get_customer_statement` Postgres functions so a
-   detail screen is 1 request and a fraction of the payload on slow mobile
-   networks. Parallelizing already cut detail load to 1–2 RTT.
+3. **Embedded selects or a plain view, not statement RPCs.** Keep balance and
+   payment rules in `Statement.ts` (single source of truth, unit-tested).
+   If payload or request count ever becomes a problem, use PostgREST resource
+   embedding (`parcels` with `parcel_items` and `customers`) or a thin SQL view
+   that returns rows, then assemble in the existing domain layer. Do not move
+   business rules into `get_*_statement` RPCs — that duplicates the domain in
+   SQL and creates drift. RPC stays appropriate for atomic writes
+   (`create_parcel_with_items`, `replace_workspace`), not for read assembly.
 4. **Cache workspace membership.** `is_workspace_member` runs on every cold
    start after `getSession`; cache the result for the session or fold it into
    the session claim to remove a startup RTT.

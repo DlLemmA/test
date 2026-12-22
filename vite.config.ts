@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
+import { bootSplash } from "./vite/bootSplash.ts";
 
 export default defineConfig(({ mode }) => {
   const base = loadEnv(mode, process.cwd()).VITE_BASE_PATH || "/test/";
@@ -19,6 +20,7 @@ export default defineConfig(({ mode }) => {
         },
       }),
       tailwindcss(),
+      bootSplash(),
     ],
     resolve: {
       alias: {
