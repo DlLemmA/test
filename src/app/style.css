@@ -293,15 +293,15 @@ select.picker__control {
   inset-inline: 0;
   top: calc(100% - 6px);
   max-height: 220px;
-  overflow-y: auto;
+  overflow: hidden;
   padding: var(--space-1);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-lg);
   background: var(--color-paper);
   box-shadow: var(--shadow-menu);
 }
-.customer-combo__list[hidden] {
-  display: none;
+.customer-combo__viewport {
+  max-height: 220px;
 }
 .customer-combo__option {
   display: block;
@@ -318,7 +318,7 @@ select.picker__control {
 }
 .customer-combo__option:hover,
 .customer-combo__option:focus-visible,
-.customer-combo__option[data-active="true"] {
+.customer-combo__option[data-highlighted] {
   background: var(--color-accent-wash);
 }
 .customer-combo__option[aria-selected="true"] {

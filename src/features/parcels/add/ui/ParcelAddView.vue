@@ -240,14 +240,14 @@ async function submitStep1(): Promise<void> {
     return;
   }
 
-  let selected = syncCustomer();
+  let selected = currentCustomer();
   if (!selected) {
     if (!(await combo.value?.commit())) {
       formError.value = "Укажите заказчика для партии";
       combo.value?.focus();
       return;
     }
-    selected = syncCustomer();
+    selected = currentCustomer();
   }
   if (!selected) {
     formError.value = "Укажите заказчика для партии";
@@ -263,19 +263,12 @@ async function submitStep1(): Promise<void> {
   focusNext("[data-autofocus]");
 }
 
-function syncCustomer(): Customer | null {
-  const snapshot = combo.value?.snapshot();
-  if (snapshot) {
-    customers.value = snapshot.customers;
-    selectedCustomerId.value = snapshot.selectedCustomerId;
-  }
-  return combo.value?.selectedCustomer() ?? null;
+function currentCustomer(): Customer | null {
+  return customers.value.find((customer) => customer.id === selectedCustomerId.value) ?? null;
 }
 
-function currentCustomer(): Customer | null {
-  const fromCombo = syncCustomer();
-  if (fromCombo) return fromCombo;
-  return customers.value.find((customer) => customer.id === selectedCustomerId.value) ?? null;
+function onCustomerCreated(customer: Customer): void {
+  customers.value.push(customer);
 }
 
 async function checkCustomer(): Promise<boolean> {
@@ -450,8 +443,9 @@ async function saveBatch(): Promise<void> {
         <p v-if="formError" class="field-error" role="alert">{{ formError }}</p>
         <CustomerCombo
           ref="combo"
+          v-model="selectedCustomerId"
           :customers="customers"
-          :selected-customer-id="selectedCustomerId"
+          @customer-created="onCustomerCreated"
         />
         <div class="field">
           <label for="addParcelSelect">Добавить в посылку</label>
