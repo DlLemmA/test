@@ -34,6 +34,8 @@ export type ParcelTracksController = {
   refreshing: ShallowRef<boolean>;
   query: Ref<string>;
   unconfirmedOnly: Ref<boolean>;
+  customerFilter: Ref<number | null>;
+  customerOptions: ComputedRef<Customer[]>;
   screen: ComputedRef<ParcelTracksScreen>;
   errors: Record<number, string>;
   refresh(): Promise<void>;
@@ -69,6 +71,7 @@ export function useParcelTracks(parcelId: number, deps: ParcelTracksDeps): Parce
   const refreshing = shallowRef(false);
   const query = shallowRef("");
   const unconfirmedOnly = shallowRef(true);
+  const customerFilter = shallowRef<number | null>(null);
   const parcel = shallowRef<Parcel | null>(null);
   const items = shallowRef<ParcelItem[]>([]);
   const customers = shallowRef<Customer[]>([]);
@@ -76,8 +79,18 @@ export function useParcelTracks(parcelId: number, deps: ParcelTracksDeps): Parce
   const saving = shallowRef(false);
 
   const queue = computed(() =>
-    findTrackSection(items.value, customers.value, query.value, unconfirmedOnly.value),
+    findTrackSection(
+      items.value,
+      customers.value,
+      query.value,
+      unconfirmedOnly.value,
+      customerFilter.value,
+    ),
   );
+  const customerOptions = computed(() => {
+    const present = new Set(items.value.map((item) => item.customerId));
+    return customers.value.filter((customer) => present.has(customer.id));
+  });
   const screen = computed<ParcelTracksScreen>(() => ({
     parcel: parcel.value,
     queue: queue.value,
@@ -180,6 +193,8 @@ export function useParcelTracks(parcelId: number, deps: ParcelTracksDeps): Parce
     refreshing,
     query,
     unconfirmedOnly,
+    customerFilter,
+    customerOptions,
     screen,
     errors,
     refresh,

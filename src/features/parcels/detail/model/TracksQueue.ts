@@ -40,41 +40,55 @@ export function findTrackSection(
   customers: readonly Customer[],
   query = "",
   unconfirmedOnly = true,
+  customerId: number | null = null,
 ): TrackQueueView {
   const tokens = query.trim().toLocaleLowerCase("ru-RU").split(/\s+/).filter(Boolean);
   const customerMap = new Map(customers.map((customer) => [customer.id, customer]));
 
-  const rows: TrackQueueRow[] = items.map((item) => {
-    const customer = customerMap.get(item.customerId);
-    const customerName = customer?.name || "Без заказчика";
-    const searchText = [
-      item.name,
-      customerName,
-      customer?.autoPaid ? "автооплата я" : "",
-      ...item.trackNumbers,
-    ]
-      .filter(Boolean)
-      .join(" ")
-      .toLocaleLowerCase("ru-RU");
-    const hasTracks = itemTrackState(item).filled > 0;
-    // A stale flag on a row with no codes is not a confirmation: the row goes
-    // back to the input queue until the user has something to confirm.
-    const confirmed = item.tracksCompleted && hasTracks;
-    return {
-      item,
-      customerId: item.customerId,
-      customerName,
-      confirmed,
-      showConfirm: confirmed || hasTracks,
-      action: confirmed ? "confirm" : "input",
-      searchText,
-    };
-  });
+  // Keep each customer's goods together in first-appearance order, matching
+  // the customer groups on the parcel dashboard.
+  const grouped = new Map<number, ParcelItem[]>();
+  for (const item of items) {
+    const groupItems = grouped.get(item.customerId) ?? [];
+    groupItems.push(item);
+    grouped.set(item.customerId, groupItems);
+  }
+
+  const rows: TrackQueueRow[] = [];
+  for (const groupItems of grouped.values()) {
+    for (const item of groupItems) {
+      const customer = customerMap.get(item.customerId);
+      const customerName = customer?.name || "Без заказчика";
+      const searchText = [
+        item.name,
+        customerName,
+        customer?.autoPaid ? "автооплата я" : "",
+        ...item.trackNumbers,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLocaleLowerCase("ru-RU");
+      const hasTracks = itemTrackState(item).filled > 0;
+      // A stale flag on a row with no codes is not a confirmation: the row goes
+      // back to the input queue until the user has something to confirm.
+      const confirmed = item.tracksCompleted && hasTracks;
+      rows.push({
+        item,
+        customerId: item.customerId,
+        customerName,
+        confirmed,
+        showConfirm: confirmed || hasTracks,
+        action: confirmed ? "confirm" : "input",
+        searchText,
+      });
+    }
+  }
 
   const visibleRows = rows.filter(
     (row) =>
       tokens.every((token) => row.searchText.includes(token)) &&
-      (!unconfirmedOnly || !row.confirmed),
+      (!unconfirmedOnly || !row.confirmed) &&
+      (customerId === null || row.customerId === customerId),
   );
   const confirmed = rows.filter((row) => row.confirmed).length;
 

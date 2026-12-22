@@ -160,6 +160,23 @@ describe("useParcelTracks", () => {
     expect(flow.screen.value.queue.counts.confirmed).toBe(1);
   });
 
+  it("filters by customer and lists only customers present in the parcel", async () => {
+    const { deps } = setup([
+      item(1, { name: "Платье", customerId: 2 }),
+      item(2, { name: "Сумка", customerId: 1 }),
+      item(3, { name: "Очки", customerId: 2 }),
+    ]);
+    const flow = useParcelTracks(1, deps);
+    await flow.refresh();
+
+    expect(flow.customerOptions.value.map((customer) => customer.id)).toEqual([1, 2]);
+    flow.customerFilter.value = 2;
+    expect(flow.screen.value.queue.rows.map((row) => row.item.id)).toEqual([1, 3]);
+
+    flow.customerFilter.value = null;
+    expect(flow.screen.value.queue.rows.map((row) => row.item.id)).toEqual([1, 3, 2]);
+  });
+
   it("filters by search and only reveals confirmed goods when the chip is off", async () => {
     const { deps } = setup([
       item(1, { name: "Платье", quantity: 2, trackNumbers: ["XYZ-1"], customerId: 2 }),

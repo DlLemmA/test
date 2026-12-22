@@ -87,6 +87,35 @@ describe("findTrackSection", () => {
     expect(queue.counts).toEqual({ unconfirmed: 1, confirmed: 1, total: 2 });
   });
 
+  it("groups rows by customer without interleaving them", () => {
+    const items = [
+      item(1, { customerId: 2 }),
+      item(2, { customerId: 1 }),
+      item(3, { customerId: 2 }),
+      item(4, { customerId: 1 }),
+    ];
+
+    expect(findTrackSection(items, customers).rows.map((row) => row.item.id)).toEqual([1, 3, 2, 4]);
+  });
+
+  it("filters rows by the selected customer", () => {
+    const items = [
+      item(1, { name: "Платье", customerId: 2 }),
+      item(2, { name: "Сумка", customerId: 1 }),
+      item(3, {
+        name: "Очки",
+        customerId: 2,
+        trackNumbers: ["C"],
+        tracksCompletedAt: CREATED_AT,
+      }),
+    ];
+
+    expect(findTrackSection(items, customers, "", false, 2).rows.map((row) => row.item.id)).toEqual(
+      [1, 3],
+    );
+    expect(findTrackSection(items, customers, "очки", true, 2).rows).toHaveLength(0);
+  });
+
   it("searches by item name, customer and track number", () => {
     const items = [
       item(1, { name: "Платье", quantity: 2, trackNumbers: ["XYZ-1"], customerId: 2 }),

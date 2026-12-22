@@ -5,6 +5,7 @@ import { t } from "@/core/utils";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
+import CustomerFilterChip from "@/features/customers/ui/CustomerFilterChip.vue";
 import { ITEM_FORMS, unitLabel } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { parcelTracksDeps } from "../ParcelTracksDeps";
 import { useParcelTracks } from "../useParcelTracks";
@@ -19,6 +20,8 @@ const {
   screen,
   query,
   unconfirmedOnly,
+  customerFilter,
+  customerOptions,
   errors,
   refresh,
   clearError,
@@ -79,22 +82,25 @@ const visibleCount = computed(() => t(ITEM_FORMS, screen.value.queue.result.visi
           autocomplete="off"
           placeholder="Товар, заказчик или трек"
         />
-        <button
-          type="button"
-          class="filter-chip"
-          data-unconfirmed-filter
-          :aria-pressed="unconfirmedOnly"
-          @click="unconfirmedOnly = !unconfirmedOnly"
-        >
-          <span>Не подтверждено</span>
-          <b>{{ screen.queue.counts.unconfirmed }}</b>
-        </button>
+        <div class="tracks-filter-row">
+          <button
+            type="button"
+            class="filter-chip"
+            data-unconfirmed-filter
+            :aria-pressed="unconfirmedOnly"
+            @click="unconfirmedOnly = !unconfirmedOnly"
+          >
+            <span>Не подтверждено</span>
+            <b>{{ screen.queue.counts.unconfirmed }}</b>
+          </button>
+          <CustomerFilterChip v-model="customerFilter" :customers="customerOptions" />
+        </div>
       </div>
 
       <p v-if="screen.queue.rows.length === 0" id="tracksEmpty" class="empty">
         {{
-          query
-            ? "Ничего не найдено. Измените запрос."
+          query || customerFilter !== null
+            ? "Ничего не найдено. Измените запрос или фильтр."
             : unconfirmedOnly
               ? "Все товары подтверждены. Нажмите «Не подтверждено», чтобы увидеть весь список."
               : "В этой посылке пока нет товаров."
@@ -195,12 +201,15 @@ const visibleCount = computed(() => t(ITEM_FORMS, screen.value.queue.result.visi
 }
 .tracks-tools {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--space-2);
 }
-.tracks-tools .search-field {
-  flex: 1 1 14rem;
+.tracks-filter-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
 }
 .track-row {
   padding: var(--space-2-5) 0;

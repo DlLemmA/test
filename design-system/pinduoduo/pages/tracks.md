@@ -9,18 +9,29 @@ the page scrolls inside `#main-content`. Order:
 
 1. Top bar: 44px "К посылке" text button, parcel name and a tabular goods count.
 2. Page head: `h1` "Треки".
-3. Search field and the "Не подтверждено" filter chip, directly under the head.
+3. Full-width search field, then one row with the "Не подтверждено" filter
+   chip and the customer filter chip ("Заказчик: все"), directly under the
+   head.
 4. Empty copy when nothing matches or the queue is clear.
-5. One flat list of goods rows. No section headings.
+5. One flat list of goods rows, grouped by customer. No section headings.
 
 The page is a work queue on paper: hairlines, no cards, no section headers, one
-focused editing field per row. It never opens a wizard or a modal.
+focused editing field per row. It never opens a wizard or a modal; only the
+customer filter chip opens a bottom sheet.
 
 ## Queue
 
 - The chip is on by default and shows the count of unconfirmed goods. While it
   is on, confirmed rows are hidden; turning it off reveals them in place.
 - Search matches item name, customer and any track code.
+- The customer filter chip fills the rest of the filter row and opens a drawer
+  with "Все заказчики" plus only customers present in the parcel; choosing one
+  closes the drawer. A selected chip reads "Заказчик: <name>" and adds a
+  separate 44px `×` that resets the filter and returns focus to the chip. The
+  filter never creates customers. With more than five customers the drawer
+  shows a search field.
+- Rows stay grouped by customer in first-appearance order even without a
+  filter; goods of different customers are never interleaved.
 - A row with no codes keeps its input but hides "Треки заполнены". A row with at
   least one code shows both the input and the checkbox until the flag is set.
 - A confirmed row keeps the flag even when the count is short; that is the
@@ -66,7 +77,8 @@ focused editing field per row. It never opens a wizard or a modal.
 ## Copy
 
 - "Заполнить треки", "Треки", "Трек-номера", "Введите или вставьте",
-  "Не подтверждено", "Треки заполнены", "Осталось: N треков" (dashboard only),
+  "Заказчик: все", "Заказчик: <name>", "Все заказчики", "Не подтверждено",
+  "Треки заполнены", "Осталось: N треков" (dashboard only),
   "Этот трек-номер уже есть у этого товара".
 - The count in the top bar uses the goods noun form ("1 товар", "2 товара").
 - Say what is missing and what was saved; do not reduce failures to "Ошибка".

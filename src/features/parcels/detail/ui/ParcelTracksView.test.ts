@@ -2,7 +2,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { Customer } from "@/features/customers/kernel/domain";
 import { Parcel, ParcelItem } from "@/features/parcels/kernel/domain";
 import type { ParcelItemUpdateInput } from "@/features/parcels/kernel/domain";
@@ -33,6 +33,7 @@ function item(
   overrides: {
     name?: string;
     quantity?: number;
+    customerId?: number;
     trackNumbers?: string[];
     tracksCompletedAt?: string;
   } = {},
@@ -45,7 +46,7 @@ function item(
     priceBYN: 1.3,
     quantity: overrides.quantity ?? 1,
     unit: "pcs",
-    customerId: 1,
+    customerId: overrides.customerId ?? 1,
     trackNumbers: JSON.stringify(overrides.trackNumbers ?? []),
     weightsG: "[]",
     status: "shipped",
@@ -112,6 +113,10 @@ async function addTag(
   await nextTick();
   return input;
 }
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn<Element["scrollIntoView"]>();
+});
 
 describe("parcel tracks page", () => {
   it("renders one flat queue with a renamed chip and no section headings", async () => {
@@ -227,6 +232,63 @@ describe("parcel tracks page", () => {
     await flushPromises();
     expect(calls.at(-1)?.input).toHaveProperty("tracksCompletedAt");
     expect(notify).toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("filters the queue by the customer chip and groups rows by customer", async () => {
+    const { deps } = depsFor([
+      item(1, { name: "Платье", customerId: 2 }),
+      item(2, { name: "Сумка", customerId: 1 }),
+      item(3, { name: "Очки", customerId: 2 }),
+    ]);
+    const wrapper = await mountView(deps);
+    const chip = wrapper.find("[data-customer-chip]");
+
+    expect(wrapper.findAll(".track-row").map((row) => row.attributes("data-item"))).toEqual([
+      "1",
+      "3",
+      "2",
+    ]);
+    expect(chip.find(".customer-filter-chip__prefix").text()).toBe("Заказчик:");
+    expect(chip.find(".customer-filter-chip__value").text()).toBe("все");
+
+    await chip.trigger("click");
+    await flushPromises();
+    expect(document.querySelector('[data-customer-option="2"]')).not.toBeNull();
+    expect(document.querySelector('[data-customer-option="3"]')).toBeNull();
+
+    document.querySelector<HTMLElement>('[data-customer-option="2"]')?.click();
+    await flushPromises();
+    expect(wrapper.findAll(".track-row").map((row) => row.attributes("data-item"))).toEqual([
+      "1",
+      "3",
+    ]);
+    expect(chip.find(".customer-filter-chip__value").text()).toBe("Катя");
+
+    await wrapper.find("[data-customer-filter-clear]").trigger("click");
+    await flushPromises();
+    await nextTick();
+    expect(wrapper.findAll(".track-row").map((row) => row.attributes("data-item"))).toEqual([
+      "1",
+      "3",
+      "2",
+    ]);
+    expect(chip.find(".customer-filter-chip__value").text()).toBe("все");
+    expect(document.activeElement).toBe(chip.element);
+
+    await chip.trigger("click");
+    await flushPromises();
+    document.querySelector<HTMLElement>('[data-customer-option="2"]')?.click();
+    await flushPromises();
+    await chip.trigger("click");
+    await flushPromises();
+    document.querySelector<HTMLElement>('[data-customer-option="all"]')?.click();
+    await flushPromises();
+    expect(wrapper.findAll(".track-row").map((row) => row.attributes("data-item"))).toEqual([
+      "1",
+      "3",
+      "2",
+    ]);
     wrapper.unmount();
   });
 
