@@ -69,6 +69,9 @@ const flow = useReceivingFlow(parcelId, {
     lastCode.value = code;
     flashScan(found);
     scanAudio.play(found);
+    if (typeof navigator.vibrate === "function") {
+      navigator.vibrate(found ? 35 : [40, 50, 40]);
+    }
     announcement.value = found
       ? `Трек ${code} найден`
       : `Трек ${code} не найден в посылке №${parcelId}`;
@@ -93,6 +96,8 @@ const {
   screen,
   cameraOn,
   cameraWanted,
+  torchAvailable,
+  torchOn,
   error,
   hint,
   startScanning,
@@ -104,6 +109,7 @@ const {
   ticket,
   nextSibling,
   toggleCamera,
+  toggleTorch,
   retry,
   close,
 } = flow;
@@ -162,16 +168,19 @@ const activeMatchedUnits = computed(() => {
   return state.value.units.filter((unit) => unit.norm === active.norm).length;
 });
 
-watch(
-  () => state.value.step,
-  (step) => {
-    weightError.value = "";
-    if (phase.value !== "ready") return;
-    if (step === "scanning") {
-      void nextTick(() => trackComboboxEl.value?.focus());
-    }
-  },
-);
+watch([() => state.value.step, cameraOn], ([step, cameraActive], previous) => {
+  if (previous?.[0] !== step) weightError.value = "";
+  if (phase.value !== "ready") return;
+  // Keep the manual field focused only when the camera is off; focusing it
+  // while the viewfinder is running raises iOS' keyboard over the camera.
+  if (step === "scanning" && !cameraActive) {
+    void nextTick(() => {
+      if (phase.value === "ready" && state.value.step === "scanning" && !cameraOn.value) {
+        trackComboboxEl.value?.focus();
+      }
+    });
+  }
+});
 
 watch(
   () => screen.value.activeUnit?.key,
@@ -227,7 +236,9 @@ function onLostChange(event: Event): void {
 
 function backToSearch(): void {
   back();
-  void nextTick(() => trackComboboxEl.value?.focus());
+  void nextTick(() => {
+    if (!cameraOn.value) trackComboboxEl.value?.focus();
+  });
 }
 
 function reload(): void {
@@ -309,18 +320,33 @@ function reload(): void {
           autoplay
         ></video>
         <div id="processReticle" class="process-reticle" aria-hidden="true"></div>
-        <p id="processHint" class="process-camera__hint">{{ cameraHint }}</p>
+        <p id="processHint" class="process-camera__hint" role="status" aria-live="polite">
+          {{ cameraHint }}
+        </p>
         <div class="process-camera__bar">
           <span id="processLastCode" class="process-camera__last">{{ lastCode }}</span>
-          <button
-            id="processToggleCamera"
-            type="button"
-            class="process-camera__toggle"
-            @click="toggleCamera()"
-          >
-            <AppIcon :name="cameraOn ? 'stop' : 'camera'" />
-            {{ cameraOn ? "Остановить камеру" : "Включить камеру" }}
-          </button>
+          <div class="process-camera__actions">
+            <button
+              v-if="torchAvailable"
+              id="processTorch"
+              type="button"
+              class="process-camera__torch"
+              :aria-pressed="torchOn"
+              :aria-label="torchOn ? 'Выключить подсветку' : 'Включить подсветку'"
+              @click="toggleTorch()"
+            >
+              <AppIcon name="flashlight" />
+            </button>
+            <button
+              id="processToggleCamera"
+              type="button"
+              class="process-camera__toggle"
+              @click="toggleCamera()"
+            >
+              <AppIcon :name="cameraOn ? 'stop' : 'camera'" />
+              {{ cameraOn ? "Остановить камеру" : "Включить камеру" }}
+            </button>
+          </div>
         </div>
       </section>
       <div
@@ -544,7 +570,8 @@ function reload(): void {
   position: static;
   padding: var(--space-2) var(--space-3) var(--space-3);
 }
-.process-camera.is-unavailable .process-camera__toggle {
+.process-camera.is-unavailable .process-camera__toggle,
+.process-camera.is-unavailable .process-camera__torch {
   border-color: var(--color-line-strong);
   background: var(--color-paper);
   color: var(--color-ink);
@@ -616,13 +643,20 @@ function reload(): void {
 .process-camera__last:empty {
   display: none;
 }
-.process-camera__toggle {
+.process-camera__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+.process-camera__toggle,
+.process-camera__torch {
   display: inline-flex;
   flex: none;
   min-block-size: 44px;
   align-items: center;
   gap: var(--space-1-5);
-  margin-inline-start: auto;
   padding: var(--space-2) var(--space-3);
   border: 1px solid color-mix(in oklab, var(--color-paper) 40%, transparent);
   border-radius: var(--radius-pill);
@@ -631,6 +665,15 @@ function reload(): void {
   font-size: var(--text-sm);
   font-weight: 600;
   backdrop-filter: blur(6px);
+}
+.process-camera__torch {
+  inline-size: 44px;
+  justify-content: center;
+  padding: 0;
+}
+.process-camera__torch[aria-pressed="true"] {
+  border-color: var(--color-accent-soft);
+  background: color-mix(in oklab, var(--color-accent) 72%, var(--color-night));
 }
 .process-flash {
   position: fixed;

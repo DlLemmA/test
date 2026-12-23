@@ -30,6 +30,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Inbox,
+  Flashlight,
 } from "@lucide/vue";
 
 import { computed } from "vue";
@@ -66,6 +67,7 @@ const iconMap: Record<string, Component> = {
   chevronLeft: ChevronLeft,
   chevronRight: ChevronRight,
   inbox: Inbox,
+  flashlight: Flashlight,
 };
 
 type IconName = keyof typeof iconMap;

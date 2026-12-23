@@ -76,6 +76,8 @@ export type UseReceivingFlow = {
   screen: ComputedRef<ReceivingScreenFacts>;
   cameraOn: Ref<boolean>;
   cameraWanted: Ref<boolean>;
+  torchAvailable: Ref<boolean>;
+  torchOn: Ref<boolean>;
   error: ShallowRef<ReceivingFlowError | null>;
   hint: Ref<string>;
   ready: Promise<void>;
@@ -89,6 +91,7 @@ export type UseReceivingFlow = {
   setLost(itemId: number, lost: boolean): Promise<void>;
   affectedItemIds(key: string): number[];
   toggleCamera(): void;
+  toggleTorch(): Promise<void>;
   close(): void;
   retry(): void;
 };
@@ -192,11 +195,18 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
 
   const cameraOn = ref(false);
   const cameraWanted = ref(true);
+  const torchAvailable = ref(false);
+  const torchOn = ref(false);
   const error = shallowRef<ReceivingFlowError | null>(null);
   const hint = ref("Сканируйте трек-номер");
   let closed = false;
   let retry: (() => void) | null = null;
   let lastTicketKey: string | null = null;
+
+  function resetTorch(): void {
+    torchAvailable.value = false;
+    torchOn.value = false;
+  }
 
   const ready = deps.store.load(parcelId).then(({ parcel, items, customers }) => {
     state.value = initialReceivingState(parcel, items, customers);
@@ -236,6 +246,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     clearCameraTimers();
     cameraOn.value = false;
     cameraWanted.value = true;
+    resetTorch();
     syncCamera();
   }
 
@@ -260,6 +271,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
         return;
       }
       cameraOn.value = true;
+      resetTorch();
       hint.value = "Наведите камеру на штрихкод";
       void deps.scanner
         .start(video, (code) => {
@@ -269,6 +281,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
           hideError();
           clearCameraTimers();
           if (!cameraOn.value || state.value.step !== "scanning") return;
+          torchAvailable.value = deps.scanner.torchAvailable?.() ?? false;
           noDecodeTimer = window.setTimeout(() => {
             noDecodeTimer = undefined;
             if (cameraOn.value && state.value.step === "scanning") {
@@ -283,6 +296,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
               cameraWanted.value = false;
               deps.scanner.stop();
               cameraOn.value = false;
+              resetTorch();
               hint.value = "Камера включена, но кадры не приходят";
               showError(
                 "Камера включена, но кадры не приходят. Перезапустите камеру или введите трек вручную.",
@@ -296,6 +310,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
           clearCameraTimers();
           cameraOn.value = false;
           cameraWanted.value = false;
+          resetTorch();
           hint.value = "Камера недоступна";
           showError(describeCameraError(err), "Перезапустить", retryCamera);
         });
@@ -303,6 +318,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
       clearCameraTimers();
       deps.scanner.stop();
       cameraOn.value = false;
+      resetTorch();
     }
   }
 
@@ -426,8 +442,24 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
       clearCameraTimers();
       deps.scanner.stop();
       cameraOn.value = false;
+      resetTorch();
     }
     syncCamera();
+  }
+
+  async function toggleTorch(): Promise<void> {
+    if (!cameraOn.value || !torchAvailable.value || !deps.scanner.setTorch) return;
+    const next = !torchOn.value;
+    try {
+      await deps.scanner.setTorch(next);
+      torchOn.value = next;
+    } catch (err) {
+      console.warn(err);
+      deps.notify(
+        next ? "Не удалось включить подсветку" : "Не удалось выключить подсветку",
+        "warn",
+      );
+    }
   }
 
   function close(): void {
@@ -435,6 +467,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     clearCameraTimers();
     deps.scanner.stop();
     cameraOn.value = false;
+    resetTorch();
   }
 
   return {
@@ -443,6 +476,8 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     screen,
     cameraOn,
     cameraWanted,
+    torchAvailable,
+    torchOn,
     error,
     hint,
     ready,
@@ -456,6 +491,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     setLost,
     affectedItemIds,
     toggleCamera,
+    toggleTorch,
     close,
     retry: () => retry?.(),
   };

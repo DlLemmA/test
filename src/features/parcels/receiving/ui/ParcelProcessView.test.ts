@@ -192,6 +192,22 @@ describe("parcel process camera", () => {
     wrapper.unmount();
   });
 
+  it("shows the torch toggle only when supported and flips its pressed state", async () => {
+    const scanner = new ScriptedScanner();
+    scanner.torchSupported = true;
+    const wrapper = await mountView(scanner);
+    await vi.waitFor(() => expect(scanner.starts).toBe(1));
+    await vi.waitFor(() => expect(wrapper.find("#processTorch").exists()).toBe(true));
+
+    expect(wrapper.find("#processTorch").attributes("aria-pressed")).toBe("false");
+    await wrapper.find("#processTorch").trigger("click");
+    await flushPromises();
+
+    expect(scanner.torchOn).toBe(true);
+    expect(wrapper.find("#processTorch").attributes("aria-pressed")).toBe("true");
+    wrapper.unmount();
+  });
+
   it("opens the weight ticket for a known track and shows found feedback", async () => {
     const scanner = new ScriptedScanner();
     const wrapper = await mountView(scanner);

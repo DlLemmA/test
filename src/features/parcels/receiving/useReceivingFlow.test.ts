@@ -331,6 +331,28 @@ describe("receiving flow", () => {
     expect(f.saveWeights).not.toHaveBeenCalled();
   });
 
+  it("uses the torch only when the camera advertises it and clears it on stop", async () => {
+    const f = fixture([item(20, ["TRACK-1"])]);
+    const scanner = new ScriptedScanner();
+    scanner.torchSupported = true;
+    const flow = scanned(f, scanner);
+    await flow.ready;
+
+    flow.startScanning();
+    await vi.waitFor(() => expect(flow.torchAvailable.value).toBe(true));
+
+    await flow.toggleTorch();
+    expect(scanner.torchOn).toBe(true);
+    expect(flow.torchOn.value).toBe(true);
+
+    await flow.toggleTorch();
+    expect(scanner.torchOn).toBe(false);
+    expect(flow.torchOn.value).toBe(false);
+
+    flow.toggleCamera();
+    expect(flow.torchAvailable.value).toBe(false);
+  });
+
   it("derives ticket siblings, choices and progress as screen facts", async () => {
     const f = fixture([item(20, ["TRACK-1", "TRACK-2"]), item(21, ["DUP"]), item(22, ["DUP"])]);
     const scanner = new ScriptedScanner();
