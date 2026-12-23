@@ -44,7 +44,7 @@ describe("CustomerService write boundary", () => {
   it("validates input before saving", async () => {
     const { service, store } = makeService();
     await expect(service.createCustomer({ name: "", autoPaid: false })).rejects.toThrow(
-      "Имя обязательно",
+      "Укажите имя заказчика",
     );
     expect(store.customers.size).toBe(0);
   });

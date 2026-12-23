@@ -1,16 +1,27 @@
 <script setup lang="ts">
-import { shallowRef } from "vue";
+import { nextTick, shallowRef, useTemplateRef } from "vue";
 import { useRouter } from "vue-router";
+import { z } from "zod";
 import { enableTestSession, sendMagicLink } from "@/core/auth";
+import { parseForm } from "@/core/validation";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 
 const router = useRouter();
 const isDev = import.meta.env.DEV;
 
+const signInSchema = z.object({
+  email: z
+    .string({ error: "Укажите email" })
+    .trim()
+    .min(1, "Укажите email")
+    .email("Укажите корректный email"),
+});
+
 const email = shallowRef("");
 const sending = shallowRef(false);
 const message = shallowRef("");
 const error = shallowRef("");
+const emailInput = useTemplateRef<HTMLInputElement>("emailInput");
 
 /** Dev-only shortcut through the same session seam the e2e suite uses. */
 function enterTestMode(): void {
@@ -24,11 +35,17 @@ function enterTestMode(): void {
 
 async function submit(): Promise<void> {
   if (sending.value) return;
+  const draft = parseForm(signInSchema, { email: email.value });
+  if (!draft.ok) {
+    error.value = draft.message;
+    void nextTick(() => emailInput.value?.focus());
+    return;
+  }
   sending.value = true;
   message.value = "";
   error.value = "";
   try {
-    await sendMagicLink(email.value.trim());
+    await sendMagicLink(draft.value.email);
     message.value = "Отправили ссылку для входа. Откройте её на этом устройстве.";
   } catch {
     error.value = "Не удалось отправить ссылку. Проверьте адрес и попробуйте ещё раз.";
@@ -55,10 +72,11 @@ async function submit(): Promise<void> {
         Посылки, товары и расчёты — в одном журнале и без лишних полей.
       </p>
 
-      <form class="flex flex-col gap-2" @submit.prevent="submit">
+      <form class="flex flex-col gap-2" novalidate @submit.prevent="submit">
         <label for="signInEmail" class="font-semibold">Email</label>
         <input
           id="signInEmail"
+          ref="emailInput"
           v-model="email"
           class="min-h-12 rounded-md border-line-strong bg-paper px-3 py-2.5 text-base"
           type="email"
@@ -70,8 +88,10 @@ async function submit(): Promise<void> {
           enterkeyhint="done"
           placeholder="you@example.com"
           aria-describedby="signInHint signInStatus"
+          :aria-invalid="error ? 'true' : undefined"
           autofocus
           required
+          @input="error = ''"
         />
         <p id="signInHint" class="m-0 text-sm text-muted">
           Ссылка придёт на почту. Доступ только у приглашённых.

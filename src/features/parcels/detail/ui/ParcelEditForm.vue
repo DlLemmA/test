@@ -18,11 +18,17 @@ const boxWeightG = ref("");
 const shippingCostBYN = ref("");
 const saving = ref(false);
 const error = ref("");
+const fieldErrors = ref<Record<string, string>>({});
 const errorEl = useTemplateRef<HTMLDivElement>("errorEl");
 
 function showError(message: string): void {
   error.value = message;
   void nextTick(() => errorEl.value?.focus());
+}
+
+function clearError(): void {
+  error.value = "";
+  fieldErrors.value = {};
 }
 
 watch(
@@ -35,6 +41,7 @@ watch(
     shippingCostBYN.value =
       props.parcel.shippingCostBYN == null ? "" : String(props.parcel.shippingCostBYN);
     error.value = "";
+    fieldErrors.value = {};
   },
   { immediate: true },
 );
@@ -48,12 +55,13 @@ async function submit(): Promise<void> {
     shippingCostBYN: shippingCostBYN.value,
   });
   if (!draft.ok) {
+    fieldErrors.value = draft.fieldErrors;
     showError(draft.message);
     return;
   }
 
   saving.value = true;
-  error.value = "";
+  clearError();
   try {
     const result = await props.save(draft.value);
     if (!result.ok) showError(result.message);
@@ -70,7 +78,7 @@ async function submit(): Promise<void> {
     initial-focus="#parcelName"
     @update:open="emit('update:open', $event)"
   >
-    <form id="parcelForm" novalidate @submit.prevent="submit" @input="error = ''">
+    <form id="parcelForm" novalidate @submit.prevent="submit" @input="clearError">
       <div v-if="error" ref="errorEl" class="inline-error" role="alert" tabindex="-1">
         <span>{{ error }}</span>
         <button type="button" class="text-btn" :disabled="saving" @click="submit">Повторить</button>
@@ -81,6 +89,7 @@ async function submit(): Promise<void> {
           id="parcelName"
           v-model="name"
           name="name"
+          :aria-invalid="fieldErrors.name ? 'true' : undefined"
           autocomplete="off"
           autocorrect="off"
           autocapitalize="sentences"
@@ -94,6 +103,7 @@ async function submit(): Promise<void> {
           id="parcelCommentInput"
           v-model="comment"
           name="comment"
+          :aria-invalid="fieldErrors.comment ? 'true' : undefined"
           rows="8"
           autocomplete="off"
           autocorrect="off"
@@ -109,6 +119,7 @@ async function submit(): Promise<void> {
           id="parcelBoxWeight"
           v-model="boxWeightG"
           name="boxWeightG"
+          :aria-invalid="fieldErrors.boxWeightG ? 'true' : undefined"
           type="number"
           inputmode="numeric"
           min="0"
@@ -124,6 +135,7 @@ async function submit(): Promise<void> {
           id="parcelCost"
           v-model="shippingCostBYN"
           name="shippingCostBYN"
+          :aria-invalid="fieldErrors.shippingCostBYN ? 'true' : undefined"
           type="number"
           inputmode="decimal"
           min="0"

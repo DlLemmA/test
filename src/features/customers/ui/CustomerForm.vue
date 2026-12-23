@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useMutation, useQueryCache } from "@pinia/colada";
+import { parseForm, ValidationError } from "@/core/validation";
 import { customerKeys } from "@/core/queryKeys";
 import AppDrawer from "@/features/shared/ui/AppDrawer.vue";
 import { customerService } from "@/features/shared/wiring";
-import type { Customer } from "@/features/customers/kernel/domain";
+import { CustomerCreateSchema, type Customer } from "@/features/customers/kernel/domain";
 
 const props = defineProps<{ open: boolean; customer?: Customer; isNew: boolean }>();
 const emit = defineEmits<{ "update:open": [value: boolean]; saved: [] }>();
@@ -13,7 +14,8 @@ const queryCache = useQueryCache();
 const title = computed(() => (props.isNew ? "Новый заказчик" : "Редактировать заказчика"));
 const name = ref("");
 const autoPaid = ref(false);
-const error = ref("");
+const fieldError = ref("");
+const saveError = ref("");
 const nameInput = useTemplateRef<HTMLInputElement>("nameInput");
 const errorEl = useTemplateRef<HTMLDivElement>("errorEl");
 
@@ -33,39 +35,46 @@ watch(
     if (!open) return;
     name.value = props.customer?.name ?? "";
     autoPaid.value = props.customer?.autoPaid ?? false;
-    error.value = "";
+    fieldError.value = "";
+    saveError.value = "";
   },
   { immediate: true },
 );
 
-function showError(message: string): void {
-  error.value = message;
+function showFieldError(message: string): void {
+  saveError.value = "";
+  fieldError.value = message;
   nameInput.value?.focus();
 }
 
 function clearError(): void {
-  error.value = "";
+  fieldError.value = "";
+  saveError.value = "";
 }
 
 function showSaveError(message: string): void {
-  error.value = message;
+  fieldError.value = "";
+  saveError.value = message;
   void nextTick(() => errorEl.value?.focus());
 }
 
 async function submit(): Promise<void> {
   if (saving.value) return;
-  const trimmed = name.value.trim();
-  if (!trimmed) {
-    showError("Укажите имя заказчика");
+  const draft = parseForm(CustomerCreateSchema, { name: name.value, autoPaid: autoPaid.value });
+  if (!draft.ok) {
+    showFieldError(draft.fieldErrors.name ?? draft.message);
     return;
   }
 
-  error.value = "";
+  fieldError.value = "";
+  saveError.value = "";
   try {
-    await saveCustomer({ name: trimmed, autoPaid: autoPaid.value });
+    await saveCustomer(draft.value);
     emit("saved");
-  } catch {
-    showSaveError("Не удалось сохранить заказчика. Проверьте соединение и попробуйте ещё раз.");
+  } catch (cause) {
+    if (cause instanceof ValidationError) showFieldError(cause.message);
+    else
+      showSaveError("Не удалось сохранить заказчика. Проверьте соединение и попробуйте ещё раз.");
   }
 }
 </script>
@@ -97,25 +106,16 @@ async function submit(): Promise<void> {
           autofocus
           enterkeyhint="done"
           aria-describedby="customerNameError"
-          :aria-invalid="error ? 'true' : undefined"
+          :aria-invalid="fieldError ? 'true' : undefined"
           placeholder="Иван"
           @input="clearError"
           @change="clearError"
         />
-        <span
-          id="customerNameError"
-          class="field-error"
-          :hidden="!error || error !== 'Укажите имя заказчика'"
-          >{{ error }}</span
-        >
-        <div
-          v-if="error && error !== 'Укажите имя заказчика'"
-          ref="errorEl"
-          class="inline-error"
-          role="alert"
-          tabindex="-1"
-        >
-          <span>{{ error }}</span>
+        <span id="customerNameError" class="field-error" :hidden="!fieldError">{{
+          fieldError
+        }}</span>
+        <div v-if="saveError" ref="errorEl" class="inline-error" role="alert" tabindex="-1">
+          <span>{{ saveError }}</span>
           <button type="button" class="text-btn" :disabled="saving" @click="submit">
             Повторить
           </button>

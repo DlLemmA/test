@@ -6,6 +6,7 @@ import { TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresen
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import { processFlowScanner, processFlowStore } from "../ProcessFlow";
+import { weightDraft } from "../model/weightDraft";
 import { useReceivingFlow } from "../useReceivingFlow";
 import TrackCombobox from "./TrackCombobox.vue";
 import { createScanAudio } from "./scanAudio";
@@ -196,14 +197,13 @@ async function save(grams: number): Promise<void> {
 }
 
 async function saveWeight(): Promise<void> {
-  const raw = ticketDraft.value.trim();
-  const grams = Number(raw);
-  if (!raw || !Number.isInteger(grams) || grams < 0) {
-    weightError.value = "Введите вес — целое число от 0 граммов.";
+  const draft = weightDraft(ticketDraft.value);
+  if (!draft.ok) {
+    weightError.value = draft.message;
     weightInputEl.value?.focus();
     return;
   }
-  await save(grams);
+  await save(draft.value);
 }
 
 function skip(): void {

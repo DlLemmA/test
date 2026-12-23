@@ -47,17 +47,17 @@ async function submit(): Promise<void> {
     boxWeightG: boxWeightG.value,
     shippingCostBYN: shippingCostBYN.value,
   });
-  // Keep the field's validationMessage in Russian for assistive tech; the form
+  // Keep each field's validationMessage in Russian for assistive tech; the form
   // is novalidate, so no native bubble is shown.
   if (!draft.ok) {
-    const invalidWeight = draft.fields.includes("boxWeightG");
-    const invalidAmount = draft.fields.includes("shippingCostBYN");
-    weightInput.value?.setCustomValidity(invalidWeight ? "Укажите вес посылки" : "");
-    amountInput.value?.setCustomValidity(invalidAmount ? "Укажите сумму доставки" : "");
-    weightInput.value?.setAttribute("aria-invalid", String(invalidWeight));
-    amountInput.value?.setAttribute("aria-invalid", String(invalidAmount));
+    const weightMessage = draft.fieldErrors.boxWeightG;
+    const amountMessage = draft.fieldErrors.shippingCostBYN;
+    weightInput.value?.setCustomValidity(weightMessage ?? "");
+    amountInput.value?.setCustomValidity(amountMessage ?? "");
+    weightInput.value?.setAttribute("aria-invalid", String(Boolean(weightMessage)));
+    amountInput.value?.setAttribute("aria-invalid", String(Boolean(amountMessage)));
     error.value = draft.message;
-    (invalidWeight ? weightInput.value : amountInput.value)?.focus();
+    (weightMessage ? weightInput.value : amountInput.value)?.focus();
     return;
   }
 

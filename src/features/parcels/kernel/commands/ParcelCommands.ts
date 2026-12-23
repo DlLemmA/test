@@ -4,10 +4,12 @@
 // reaches the transactional write store. Views never touch a repository.
 // ============================================
 
-import { z } from "zod";
+import { assertValid } from "@/core/validation";
 import {
   Parcel,
   ParcelUpdateSchema,
+  parcelBoxWeightSchema,
+  parcelShippingCostSchema,
   type ParcelUpdateInput,
 } from "@/features/parcels/kernel/domain/Parcel";
 import {
@@ -27,14 +29,6 @@ import type {
   ParcelWriteStore,
   PlannedPayment,
 } from "@/features/parcels/kernel/domain/ports";
-
-function validated<T>(schema: z.ZodType<T>, input: unknown): T {
-  const result = schema.safeParse(input);
-  if (!result.success) {
-    throw new Error(result.error.issues[0]?.message ?? "Некорректные данные");
-  }
-  return result.data;
-}
 
 function reasons(codes: { reason: string }[]): string {
   return codes.map((issue) => issue.reason).join(", ");
@@ -64,13 +58,13 @@ export class ParcelCommands {
     payments: PlannedPayment[],
   ): Promise<CreatedParcelBatch> {
     const items = inputs.map((input) =>
-      ParcelItem.create({ ...validated(ParcelItemBatchCreateSchema, input), parcelId: 0 }),
+      ParcelItem.create({ ...assertValid(ParcelItemBatchCreateSchema, input), parcelId: 0 }),
     );
     return this.writes.createParcelWithItems(Parcel.create(), items, payments);
   }
 
   async updateParcel(parcelId: number, input: ParcelUpdateInput): Promise<Parcel> {
-    const data = validated(ParcelUpdateSchema, input);
+    const data = assertValid(ParcelUpdateSchema, input);
     const parcel = await this.requireParcel(parcelId);
     return this.writes.saveParcel(parcel.update(data));
   }
@@ -84,8 +78,11 @@ export class ParcelCommands {
     const { ship } = parcelReadiness(parcel, await this.items.findByParcelId(parcelId));
     if (!ship.ok) throw new Error(`Нельзя отправить посылку: ${reasons(ship.issues)}`);
     const update: ParcelUpdateInput = {};
-    if (boxWeightG !== undefined) update.boxWeightG = boxWeightG;
-    if (shippingCostBYN !== undefined) update.shippingCostBYN = shippingCostBYN;
+    if (boxWeightG !== undefined)
+      update.boxWeightG = assertValid(parcelBoxWeightSchema, boxWeightG);
+    if (shippingCostBYN !== undefined) {
+      update.shippingCostBYN = assertValid(parcelShippingCostSchema, shippingCostBYN);
+    }
     const ready = Object.keys(update).length > 0 ? parcel.update(update) : parcel;
     return this.writes.saveParcel(ready.ship());
   }
@@ -96,7 +93,9 @@ export class ParcelCommands {
     shippingCostBYN: number,
   ): Promise<Parcel> {
     const parcel = await this.requireParcel(parcelId);
-    return this.writes.saveParcel(parcel.receive(boxWeightG, shippingCostBYN));
+    const weight = assertValid(parcelBoxWeightSchema, boxWeightG);
+    const cost = assertValid(parcelShippingCostSchema, shippingCostBYN);
+    return this.writes.saveParcel(parcel.receive(weight, cost));
   }
 
   async markAsDoneParcel(parcelId: number): Promise<Parcel> {
@@ -125,13 +124,13 @@ export class ParcelCommands {
       throw new Error("Товары можно добавлять только в черновик");
     }
     const items = inputs.map((input) =>
-      ParcelItem.create(validated(ParcelItemCreateSchema, { ...input, parcelId })),
+      ParcelItem.create(assertValid(ParcelItemCreateSchema, { ...input, parcelId })),
     );
     return this.writes.addItems(items);
   }
 
   async updateItem(itemId: number, input: ParcelItemUpdateInput): Promise<ParcelItem> {
-    const data = validated(ParcelItemUpdateSchema, input);
+    const data = assertValid(ParcelItemUpdateSchema, input);
     const item = await this.requireItem(itemId);
     const parcel = await this.requireParcel(item.parcelId);
     const allowed: readonly string[] =

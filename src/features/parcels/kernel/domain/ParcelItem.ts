@@ -1,14 +1,67 @@
 import { z } from "zod";
 import type { ParcelItemRow, ParcelStatus, ParcelItemStatus } from "@/core/dbSchema";
 
+export const DUPLICATE_TRACK_MESSAGE = "Этот трек-номер уже есть у этого товара";
+
+export const parcelItemNameSchema = z
+  .string({ error: "Укажите название товара" })
+  .trim()
+  .min(1, "Укажите название товара")
+  .max(200, "Название слишком длинное");
+
+export const parcelItemPriceCNYSchema = z
+  .number({ error: "Укажите цену в CNY" })
+  .min(0, "Укажите цену в CNY");
+
+export const parcelItemPriceBYNSchema = z
+  .number({ error: "Укажите цену в BYN" })
+  .min(0, "Укажите цену в BYN");
+
+export const parcelItemQuantitySchema = z
+  .number({ error: "Укажите количество от 1" })
+  .int("Укажите количество от 1")
+  .min(1, "Укажите количество от 1");
+
+export const parcelItemUnitSchema = z.enum(["pcs", "packs", "pairs"], {
+  error: "Выберите единицу",
+});
+
+export const parcelItemCustomerIdSchema = z
+  .number({ error: "Выберите заказчика" })
+  .int("Выберите заказчика")
+  .positive("Выберите заказчика");
+
+export const parcelItemParcelIdSchema = z
+  .number({ error: "Посылка не выбрана" })
+  .int("Посылка не выбрана")
+  .positive("Посылка не выбрана");
+
+export const parcelItemTrackNumbersSchema = z
+  .array(z.string({ error: "Трек-номер должен быть строкой" }).trim())
+  .superRefine((tracks, ctx) => {
+    const seen = new Set<string>();
+    for (const code of tracks) {
+      const key = code.toLocaleLowerCase("ru-RU");
+      if (seen.has(key)) {
+        ctx.addIssue({ code: "custom", message: DUPLICATE_TRACK_MESSAGE });
+        return;
+      }
+      seen.add(key);
+    }
+  });
+
+export const parcelItemWeightsSchema = z.array(
+  z.number({ error: "Вес должен быть числом" }).min(0, "Вес не может быть отрицательным"),
+);
+
 export const ParcelItemCreateSchema = z.object({
-  parcelId: z.number().int().positive(),
-  name: z.string().min(1, "Название обязательно").max(200),
-  priceCNY: z.number().min(0, "Сумма в юанях должна быть >= 0"),
-  priceBYN: z.number().min(0, "Сумма в рублях должна быть >= 0"),
-  quantity: z.number().int().min(1, "Количество >= 1"),
-  unit: z.enum(["pcs", "packs", "pairs"]),
-  customerId: z.number().int().positive(),
+  parcelId: parcelItemParcelIdSchema,
+  name: parcelItemNameSchema,
+  priceCNY: parcelItemPriceCNYSchema,
+  priceBYN: parcelItemPriceBYNSchema,
+  quantity: parcelItemQuantitySchema,
+  unit: parcelItemUnitSchema,
+  customerId: parcelItemCustomerIdSchema,
 });
 
 /** The batch wizard creates its parcel and items together, so no parcel id yet. */
@@ -16,16 +69,18 @@ export const ParcelItemBatchCreateSchema = ParcelItemCreateSchema.omit({ parcelI
 export type ParcelItemBatchCreateInput = z.infer<typeof ParcelItemBatchCreateSchema>;
 
 export const ParcelItemUpdateSchema = z.object({
-  parcelId: z.number().int().positive().optional(),
-  name: z.string().min(1, "Название обязательно").max(200, "Название слишком длинное").optional(),
-  priceCNY: z.number().min(0, "Сумма в юанях должна быть >= 0").optional(),
-  priceBYN: z.number().min(0, "Сумма в рублях должна быть >= 0").optional(),
-  quantity: z.number().int().min(1, "Количество >= 1").optional(),
-  unit: z.enum(["pcs", "packs", "pairs"]).optional(),
-  customerId: z.number().int().positive().optional(),
-  trackNumbers: z.array(z.string()).optional(),
-  weightsG: z.array(z.number()).optional(),
-  status: z.enum(["ordered", "shipped", "received", "lost"]).optional(),
+  parcelId: parcelItemParcelIdSchema.optional(),
+  name: parcelItemNameSchema.optional(),
+  priceCNY: parcelItemPriceCNYSchema.optional(),
+  priceBYN: parcelItemPriceBYNSchema.optional(),
+  quantity: parcelItemQuantitySchema.optional(),
+  unit: parcelItemUnitSchema.optional(),
+  customerId: parcelItemCustomerIdSchema.optional(),
+  trackNumbers: parcelItemTrackNumbersSchema.optional(),
+  weightsG: parcelItemWeightsSchema.optional(),
+  status: z
+    .enum(["ordered", "shipped", "received", "lost"], { error: "Неверный статус" })
+    .optional(),
   tracksCompletedAt: z.string().optional(),
 });
 

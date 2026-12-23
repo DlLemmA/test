@@ -3,6 +3,7 @@ import { createApp } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { PiniaColada } from "@pinia/colada";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ValidationError } from "@/core/validation";
 import { Customer } from "@/features/customers/kernel/domain";
 import type { StatementData } from "@/features/statements/domain/Statement";
 import { buildParcelStatement } from "@/features/statements/domain/Statement";
@@ -360,6 +361,29 @@ describe("useParcelDetail", () => {
     expect(view.screen.drawer.editOpen).toBe(true);
     expect(deps.loadStatement).toHaveBeenCalledOnce();
     expect(deps.notify).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("surfaces domain validation messages instead of connection copy", async () => {
+    const deps = makeDeps({
+      updateParcel: vi.fn<ParcelDetailDeps["updateParcel"]>(async () => {
+        throw new ValidationError("Комментарий слишком длинный");
+      }),
+    });
+    const { view, stop } = mount(deps);
+    await view.refresh();
+    view.openEdit();
+
+    const result = await view.saveParcel({
+      name: null,
+      comment: "длинный",
+      boxWeightG: null,
+      shippingCostBYN: null,
+    });
+    expect(result).toEqual({ ok: false, message: "Комментарий слишком длинный" });
+
+    await expect(view.saveComment("длинный")).resolves.toBe(false);
+    expect(view.screen.comment.error).toBe("Комментарий слишком длинный");
     stop();
   });
 

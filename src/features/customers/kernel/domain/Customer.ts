@@ -5,8 +5,14 @@ import type { CustomerRow } from "@/core/dbSchema";
 // Zod Schemas (boundary validation)
 // ============================================
 
+export const customerNameSchema = z
+  .string({ error: "Укажите имя заказчика" })
+  .trim()
+  .min(1, "Укажите имя заказчика")
+  .max(100, "Имя заказчика слишком длинное");
+
 export const CustomerCreateSchema = z.object({
-  name: z.string().min(1, "Имя обязательно").max(100),
+  name: customerNameSchema,
   autoPaid: z.boolean().default(false),
 });
 

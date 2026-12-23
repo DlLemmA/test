@@ -8,6 +8,7 @@ import { computed, reactive, shallowRef, type ShallowRef } from "vue";
 import { useQuery } from "@pinia/colada";
 import { parcelKeys } from "@/core/queryKeys";
 import type { ToastType } from "@/core/state";
+import { messageFromError } from "@/core/validation";
 import type { Customer } from "@/features/customers/kernel/domain";
 import type { PaymentDeps } from "@/features/payment/PaymentDeps";
 import { paymentRead } from "@/features/payment/paymentFacts";
@@ -302,7 +303,9 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
       return { ok: true };
     } catch (error) {
       console.error(error);
-      const message = options.describeError?.(error) ?? options.errorCopy;
+      const message = options.describeError
+        ? options.describeError(error)
+        : messageFromError(error, options.errorCopy);
       if (options.notifyError) deps.notify(message, "error");
       return { ok: false, message };
     }

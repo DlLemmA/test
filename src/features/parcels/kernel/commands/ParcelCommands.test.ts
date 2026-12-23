@@ -142,7 +142,7 @@ describe("ParcelCommands", () => {
       commands.commitBatch(parcel.id, [
         { name: "", priceCNY: -1, priceBYN: 0, quantity: 0, unit: "pcs", customerId: 2 },
       ]),
-    ).rejects.toThrow("Название обязательно");
+    ).rejects.toThrow("Укажите название товара");
     expect(data.items.size).toBe(0);
   });
 
@@ -193,8 +193,18 @@ describe("ParcelCommands", () => {
         ],
         [],
       ),
-    ).rejects.toThrow("Название обязательно");
+    ).rejects.toThrow("Укажите название товара");
     expect([data.parcels.size, data.items.size, data.payments.size]).toEqual([0, 0, 0]);
+  });
+
+  it("rejects duplicate tracks and fractional parcel facts at the boundary", async () => {
+    const { commands, itemId } = await draftWithItem();
+    await expect(commands.shipParcel(1, 1.5, 2)).rejects.toThrow(
+      "Вес посылки — целое число от 0 граммов.",
+    );
+    await expect(
+      commands.updateItem(itemId, { trackNumbers: ["TRACK-1", " track-1 "] }),
+    ).rejects.toThrow("Этот трек-номер уже есть у этого товара");
   });
 
   it("does not add or delete items on a shipped parcel", async () => {

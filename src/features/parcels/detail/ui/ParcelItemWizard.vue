@@ -53,6 +53,7 @@ const weights = ref<Record<string, string>>({});
 const tracksCompleted = ref(false);
 const saving = ref(false);
 const error = ref("");
+const fieldErrors = ref<Record<string, string>>({});
 
 /** Tracks are entry data: editable while awaiting distribution or receipt. */
 const canEditTracks = computed(
@@ -123,6 +124,7 @@ watch(
     tracksCompleted.value = loaded?.tracksCompleted ?? false;
     step.value = defaultStep();
     error.value = "";
+    fieldErrors.value = {};
     void nextTick(focusStepPanel);
   },
   { immediate: true },
@@ -151,11 +153,27 @@ const tracksDraftRaw = () => ({
 });
 const weightsDraftRaw = () => ({ canEditWeights: canEditWeights.value, weights: weights.value });
 
+const mainFieldIds: Record<string, string> = {
+  name: "#itemName",
+  customerId: "#itemCustomer",
+  priceCNY: "#itemPriceCNY",
+  priceBYN: "#itemPriceBYN",
+  quantity: "#itemQuantity",
+  unit: "#itemUnit",
+};
+
+function clearErrors(): void {
+  error.value = "";
+  fieldErrors.value = {};
+}
+
 function validateMain(): boolean {
   const draft = itemMainDraft(mainDraftRaw());
   if (draft.ok) return true;
   error.value = draft.message;
-  form.value?.querySelector<HTMLElement>('[data-panel="main"] input')?.focus();
+  fieldErrors.value = draft.fieldErrors;
+  const selector = mainFieldIds[draft.fields[0] ?? ""] ?? '[data-panel="main"] input';
+  form.value?.querySelector<HTMLElement>(selector)?.focus();
   return false;
 }
 
@@ -163,7 +181,9 @@ function validateTracks(): boolean {
   const failure = itemTracksFailure(tracksDraftRaw());
   if (!failure) return true;
   error.value = failure.message;
-  const index = Number(failure.fields[0]?.split(":")[1]);
+  fieldErrors.value = failure.fieldErrors;
+  const field = failure.fields[0] ?? "";
+  const index = Number(field.slice("tracks.".length));
   trackInputs.value?.[index]?.focus();
   return false;
 }
@@ -172,7 +192,9 @@ function validateWeights(): boolean {
   const failure = itemWeightsFailure(weightsDraftRaw());
   if (!failure) return true;
   error.value = failure.message;
-  const track = failure.fields[0]?.split(":")[1];
+  fieldErrors.value = failure.fieldErrors;
+  const field = failure.fields[0] ?? "";
+  const track = field.startsWith("weights.") ? field.slice("weights.".length) : "";
   form.value
     ?.querySelector<HTMLElement>(`[data-panel="weights"] [data-track="${track}"] input`)
     ?.focus();
@@ -180,13 +202,14 @@ function validateWeights(): boolean {
 }
 
 function validate(): boolean {
-  error.value = "";
+  clearErrors();
   return validateMain() && validateTracks() && validateWeights();
 }
 
 function goTo(next: ItemFormStep): void {
   if (next === "tracks" && !canViewTracks.value) return;
   if (next === "weights" && !canEditWeights.value) return;
+  clearErrors();
   if (next !== "main" && !validateMain()) return;
   if (next === "weights" && !validateTracks()) return;
   step.value = next;
@@ -208,11 +231,11 @@ function removeTrackRow(index: number): void {
 }
 
 function onTracksInput(): void {
-  error.value = "";
+  clearErrors();
 }
 
 function onCompleteChange(): void {
-  error.value = "";
+  clearErrors();
   validateTracks();
 }
 
@@ -257,7 +280,7 @@ async function submit(): Promise<void> {
       novalidate
       :aria-busy="loading || saving"
       @submit.prevent="submit"
-      @input="error = ''"
+      @input="clearErrors"
     >
       <div v-if="error" ref="errorEl" class="inline-error" role="alert" tabindex="-1">
         <span>{{ error }}</span>
@@ -282,6 +305,7 @@ async function submit(): Promise<void> {
             id="itemName"
             v-model="name"
             name="name"
+            :aria-invalid="fieldErrors.name ? 'true' : undefined"
             required
             data-wizard-autofocus
             autocomplete="off"
@@ -299,6 +323,7 @@ async function submit(): Promise<void> {
               v-model.number="customerId"
               class="picker__control"
               name="customer_id"
+              :aria-invalid="fieldErrors.customerId ? 'true' : undefined"
               required
             >
               <option v-for="option in customerOptions" :key="option.value" :value="option.value">
@@ -314,6 +339,7 @@ async function submit(): Promise<void> {
             id="itemPriceCNY"
             v-model="priceCNY"
             name="priceCNY"
+            :aria-invalid="fieldErrors.priceCNY ? 'true' : undefined"
             type="number"
             inputmode="decimal"
             step="0.01"
@@ -329,6 +355,7 @@ async function submit(): Promise<void> {
             id="itemPriceBYN"
             v-model="priceBYN"
             name="priceBYN"
+            :aria-invalid="fieldErrors.priceBYN ? 'true' : undefined"
             type="number"
             inputmode="decimal"
             step="0.01"
@@ -344,6 +371,7 @@ async function submit(): Promise<void> {
             id="itemQuantity"
             v-model="quantity"
             name="quantity"
+            :aria-invalid="fieldErrors.quantity ? 'true' : undefined"
             type="number"
             inputmode="numeric"
             step="1"
@@ -356,7 +384,13 @@ async function submit(): Promise<void> {
         <div class="field">
           <label for="itemUnit">Единица</label>
           <div class="picker">
-            <select id="itemUnit" v-model="unit" class="picker__control" name="unit">
+            <select
+              id="itemUnit"
+              v-model="unit"
+              class="picker__control"
+              name="unit"
+              :aria-invalid="fieldErrors.unit ? 'true' : undefined"
+            >
               <option v-for="option in UNIT_OPTIONS" :key="option.value" :value="option.value">
                 {{ option.label }}
               </option>
@@ -416,6 +450,7 @@ async function submit(): Promise<void> {
                   ref="trackInputs"
                   v-model="tracks[idx]"
                   name="track"
+                  :aria-invalid="fieldErrors[`tracks.${idx}`] ? 'true' : undefined"
                   :placeholder="`Трек ${idx + 1}`"
                   autocomplete="off"
                   autocapitalize="none"
@@ -499,6 +534,7 @@ async function submit(): Promise<void> {
                   :id="`itemWeight${row.idx}`"
                   v-model="weights[row.track]"
                   name="weight"
+                  :aria-invalid="fieldErrors[`weights.${row.track}`] ? 'true' : undefined"
                   type="number"
                   min="0"
                   step="1"

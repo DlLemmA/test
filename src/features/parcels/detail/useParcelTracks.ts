@@ -6,7 +6,13 @@
 import { computed, reactive, shallowRef, type ComputedRef, type Ref, type ShallowRef } from "vue";
 import type { ToastType } from "@/core/state";
 import type { Customer } from "@/features/customers/kernel/domain";
-import type { Parcel, ParcelItem, ParcelItemUpdateInput } from "@/features/parcels/kernel/domain";
+import {
+  DUPLICATE_TRACK_MESSAGE,
+  parcelItemTrackNumbersSchema,
+  type Parcel,
+  type ParcelItem,
+  type ParcelItemUpdateInput,
+} from "@/features/parcels/kernel/domain";
 import { findTrackSection } from "./model/TracksQueue";
 
 export type ParcelTracksData = {
@@ -45,7 +51,6 @@ export type ParcelTracksController = {
   toggleComplete(itemId: number): Promise<void>;
 };
 
-const DUPLICATE_ERROR = "Этот трек-номер уже есть у этого товара";
 const SAVE_ERROR = "Не удалось сохранить трек-номер. Проверьте соединение и попробуйте ещё раз.";
 
 function normalizeTracks(next: readonly string[]): string[] {
@@ -54,16 +59,6 @@ function normalizeTracks(next: readonly string[]): string[] {
 
 function sameTracks(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((code, index) => code === right[index]);
-}
-
-function hasDuplicate(tracks: readonly string[]): boolean {
-  const seen = new Set<string>();
-  for (const code of tracks) {
-    const key = code.toLocaleLowerCase("ru-RU");
-    if (seen.has(key)) return true;
-    seen.add(key);
-  }
-  return false;
 }
 
 export function useParcelTracks(parcelId: number, deps: ParcelTracksDeps): ParcelTracksController {
@@ -132,18 +127,19 @@ export function useParcelTracks(parcelId: number, deps: ParcelTracksDeps): Parce
   }
 
   function markDuplicate(itemId: number): void {
-    errors[itemId] = DUPLICATE_ERROR;
+    errors[itemId] = DUPLICATE_TRACK_MESSAGE;
   }
 
   async function setTracks(itemId: number, next: readonly string[]): Promise<TrackSaveResult> {
     const entry = items.value.find((candidate) => candidate.id === itemId);
     if (!entry) return { ok: false, reason: "failed" };
-    const tracks = normalizeTracks(next);
+    const parsed = parcelItemTrackNumbersSchema.safeParse(normalizeTracks(next));
 
-    if (hasDuplicate(tracks)) {
+    if (!parsed.success) {
       markDuplicate(itemId);
       return { ok: false, reason: "duplicate" };
     }
+    const tracks = parsed.data;
     clearError(itemId);
     if (sameTracks(entry.trackNumbers, tracks)) return { ok: true };
 

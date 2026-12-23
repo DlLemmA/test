@@ -32,13 +32,28 @@ describe("detailFormDrafts", () => {
     });
   });
 
-  it("reports a negative box weight before any write", () => {
+  it("reports negative box weight and delivery cost with field-keyed messages", () => {
     expect(
       parcelEditDraft({ name: "", comment: "", boxWeightG: "-1", shippingCostBYN: "-2" }),
     ).toEqual({
       ok: false,
-      fields: ["boxWeightG"],
+      fields: ["boxWeightG", "shippingCostBYN"],
+      fieldErrors: {
+        boxWeightG: "Вес посылки — число от 0 граммов.",
+        shippingCostBYN: "Стоимость доставки — число от 0 BYN.",
+      },
       message: "Вес посылки — число от 0 граммов.",
+    });
+  });
+
+  it("rejects a fractional parcel weight that the domain schema rejects", () => {
+    expect(
+      parcelEditDraft({ name: "", comment: "", boxWeightG: "1.5", shippingCostBYN: "" }),
+    ).toEqual({
+      ok: false,
+      fields: ["boxWeightG"],
+      fieldErrors: { boxWeightG: "Вес посылки — целое число от 0 граммов." },
+      message: "Вес посылки — целое число от 0 граммов.",
     });
   });
 
@@ -48,6 +63,7 @@ describe("detailFormDrafts", () => {
     ).toEqual({
       ok: false,
       fields: ["shippingCostBYN"],
+      fieldErrors: { shippingCostBYN: "Стоимость доставки — число от 0 BYN." },
       message: "Стоимость доставки — число от 0 BYN.",
     });
   });
@@ -56,11 +72,16 @@ describe("detailFormDrafts", () => {
     expect(parcelShipDraft({ boxWeightG: "", shippingCostBYN: "0" })).toEqual({
       ok: false,
       fields: ["boxWeightG", "shippingCostBYN"],
+      fieldErrors: {
+        boxWeightG: "Укажите вес посылки",
+        shippingCostBYN: "Укажите сумму доставки",
+      },
       message: "Укажите вес посылки",
     });
     expect(parcelShipDraft({ boxWeightG: 700, shippingCostBYN: 0 })).toEqual({
       ok: false,
       fields: ["shippingCostBYN"],
+      fieldErrors: { shippingCostBYN: "Укажите сумму доставки" },
       message: "Укажите сумму доставки",
     });
     expect(parcelShipDraft({ boxWeightG: "700", shippingCostBYN: "12.5" })).toEqual({
@@ -80,9 +101,34 @@ describe("detailFormDrafts", () => {
     });
     expect(result).toEqual({
       ok: false,
-      fields: ["main"],
+      fields: ["name", "customerId", "priceCNY", "priceBYN", "quantity"],
+      fieldErrors: {
+        name: "Укажите название товара",
+        customerId: "Выберите заказчика",
+        priceCNY: "Укажите цену в CNY",
+        priceBYN: "Укажите цену в BYN",
+        quantity: "Укажите количество от 1",
+      },
       message:
         "Укажите название товара. Выберите заказчика. Укажите цену в CNY. Укажите цену в BYN. Укажите количество от 1.",
+    });
+  });
+
+  it("rejects fractional quantity that the domain schema rejects", () => {
+    expect(
+      itemMainDraft({
+        name: "Товар",
+        customerId: 2,
+        priceCNY: "10",
+        priceBYN: "3",
+        quantity: "1.5",
+        unit: "pcs",
+      }),
+    ).toEqual({
+      ok: false,
+      fields: ["quantity"],
+      fieldErrors: { quantity: "Укажите количество от 1" },
+      message: "Укажите количество от 1.",
     });
   });
 
@@ -114,7 +160,8 @@ describe("detailFormDrafts", () => {
     expect(itemTracksFailure({ canEditTracks: true, tracksCompleted: false, tracks })).toBeNull();
     expect(itemTracksFailure({ canEditTracks: true, tracksCompleted: true, tracks })).toEqual({
       ok: false,
-      fields: ["track:1"],
+      fields: ["tracks.1"],
+      fieldErrors: { "tracks.1": "Заполните трек-номер 2." },
       message: "Заполните трек-номер 2.",
     });
   });
@@ -122,7 +169,8 @@ describe("detailFormDrafts", () => {
   it("rejects a non-numeric track weight but accepts an empty one", () => {
     expect(itemWeightsFailure({ canEditWeights: true, weights: { A1: "", A2: "x" } })).toEqual({
       ok: false,
-      fields: ["weight:A2"],
+      fields: ["weights.A2"],
+      fieldErrors: { "weights.A2": "Вес трека — число от 0 граммов." },
       message: "Вес трека — число от 0 граммов.",
     });
     expect(itemWeightsFailure({ canEditWeights: true, weights: { A1: "", A2: "120" } })).toBeNull();
@@ -180,6 +228,11 @@ describe("detailFormDrafts", () => {
     expect(batchTotalsDraft({ expected: "1.5", cny: "", byn: "0" })).toEqual({
       ok: false,
       fields: ["expected", "cny", "byn"],
+      fieldErrors: {
+        expected: "Укажите количество товаров целым числом от 1",
+        cny: "Укажите сумму заказа в CNY",
+        byn: "Укажите сумму заказа в BYN",
+      },
       message: "Проверьте выделенные поля",
     });
     expect(batchUiItemDraft({ name: " Товар ", priceCNY: "10", quantity: "2" })).toEqual({
@@ -189,6 +242,11 @@ describe("detailFormDrafts", () => {
     expect(batchUiItemDraft({ name: "", priceCNY: "0", quantity: "1.5" })).toEqual({
       ok: false,
       fields: ["name", "priceCNY", "quantity"],
+      fieldErrors: {
+        name: "Укажите название товара",
+        priceCNY: "Укажите цену в CNY",
+        quantity: "Укажите количество от 1",
+      },
       message: "Проверьте выделенные поля",
     });
   });

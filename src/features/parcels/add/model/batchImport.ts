@@ -1,7 +1,16 @@
 // Parsing for the batch import screen. One place for the accepted vocabulary
 // and number formats, so the wizard, its preview and any future importer read
-// the same text.
+// the same text. Row values are validated by the same Zod field schemas as
+// the rest of the parcel forms.
 
+import { z } from "zod";
+import { numberFormField, textFormField } from "@/core/validation";
+import {
+  parcelItemNameSchema,
+  parcelItemPriceCNYSchema,
+  parcelItemQuantitySchema,
+  parcelItemUnitSchema,
+} from "@/features/parcels/kernel/domain";
 import { UNIT_HINT } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import type { BatchItemInput } from "@/features/parcels/kernel/domain";
 
@@ -51,6 +60,28 @@ function parseNumber(raw: string): number {
   return Number(value);
 }
 
+const importLineSchema = z.object({
+  name: textFormField(parcelItemNameSchema),
+  quantity: numberFormField(parcelItemQuantitySchema),
+  unit: parcelItemUnitSchema,
+  priceCNY: numberFormField(parcelItemPriceCNYSchema.positive("Укажите цену в CNY")),
+});
+
+function lineIssueMessage(field: string, code: string): string {
+  switch (field) {
+    case "name":
+      return code === "too_big" ? "слишком длинное название" : "нет названия";
+    case "quantity":
+      return "неверное количество";
+    case "unit":
+      return `укажите единицу (${UNIT_HINT})`;
+    case "priceCNY":
+      return "неверная цена CNY";
+    default:
+      return "неверная строка";
+  }
+}
+
 /** One line is «название количество единица цена», e.g. «Носки 1 шт 22,35». */
 export function previewImport(text: string): ImportPreview {
   const rawLines = text
@@ -73,18 +104,20 @@ export function previewImport(text: string): ImportPreview {
       const quantity = parseNumber(tokens[tokens.length - 3]!);
       const unit = parseUnit(tokens[tokens.length - 2]);
       const priceCNY = parseNumber(tokens[tokens.length - 1]!);
+      const parsed = importLineSchema.safeParse({ name, quantity, unit, priceCNY });
 
-      if (!name) error = "нет названия";
-      else if (!Number.isInteger(quantity) || quantity < 1) error = "неверное количество";
-      else if (!unit) error = `укажите единицу (${UNIT_HINT})`;
-      else if (!Number.isFinite(priceCNY) || priceCNY <= 0) error = "неверная цена CNY";
-
-      if (!error && unit) {
-        const row = { name, priceCNY, quantity, unit };
+      if (parsed.success) {
+        const row = parsed.data;
         rows.push(row);
         lines.push({ number, raw, row });
         continue;
       }
+
+      const issue = parsed.error.issues[0];
+      error = lineIssueMessage(
+        issue?.path.map((part) => String(part)).join(".") ?? "",
+        issue?.code ?? "",
+      );
     }
 
     lines.push({ number, raw, error });

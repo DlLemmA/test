@@ -1,21 +1,14 @@
-import { z } from "zod";
+import { assertValid, ValidationError } from "@/core/validation";
 import {
   Customer,
   CustomerCreateSchema,
   CustomerUpdateSchema,
+  customerNameSchema,
   type CustomerCreateInput,
   type CustomerRepository,
   type CustomerUpdateInput,
   type CustomerWriteStore,
 } from "@/features/customers/kernel/domain";
-
-function validated<T>(schema: z.ZodType<T>, input: unknown): T {
-  const result = schema.safeParse(input);
-  if (!result.success) {
-    throw new Error(result.error.issues[0]?.message ?? "Некорректные данные");
-  }
-  return result.data;
-}
 
 // The only writer of customers.
 export class CustomerService {
@@ -38,13 +31,13 @@ export class CustomerService {
   }
 
   async createCustomer(input: CustomerCreateInput): Promise<Customer> {
-    const data = validated(CustomerCreateSchema, input);
+    const data = assertValid(CustomerCreateSchema, input);
     await this.validateUniqueName(data.name);
     return this.writes.save(Customer.create(data));
   }
 
   async updateCustomer(id: number, input: CustomerUpdateInput): Promise<Customer> {
-    const data = validated(CustomerUpdateSchema, input);
+    const data = assertValid(CustomerUpdateSchema, input);
     const existing = await this.requireCustomer(id);
     if (data.name !== undefined) await this.validateUniqueName(data.name, id);
     return this.writes.save(existing.update(data));
@@ -58,13 +51,14 @@ export class CustomerService {
   async ensureAutoPaidCustomerExists(name: string): Promise<Customer> {
     const existing = await this.getAutoPaidCustomer();
     if (existing) return existing;
-    return this.writes.save(Customer.create({ name, autoPaid: true }));
+    const validName = assertValid(customerNameSchema, name);
+    return this.writes.save(Customer.create({ name: validName, autoPaid: true }));
   }
 
   async validateUniqueName(name: string, excludeId?: number): Promise<void> {
     const all = await this.repo.findAll();
     if (all.some((c) => c.name === name && c.id !== excludeId)) {
-      throw new Error("Заказчик с таким именем уже существует");
+      throw new ValidationError("Заказчик с таким именем уже существует");
     }
   }
 

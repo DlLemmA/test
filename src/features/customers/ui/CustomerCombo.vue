@@ -12,9 +12,10 @@ import {
 } from "reka-ui";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { toastState } from "@/core/state";
+import { ValidationError } from "@/core/validation";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import { customerService } from "@/features/shared/wiring";
-import type { Customer } from "../kernel/domain";
+import { customerNameSchema, type Customer } from "../kernel/domain";
 import {
   customerKey,
   customerLabel,
@@ -125,19 +126,16 @@ function onCreateSelect(event: Event): void {
 }
 
 async function runCommit(): Promise<boolean> {
-  const name = search.value.trim();
-  if (!name) {
-    showError("Укажите заказчика");
+  const parsedName = customerNameSchema.safeParse(search.value);
+  if (!parsedName.success) {
+    showError(parsedName.error.issues[0]?.message ?? "Укажите заказчика");
     return false;
   }
+  const name = parsedName.data;
   const existing = findCustomerByName([...props.customers], name);
   if (existing) {
     chooseCustomer(existing);
     return true;
-  }
-  if (name.length > 100) {
-    showError("Имя заказчика слишком длинное");
-    return false;
   }
   try {
     const customer = await customerService.createCustomer({ name, autoPaid: false });
@@ -146,7 +144,7 @@ async function runCommit(): Promise<boolean> {
     toastState.add({ message: `Заказчик «${customer.name}» добавлен`, type: "success" });
     return true;
   } catch (err) {
-    showError(err instanceof Error ? err.message : "Не удалось создать заказчика");
+    showError(err instanceof ValidationError ? err.message : "Не удалось создать заказчика");
     return false;
   }
 }

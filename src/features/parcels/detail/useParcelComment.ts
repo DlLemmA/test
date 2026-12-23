@@ -6,6 +6,7 @@
 
 import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
 import type { ToastType } from "@/core/state";
+import { messageFromError } from "@/core/validation";
 import type { ParcelUpdateInput } from "@/features/parcels/kernel/domain";
 
 export type ParcelCommentOptions = {
@@ -70,7 +71,7 @@ export function useParcelComment(options: ParcelCommentOptions): ParcelCommentUs
       return true;
     } catch (cause) {
       // Keep the draft so the next blur retries the same text.
-      error.value = "Не удалось сохранить заметку. Попробуйте ещё раз.";
+      error.value = messageFromError(cause, "Не удалось сохранить заметку. Попробуйте ещё раз.");
       console.error(cause);
       return false;
     } finally {

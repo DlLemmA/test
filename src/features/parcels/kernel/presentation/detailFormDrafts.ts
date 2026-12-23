@@ -1,25 +1,47 @@
 // ============================================
-// detailFormDrafts — the one in-process coercion and validation seam for the
-// four parcel forms. Views bind fields and move focus; the rules and the typed
-// save inputs live here so a weight rule is fixed in one place.
+// detailFormDrafts — raw-input coercion and validation for the parcel forms.
+// Rules live in Zod schemas; this module turns bound field values into the
+// typed inputs the domain accepts and exposes field-keyed errors for views.
 // ============================================
 
-import type { ParcelItemBatchCreateInput, ParcelUpdateInput } from "../domain";
+import { z } from "zod";
+import {
+  draftText,
+  nullableNumberFormField,
+  nullableTextFormField,
+  numberFormField,
+  parseForm,
+  textFormField,
+  type FormFailure,
+  type FormResult,
+} from "@/core/validation";
+import {
+  parcelBoxWeightSchema,
+  parcelCommentSchema,
+  parcelItemCustomerIdSchema,
+  parcelItemNameSchema,
+  parcelItemPriceBYNSchema,
+  parcelItemPriceCNYSchema,
+  parcelItemQuantitySchema,
+  parcelItemUnitSchema,
+  parcelNameSchema,
+  parcelShippingCostSchema,
+  type ParcelItemBatchCreateInput,
+  type ParcelUpdateInput,
+} from "../domain";
 import type { UnitValue } from "./ParcelPresentation";
 
-export type DraftFailure = {
-  ok: false;
-  /** Invalid fields in DOM order; views decide how to mark and focus them. */
-  fields: readonly string[];
-  message: string;
-};
+export { draftText };
 
-export type DraftResult<T> = { ok: true; value: T } | DraftFailure;
+export type DraftFailure = FormFailure;
+export type DraftResult<T> = FormResult<T>;
 
-/** Vue coerces v-model on number inputs once the user types; rules need text. */
-export function draftText(value: unknown): string {
-  return value === null || value === undefined ? "" : String(value);
-}
+const parcelEditDraftSchema = z.object({
+  name: nullableTextFormField(parcelNameSchema),
+  comment: nullableTextFormField(parcelCommentSchema),
+  boxWeightG: nullableNumberFormField(parcelBoxWeightSchema),
+  shippingCostBYN: nullableNumberFormField(parcelShippingCostSchema),
+});
 
 export type ParcelEditDraftRaw = {
   name: string;
@@ -29,51 +51,39 @@ export type ParcelEditDraftRaw = {
 };
 
 export function parcelEditDraft(raw: ParcelEditDraftRaw): DraftResult<ParcelUpdateInput> {
-  const weight = draftText(raw.boxWeightG).trim();
-  const cost = draftText(raw.shippingCostBYN).trim();
-  if (weight !== "" && (!Number.isFinite(Number(weight)) || Number(weight) < 0)) {
-    return { ok: false, fields: ["boxWeightG"], message: "Вес посылки — число от 0 граммов." };
-  }
-  if (cost !== "" && (!Number.isFinite(Number(cost)) || Number(cost) < 0)) {
-    return {
-      ok: false,
-      fields: ["shippingCostBYN"],
-      message: "Стоимость доставки — число от 0 BYN.",
-    };
-  }
-  return {
-    ok: true,
-    value: {
-      name: draftText(raw.name).trim() || null,
-      comment: draftText(raw.comment).trim() || null,
-      boxWeightG: weight === "" ? null : Number(weight),
-      shippingCostBYN: cost === "" ? null : Number(cost),
-    },
-  };
+  return parseForm(parcelEditDraftSchema, raw);
 }
+
+const parcelShipDraftSchema = z.object({
+  boxWeightG: numberFormField(
+    z
+      .number({ error: "Укажите вес посылки" })
+      .int("Укажите вес посылки")
+      .min(1, "Укажите вес посылки"),
+  ),
+  shippingCostBYN: numberFormField(
+    z.number({ error: "Укажите сумму доставки" }).positive("Укажите сумму доставки"),
+  ),
+});
 
 export type ParcelShipDraftRaw = { boxWeightG: unknown; shippingCostBYN: unknown };
 export type ParcelShipInput = { boxWeightG: number; shippingCostBYN: number };
 
 export function parcelShipDraft(raw: ParcelShipDraftRaw): DraftResult<ParcelShipInput> {
-  const weight = draftText(raw.boxWeightG).trim();
-  const amount = draftText(raw.shippingCostBYN).trim();
-  const fields: string[] = [];
-  if (weight === "" || !Number.isFinite(Number(weight)) || Number(weight) <= 0) {
-    fields.push("boxWeightG");
-  }
-  if (amount === "" || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
-    fields.push("shippingCostBYN");
-  }
-  if (fields.length > 0) {
-    return {
-      ok: false,
-      fields,
-      message: fields[0] === "boxWeightG" ? "Укажите вес посылки" : "Укажите сумму доставки",
-    };
-  }
-  return { ok: true, value: { boxWeightG: Number(weight), shippingCostBYN: Number(amount) } };
+  return parseForm(parcelShipDraftSchema, raw);
 }
+
+const parcelItemFormPriceCNYSchema = parcelItemPriceCNYSchema.positive("Укажите цену в CNY");
+const parcelItemFormPriceBYNSchema = parcelItemPriceBYNSchema.positive("Укажите цену в BYN");
+
+const itemMainDraftSchema = z.object({
+  name: textFormField(parcelItemNameSchema),
+  customerId: numberFormField(parcelItemCustomerIdSchema),
+  priceCNY: numberFormField(parcelItemFormPriceCNYSchema),
+  priceBYN: numberFormField(parcelItemFormPriceBYNSchema),
+  quantity: numberFormField(parcelItemQuantitySchema),
+  unit: parcelItemUnitSchema,
+});
 
 export type ItemMainDraftRaw = {
   name: string;
@@ -85,27 +95,30 @@ export type ItemMainDraftRaw = {
 };
 
 export function itemMainDraft(raw: ItemMainDraftRaw): DraftResult<ParcelItemBatchCreateInput> {
-  const issues: string[] = [];
-  if (!draftText(raw.name).trim()) issues.push("Укажите название товара");
-  if (!raw.customerId) issues.push("Выберите заказчика");
-  if (!(Number(raw.priceCNY) > 0)) issues.push("Укажите цену в CNY");
-  if (!(Number(raw.priceBYN) > 0)) issues.push("Укажите цену в BYN");
-  if (!(Number(raw.quantity) >= 1)) issues.push("Укажите количество от 1");
-  if (issues.length > 0) {
-    return { ok: false, fields: ["main"], message: `${issues.join(". ")}.` };
-  }
+  const result = parseForm(itemMainDraftSchema, raw);
+  if (result.ok) return result;
   return {
-    ok: true,
-    value: {
-      name: draftText(raw.name).trim(),
-      customerId: Number(raw.customerId),
-      priceCNY: Number(raw.priceCNY) || 0,
-      priceBYN: Number(raw.priceBYN) || 0,
-      quantity: Number(raw.quantity) || 1,
-      unit: raw.unit,
-    },
+    ...result,
+    message: `${Object.values(result.fieldErrors).join(". ")}.`,
   };
 }
+
+const itemTracksDraftSchema = z
+  .object({
+    canEditTracks: z.boolean(),
+    tracksCompleted: z.boolean(),
+    tracks: z.array(z.string()),
+  })
+  .superRefine((raw, ctx) => {
+    if (!raw.canEditTracks || !raw.tracksCompleted) return;
+    const emptyIndex = raw.tracks.findIndex((track) => !track.trim());
+    if (emptyIndex < 0) return;
+    ctx.addIssue({
+      code: "custom",
+      path: ["tracks", emptyIndex],
+      message: `Заполните трек-номер ${emptyIndex + 1}.`,
+    });
+  });
 
 export type ItemTracksDraftRaw = {
   canEditTracks: boolean;
@@ -114,15 +127,32 @@ export type ItemTracksDraftRaw = {
 };
 
 export function itemTracksFailure(raw: ItemTracksDraftRaw): DraftFailure | null {
-  if (!raw.canEditTracks || !raw.tracksCompleted) return null;
-  const emptyIndex = raw.tracks.findIndex((track) => !track.trim());
-  if (emptyIndex < 0) return null;
-  return {
-    ok: false,
-    fields: [`track:${emptyIndex}`],
-    message: `Заполните трек-номер ${emptyIndex + 1}.`,
-  };
+  const result = parseForm(itemTracksDraftSchema, raw);
+  return result.ok ? null : result;
 }
+
+const itemWeightValueSchema = z
+  .number({ error: "Вес трека — число от 0 граммов." })
+  .min(0, "Вес трека — число от 0 граммов.");
+
+const itemWeightsDraftSchema = z
+  .object({
+    canEditWeights: z.boolean(),
+    weights: z.record(z.string(), z.unknown()),
+  })
+  .superRefine((raw, ctx) => {
+    if (!raw.canEditWeights) return;
+    for (const [track, value] of Object.entries(raw.weights)) {
+      const parsed = nullableNumberFormField(itemWeightValueSchema).safeParse(value);
+      if (!parsed.success) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["weights", track],
+          message: parsed.error.issues[0]?.message ?? "Вес трека — число от 0 граммов.",
+        });
+      }
+    }
+  });
 
 export type ItemWeightsDraftRaw = {
   canEditWeights: boolean;
@@ -130,16 +160,8 @@ export type ItemWeightsDraftRaw = {
 };
 
 export function itemWeightsFailure(raw: ItemWeightsDraftRaw): DraftFailure | null {
-  if (!raw.canEditWeights) return null;
-  const bad = Object.entries(raw.weights).find(
-    ([, value]) => value.trim() !== "" && (!Number.isFinite(Number(value)) || Number(value) < 0),
-  );
-  if (!bad) return null;
-  return {
-    ok: false,
-    fields: [`weight:${bad[0]}`],
-    message: "Вес трека — число от 0 граммов.",
-  };
+  const result = parseForm(itemWeightsDraftSchema, raw);
+  return result.ok ? null : result;
 }
 
 /** Structurally the controller's ItemFormSaveInput, owned here without a back-import. */
@@ -178,47 +200,47 @@ export function itemSaveDraft(raw: ItemSaveDraftRaw): DraftResult<ItemSaveInput>
   return { ok: true, value: input };
 }
 
+const batchTotalsSchema = z
+  .object({
+    expected: nullableNumberFormField(
+      z
+        .number({ error: "Укажите количество товаров целым числом от 1" })
+        .int("Укажите количество товаров целым числом от 1")
+        .min(1, "Укажите количество товаров целым числом от 1"),
+    ),
+    cny: numberFormField(
+      z.number({ error: "Укажите сумму заказа в CNY" }).positive("Укажите сумму заказа в CNY"),
+    ),
+    byn: numberFormField(
+      z.number({ error: "Укажите сумму заказа в BYN" }).positive("Укажите сумму заказа в BYN"),
+    ),
+  })
+  .transform((value) => ({
+    expectedCount: value.expected,
+    totalCNY: value.cny,
+    totalBYN: value.byn,
+  }));
+
 export type BatchTotalsDraftRaw = { expected: unknown; cny: unknown; byn: unknown };
 export type BatchTotalsInput = { expectedCount: number | null; totalCNY: number; totalBYN: number };
 
 export function batchTotalsDraft(raw: BatchTotalsDraftRaw): DraftResult<BatchTotalsInput> {
-  const expectedText = draftText(raw.expected).trim();
-  const expected = expectedText === "" ? null : Number(raw.expected);
-  const cnyText = draftText(raw.cny).trim();
-  const bynText = draftText(raw.byn).trim();
-  const fields: string[] = [];
-  if (expected !== null && (!Number.isInteger(expected) || expected < 1)) fields.push("expected");
-  if (cnyText === "" || !Number.isFinite(Number(raw.cny)) || Number(raw.cny) <= 0) {
-    fields.push("cny");
-  }
-  if (bynText === "" || !Number.isFinite(Number(raw.byn)) || Number(raw.byn) <= 0) {
-    fields.push("byn");
-  }
-  if (fields.length > 0) {
-    return { ok: false, fields, message: "Проверьте выделенные поля" };
-  }
-  return {
-    ok: true,
-    value: { expectedCount: expected, totalCNY: Number(raw.cny), totalBYN: Number(raw.byn) },
-  };
+  const result = parseForm(batchTotalsSchema, raw);
+  if (result.ok) return result;
+  return { ...result, message: "Проверьте выделенные поля" };
 }
+
+const batchUiItemSchema = z.object({
+  name: textFormField(parcelItemNameSchema),
+  priceCNY: numberFormField(parcelItemFormPriceCNYSchema),
+  quantity: numberFormField(parcelItemQuantitySchema),
+});
 
 export type BatchUiItemDraftRaw = { name: string; priceCNY: unknown; quantity: unknown };
 export type BatchUiItemInput = { name: string; priceCNY: number; quantity: number };
 
 export function batchUiItemDraft(raw: BatchUiItemDraftRaw): DraftResult<BatchUiItemInput> {
-  const price = Number(raw.priceCNY);
-  const quantity = Number(raw.quantity);
-  const fields: string[] = [];
-  if (!raw.name.trim()) fields.push("name");
-  if (draftText(raw.priceCNY).trim() === "" || !Number.isFinite(price) || price <= 0) {
-    fields.push("priceCNY");
-  }
-  if (draftText(raw.quantity).trim() === "" || !Number.isInteger(quantity) || quantity < 1) {
-    fields.push("quantity");
-  }
-  if (fields.length > 0) {
-    return { ok: false, fields, message: "Проверьте выделенные поля" };
-  }
-  return { ok: true, value: { name: raw.name.trim(), priceCNY: price, quantity: quantity } };
+  const result = parseForm(batchUiItemSchema, raw);
+  if (result.ok) return result;
+  return { ...result, message: "Проверьте выделенные поля" };
 }

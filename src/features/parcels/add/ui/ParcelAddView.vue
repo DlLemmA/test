@@ -7,6 +7,7 @@ import type { Customer } from "@/features/customers/kernel/domain";
 import { customerLabel } from "@/features/customers/kernel/presentation/CustomerPresentation";
 import { toastState } from "@/core/state";
 import { cny, byn, t } from "@/core/utils";
+import { messageFromError } from "@/core/validation";
 import { reconcileBatch, type BatchItemInput, type Parcel } from "@/features/parcels/kernel/domain";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
@@ -20,7 +21,10 @@ import {
   UNIT_OPTIONS,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { parcelStatusInfo } from "@/features/parcels/kernel/presentation/ParcelStatusInfo";
-import { batchTotalsDraft } from "@/features/parcels/kernel/presentation/detailFormDrafts";
+import {
+  batchTotalsDraft,
+  batchUiItemDraft,
+} from "@/features/parcels/kernel/presentation/detailFormDrafts";
 import { parcelAddDeps } from "../ParcelAddDeps";
 
 const deps = parcelAddDeps();
@@ -197,9 +201,10 @@ function navigateStep(id: string): void {
   focusNext("[data-autofocus]");
 }
 
-function setFieldError(field: Field | null, invalid: boolean, message: string): boolean {
+function setFieldError(field: Field | null, message: string | undefined): boolean {
+  const invalid = Boolean(message);
   if (!field) return !invalid;
-  field.setCustomValidity(invalid ? message : "");
+  field.setCustomValidity(message ?? "");
   field.setAttribute("aria-invalid", String(invalid));
   return !invalid;
 }
@@ -219,24 +224,19 @@ async function submitStep1(): Promise<void> {
     cny: cnyRaw.value,
     byn: bynRaw.value,
   });
-  const cnyValid = setFieldError(
-    cnyInput.value,
-    draft.ok ? false : draft.fields.includes("cny"),
-    "Укажите сумму заказа в CNY",
-  );
-  const bynValid = setFieldError(
-    bynInput.value,
-    draft.ok ? false : draft.fields.includes("byn"),
-    "Укажите сумму заказа в BYN",
-  );
-  const expectedValid = setFieldError(
-    expectedInput.value,
-    draft.ok ? false : draft.fields.includes("expected"),
-    "Укажите количество товаров целым числом от 1",
-  );
-  if (!draft.ok || !cnyValid || !bynValid || !expectedValid) {
-    formError.value = draft.ok ? "Проверьте выделенные поля" : draft.message;
-    (!cnyValid ? cnyInput.value : !bynValid ? bynInput.value : expectedInput.value)?.focus();
+  const fieldErrors = draft.ok ? {} : draft.fieldErrors;
+  const cnyValid = setFieldError(cnyInput.value, fieldErrors.cny);
+  const bynValid = setFieldError(bynInput.value, fieldErrors.byn);
+  const expectedValid = setFieldError(expectedInput.value, fieldErrors.expected);
+  if (!draft.ok) {
+    formError.value = draft.message;
+    const first = draft.fields[0];
+    if (first === "expected") expectedInput.value?.focus();
+    else if (first === "cny") cnyInput.value?.focus();
+    else if (first === "byn") bynInput.value?.focus();
+    else if (!cnyValid) cnyInput.value?.focus();
+    else if (!bynValid) bynInput.value?.focus();
+    else expectedInput.value?.focus();
     return;
   }
 
@@ -304,7 +304,7 @@ async function addPlainBatch(): Promise<void> {
   }
   const preview = previewImport(csvText.value);
   if (preview.error) {
-    setFieldError(csvTextArea.value, true, preview.error);
+    setFieldError(csvTextArea.value, preview.error);
     formError.value = preview.error;
     csvTextArea.value?.focus();
     return;
@@ -333,20 +333,13 @@ function validateItemField(index: number, field: "name" | "price" | "qty"): bool
   const item = items.value[index];
   const input = itemField(index, field);
   if (!item) return false;
-  if (field === "name") {
-    return setFieldError(input, !item.name.trim(), "Укажите название товара");
+  const key = field === "price" ? "priceCNY" : field === "qty" ? "quantity" : "name";
+  const draft = batchUiItemDraft(item);
+  const valid = setFieldError(input, draft.ok ? undefined : draft.fieldErrors[key]);
+  if (valid) {
+    if (field === "price") syncItemPrice(index);
+    if (draft.ok) Object.assign(item, draft.value);
   }
-  if (field === "qty") {
-    const quantity = Number(item.quantity);
-    return setFieldError(
-      input,
-      !Number.isInteger(quantity) || quantity < 1,
-      "Укажите количество от 1",
-    );
-  }
-  const price = Number(item.priceCNY);
-  const valid = setFieldError(input, !Number.isFinite(price) || price <= 0, "Укажите цену в CNY");
-  if (valid) syncItemPrice(index);
   return valid;
 }
 
@@ -394,7 +387,10 @@ async function saveBatch(): Promise<void> {
     });
     void router.push({ name: "parcels" });
   } catch (error) {
-    saveError.value = "Не удалось сохранить партию. Проверьте соединение и попробуйте ещё раз.";
+    saveError.value = messageFromError(
+      error,
+      "Не удалось сохранить партию. Проверьте соединение и попробуйте ещё раз.",
+    );
     void nextTick(() => saveErrorEl.value?.focus());
     console.error(error);
   }

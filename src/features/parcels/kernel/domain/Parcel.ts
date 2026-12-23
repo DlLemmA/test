@@ -7,12 +7,35 @@ import type { ParcelRow, ParcelStatus } from "@/core/dbSchema";
 
 export const ParcelCreateSchema = z.object({});
 
+export const parcelNameSchema = z
+  .string({ error: "Название слишком длинное" })
+  .trim()
+  .max(200, "Название слишком длинное");
+
+export const parcelCommentSchema = z
+  .string({ error: "Комментарий слишком длинный" })
+  .trim()
+  .max(20000, "Комментарий слишком длинный");
+
+export const parcelBoxWeightSchema = z
+  .number({ error: "Вес посылки — число от 0 граммов." })
+  .int("Вес посылки — целое число от 0 граммов.")
+  .min(0, "Вес посылки — число от 0 граммов.");
+
+export const parcelShippingCostSchema = z
+  .number({ error: "Стоимость доставки — число от 0 BYN." })
+  .min(0, "Стоимость доставки — число от 0 BYN.");
+
+export const parcelImagePathSchema = z
+  .string({ error: "Путь к картинке слишком длинный" })
+  .max(500, "Путь к картинке слишком длинный");
+
 export const ParcelUpdateSchema = z.object({
-  name: z.string().max(200, "Название слишком длинное").optional().nullable(),
-  comment: z.string().max(20000, "Комментарий слишком длинный").optional().nullable(),
-  boxWeightG: z.number().int().min(0, "Вес должен быть >= 0").optional().nullable(),
-  shippingCostBYN: z.number().min(0, "Стоимость доставки должна быть >= 0").optional().nullable(),
-  imagePath: z.string().max(500, "Путь к картинке слишком длинный").optional().nullable(),
+  name: parcelNameSchema.optional().nullable(),
+  comment: parcelCommentSchema.optional().nullable(),
+  boxWeightG: parcelBoxWeightSchema.optional().nullable(),
+  shippingCostBYN: parcelShippingCostSchema.optional().nullable(),
+  imagePath: parcelImagePathSchema.optional().nullable(),
 });
 
 export type ParcelCreateInput = z.infer<typeof ParcelCreateSchema>;
