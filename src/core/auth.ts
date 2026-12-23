@@ -7,6 +7,7 @@
 import type { AuthError, Session } from "@supabase/supabase-js";
 import { shallowRef } from "vue";
 import { clearTestStore } from "./testStore";
+import { seedDemoTestStoreIfEmpty } from "./testSeed";
 import { getSupabaseClient, redirectUrl } from "./supabase";
 import { isTestMode, setTestMode } from "./testMode";
 
@@ -45,6 +46,7 @@ export function isTestSession(): boolean {
 
 export function enableTestSession(): void {
   setTestMode(true);
+  seedDemoTestStoreIfEmpty();
   authSession.value = TEST_SESSION;
   markAuthReady();
 }
@@ -58,6 +60,7 @@ export async function initAuth(): Promise<void> {
   authReady.value = false;
 
   if (isTestSession()) {
+    seedDemoTestStoreIfEmpty();
     authSession.value = TEST_SESSION;
     markAuthReady();
     return;

@@ -110,7 +110,7 @@ async function submit(): Promise<void> {
         >
           <AppIcon name="flaskConical" /> Войти в тестовом режиме
         </button>
-        <span class="text-xs text-muted">Без письма — на локальных данных.</span>
+        <span class="text-xs text-muted">Без письма — с демо-данными.</span>
       </div>
 
       <p
