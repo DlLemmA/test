@@ -4,7 +4,9 @@ import { useEventListener, useSupported } from "@vueuse/core";
 import { toastState } from "@/core/state";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 
-const props = defineProps<{ trackNumbers: string[] }>();
+const props = withDefaults(defineProps<{ trackNumbers: string[]; iconOnly?: boolean }>(), {
+  iconOnly: false,
+});
 
 async function copyTracks(button: HTMLElement, source: HTMLElement): Promise<void> {
   const text = source instanceof HTMLTextAreaElement ? source.value : source.innerText.trim();
@@ -45,13 +47,15 @@ useEventListener(copyFallbackTarget, "click", onCopyFallback);
 <template>
   <button
     type="button"
-    class="text-btn"
+    :class="props.iconOnly ? 'nav-action' : 'text-btn'"
     id="copyParcelTracks"
     command="--copy-tracks"
     commandfor="parcelTracksSource"
   >
     <span class="sr-only">Скопировать трек-номера</span>
-    <span aria-hidden="true"><AppIcon name="copy" /> Трек-номера</span>
+    <span aria-hidden="true"
+      ><AppIcon name="copy" /><template v-if="!props.iconOnly"> Трек-номера</template></span
+    >
   </button>
   <textarea
     id="parcelTracksSource"

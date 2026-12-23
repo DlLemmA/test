@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
-import { RouterLink, useRoute } from "vue-router";
+import { useRoute } from "vue-router";
 import { t } from "@/core/utils";
-import AppIcon from "@/features/shared/ui/AppIcon.vue";
+import ScreenNavBar from "@/app/ScreenNavBar.vue";
 import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import CustomerFilterChip from "@/features/customers/ui/CustomerFilterChip.vue";
@@ -39,6 +39,12 @@ const visibleCount = computed(() => t(ITEM_FORMS, screen.value.queue.result.visi
 <template>
   <div class="page page-parcel-tracks">
     <RefreshBar v-if="refreshing && phase === 'ready'" />
+    <ScreenNavBar
+      title="Посылка"
+      back-label="К посылке"
+      :back-to="{ name: 'parcel', params: { parcelId: String(parcelId) } }"
+      back-id="backToParcel"
+    />
     <ScreenState
       v-if="phase === 'loading'"
       kind="loading"
@@ -53,22 +59,12 @@ const visibleCount = computed(() => t(ITEM_FORMS, screen.value.queue.result.visi
       @action="refresh()"
     />
     <template v-else>
-      <div class="tracks-topbar">
-        <RouterLink
-          id="backToParcel"
-          class="text-btn"
-          :to="{ name: 'parcel', params: { parcelId: String(parcelId) } }"
-        >
-          <AppIcon name="chevronLeft" /> К посылке
-        </RouterLink>
-        <p class="tracks-topbar__parcel min-w-0">
-          <b class="tracks-topbar__name">{{ parcelName }}</b>
-          <span class="tracks-topbar__count">{{ visibleCount }}</span>
-        </p>
-      </div>
-
       <header class="tracks-head">
         <h1>Треки</h1>
+        <p class="tracks-head__context min-w-0">
+          <b class="tracks-head__name">{{ parcelName }}</b>
+          <span class="tracks-head__count">{{ visibleCount }}</span>
+        </p>
       </header>
 
       <div class="tracks-tools">
@@ -166,38 +162,38 @@ const visibleCount = computed(() => t(ITEM_FORMS, screen.value.queue.result.visi
 .page-parcel-tracks {
   gap: var(--space-2);
 }
-.tracks-topbar {
+.tracks-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
-  min-block-size: 44px;
-}
-.tracks-topbar__parcel {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin: 0;
-  color: var(--color-muted);
-  font-size: var(--text-xs);
-}
-.tracks-topbar__name {
-  color: var(--color-ink-soft);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tracks-topbar__count {
-  flex: none;
-  font-variant-numeric: tabular-nums;
+  min-block-size: 28px;
 }
 .tracks-head h1 {
   margin: 0;
   font-size: var(--text-xl);
   font-weight: 700;
   letter-spacing: var(--tracking-tighter);
+}
+.tracks-head__context {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.tracks-head__name {
+  color: var(--color-ink-soft);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tracks-head__count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 .tracks-tools {
   display: flex;

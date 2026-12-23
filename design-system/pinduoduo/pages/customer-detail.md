@@ -4,7 +4,8 @@ Override for `design-system/pinduoduo/MASTER.md`.
 
 ## Layout
 
-1. Back text button "Все заказчики".
+1. Compact nav bar (`ScreenNavBar`): back "Заказчики", centred title
+   "Заказчик".
 2. Detail hero: avatar mark, name, role line, item/parcel/weight facts.
 3. Inline error strip when an action fails.
 4. Balance summary (`Оплачено` / debt or paid).

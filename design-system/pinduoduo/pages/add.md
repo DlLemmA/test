@@ -4,6 +4,8 @@ Override for `design-system/pinduoduo/MASTER.md`.
 
 ## Layout
 
+- Compact nav bar (`ScreenNavBar`): "Отмена" back action (no chevron, returns to
+  `/parcels`) and centred title "Новая партия".
 - One long form, no wizard steps: Посылка → Суммы заказа → Товары → В партии →
   Расчёт → Проверка.
 - The app bottom dock is hidden on this screen; the save action lives in a

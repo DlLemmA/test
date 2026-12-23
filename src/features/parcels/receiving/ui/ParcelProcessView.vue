@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import { t } from "@/core/utils";
+import ScreenNavBar from "@/app/ScreenNavBar.vue";
 import { TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
@@ -236,6 +237,16 @@ function reload(): void {
 
 <template>
   <div class="page page-parcel-process" @pointerdown="primeAudio" @keydown="primeAudio">
+    <ScreenNavBar
+      title="Посылка"
+      back-label="К посылке"
+      :back-to="{ name: 'parcel', params: { parcelId: String(parcelId) } }"
+      back-id="backToParcel"
+    >
+      <template v-if="phase === 'ready'" #trailing>
+        <span class="process-topbar__progress">{{ screen.progressText }}</span>
+      </template>
+    </ScreenNavBar>
     <ScreenState
       v-if="phase === 'loading'"
       kind="loading"
@@ -250,17 +261,6 @@ function reload(): void {
       @action="reload()"
     />
     <template v-else>
-      <div class="process-topbar">
-        <RouterLink
-          id="backToParcel"
-          class="text-btn"
-          :to="{ name: 'parcel', params: { parcelId: String(parcelId) } }"
-        >
-          <AppIcon name="chevronLeft" /> К посылке
-        </RouterLink>
-        <span class="process-topbar__progress">{{ screen.progressText }}</span>
-      </div>
-
       <header class="process-head">
         <h1>{{ title }}</h1>
         <p>{{ remainingText }}</p>
@@ -475,22 +475,16 @@ function reload(): void {
 .page-parcel-process {
   gap: var(--space-2);
 }
-.process-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-block-size: 44px;
+.process-head {
+  padding: var(--space-1) 0 var(--space-2);
 }
 .process-topbar__progress {
+  padding-inline-end: var(--space-2);
   color: var(--color-muted);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   white-space: nowrap;
-}
-.process-head {
-  padding: var(--space-1) 0 var(--space-2);
 }
 .process-head h1 {
   margin: 0;

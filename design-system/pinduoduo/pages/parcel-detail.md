@@ -6,7 +6,8 @@ Override for `design-system/pinduoduo/MASTER.md`.
 
 Order:
 
-1. Back text button ("Все посылки").
+1. Compact nav bar (`ScreenNavBar`): back "Посылки", centred title "Посылка",
+   trailing icon actions (copy tracks, edit).
 2. Detail hero: date block, title, next step, facts, weight/status.
 3. Inline error strip when an action fails.
 4. Action row; it opens the tracks page (`/parcel/:id/tracks`) for `draft` and

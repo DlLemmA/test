@@ -4,11 +4,11 @@ Override for `design-system/pinduoduo/MASTER.md`.
 
 ## Shape
 
-The page lives inside the normal app shell: the header and dock stay visible and
-the page scrolls inside `#main-content`. Order:
+The page lives inside the normal app shell: the dock stays visible and the page
+scrolls inside `#main-content`. Order:
 
-1. Top bar: 44px "К посылке" text button, parcel name and a tabular goods count.
-2. Page head: `h1` "Треки".
+1. Compact nav bar (`ScreenNavBar`): back "К посылке", centred title "Посылка".
+2. Page head: `h1` "Треки" with parcel name and tabular goods count beside it.
 3. Full-width search field, then one row with the "Не подтверждено" filter
    chip and the customer filter chip ("Заказчик: все"), directly under the
    head.

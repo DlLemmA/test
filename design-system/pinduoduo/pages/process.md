@@ -4,13 +4,14 @@ Override for `design-system/pinduoduo/MASTER.md`.
 
 ## Shape
 
-The page lives inside the normal app shell: header and dock stay visible, the
-navbar highlights `Посылки`, and the page scrolls inside `#main-content`. It is
-not a dialog and never covers the shell.
+The page lives inside the normal app shell: the dock stays visible, the navbar
+highlights `Посылки`, and the page scrolls inside `#main-content`. It is not a
+dialog and never covers the shell.
 
 Order:
 
-1. Top bar: "К посылке" text button and progress (`screen.progressText`).
+1. Compact nav bar (`ScreenNavBar`): back "К посылке", centred title "Посылка"
+   and progress (`screen.progressText`) in the trailing slot.
 2. Page head: parcel title and remaining work ("Осталось N треков").
 3. Hairline progress track with an accent fill.
 4. Ephemeral inline notice, then the retryable flow error.
@@ -34,6 +35,15 @@ When no tracks remain, the work area becomes a finished state with "Все тр�
   the action-specific message from `describeCameraError`.
 - The bottom bar shows the last scanned code in mono on the left and a 44px
   toggle pill on the right: "Остановить камеру" / "Включить камеру".
+- When the rear camera exposes a torch, a 44px round flashlight button sits
+  beside the toggle, with `aria-pressed` for its on state. It is hidden when
+  the camera does not support torch.
+- The hint is a polite live region. On devices with vibration support a short
+  pulse accompanies found and not-found scans; colour flashes are never the
+  only feedback.
+- While the camera is running the manual track combobox is not auto-focused,
+  so iOS Safari does not raise the keyboard over the viewfinder. When the
+  camera is off or unavailable, the combobox becomes the focus target again.
 - A found track opens its ticket and flashes the viewport green; an unknown track
   shows the ephemeral not-found notice and flashes red. The flash is a fixed
   radial gradient at `--motion-flash` (320ms), removed after the animation and
@@ -59,7 +69,9 @@ When no tracks remain, the work area becomes a finished state with "Все тр�
 - The field submits on Enter or via the 44px arrow button. A typed track that
   matches nothing shows the unknown step; a partial track can be picked from the
   filtered list.
-- The input is the default focus target whenever the page returns to scanning.
+- The input is the default focus target whenever the page returns to
+  scanning while the camera is off; an active viewfinder keeps focus off the
+  input.
 
 ## Ticket
 

@@ -43,9 +43,9 @@ test("brand returns to the parcel index", async ({ page }) => {
   await expect(page).toHaveURL(/#\/parcels$/);
 
   await page.goto("/#/customer/2");
-  await page.locator(".brand-text strong").click();
-  await expect(page).toHaveURL(/#\/parcels$/);
-  await expect(page.locator(".page-parcels")).toBeVisible();
+  await page.locator("#backToCustomers").click();
+  await expect(page).toHaveURL(/#\/people$/);
+  await expect(page.locator(".page-customers")).toBeVisible();
 });
 
 test("goods stay visible when the customer heading is clicked", async ({ page }) => {
@@ -797,11 +797,24 @@ test("drawer keeps its sheet chrome and action buttons", async ({ page }) => {
   expect(chrome.actions.display).toBe("flex");
 });
 
-test("header offers sign out", async ({ page }) => {
+test("header opens the account sheet and confirms sign out", async ({ page }) => {
   await page.goto("/#/parcels");
   await expect(page.locator(".page-parcels")).toBeVisible();
-  await expect(page.locator("#signOutBtn")).toBeVisible();
-  await expect(page.locator("#demoBtn")).toHaveCount(0);
+  await expect(page.locator("#signOutBtn")).toHaveCount(0);
+  await page.locator("#accountBtn").click();
+
+  const sheet = page.locator(".app-drawer-content");
+  await expect(sheet).toContainText("Аккаунт");
+  await expect(sheet).toContainText("Вы вошли как «Я»");
+  await page.locator("#accountSignOutBtn").click();
+  await expect(page.locator(".drawer-content .notice")).toContainText("Данные останутся в журнале");
+  await page.locator(".drawer-actions button").filter({ hasText: "Остаться" }).click();
+  await expect(page.locator(".app-drawer-content")).toHaveCount(0);
+
+  await page.locator("#accountBtn").click();
+  await page.locator("#accountSignOutBtn").click();
+  await page.locator(".drawer-actions button").filter({ hasText: "Выйти" }).click();
+  await expect(page.locator("#signInTitle")).toHaveText("Pindoчет");
 });
 
 test("shared parcel-entry styles load on every route", async ({ page }) => {

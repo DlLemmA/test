@@ -369,22 +369,6 @@ select.picker__control {
   background: var(--color-line-strong);
   color: var(--color-accent-strong);
 }
-.detail-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 0 var(--space-1) var(--space-0-5);
-}
-.detail-topbar .text-btn {
-  min-block-size: 44px;
-  padding: var(--space-2);
-  font-size: 13px;
-}
-.detail-topbar .text-btn svg {
-  width: 14px;
-  height: 14px;
-}
 .detail-hero {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

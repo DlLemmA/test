@@ -4,8 +4,8 @@ import { computed, onScopeDispose, useTemplateRef, watch } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
 import { authReady, authSession, signOut } from "@/core/auth";
 import { toastManager, toastState } from "@/core/state";
-import AppHeader from "./AppHeader.vue";
 import AppNavbar from "./AppNavbar.vue";
+import RootTopbar from "./RootTopbar.vue";
 import { rememberMainScroll } from "./scroll";
 import SignInView from "./SignInView.vue";
 import { bootApp, bootBusy, bootError, dbReady } from "./startup";
@@ -15,9 +15,9 @@ const router = useRouter();
 const route = useRoute();
 const mainContent = useTemplateRef<HTMLElement>("mainContent");
 
-// Focused task screen: the batch form frees the bottom area for its own
-// pinned action footer instead of the app dock.
+// Root tabs own the brand topbar; nested screens carry their own nav bar.
 const hideNavbar = computed(() => route.name === "add");
+const showRootTopbar = computed(() => route.name === "parcels" || route.name === "people");
 
 function onMainScroll(): void {
   if (mainContent.value) rememberMainScroll(route.fullPath, mainContent.value.scrollTop);
@@ -90,7 +90,7 @@ watch(authSession, (session) => {
     </div>
 
     <div v-else class="mx-auto flex h-dvh max-w-[42rem] flex-col overflow-hidden bg-canvas">
-      <AppHeader />
+      <RootTopbar v-if="showRootTopbar" />
 
       <main
         id="main-content"

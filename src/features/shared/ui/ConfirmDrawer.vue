@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import AppDrawer from "./AppDrawer.vue";
 
-defineProps<{ open: boolean; title: string; message: string; confirmText: string }>();
+defineProps<{
+  open: boolean;
+  title: string;
+  message: string;
+  confirmText: string;
+  cancelText?: string;
+}>();
 const emit = defineEmits<{ "update:open": [value: boolean]; confirm: [] }>();
 </script>
 
@@ -16,7 +22,7 @@ const emit = defineEmits<{ "update:open": [value: boolean]; confirm: [] }>();
     <div class="notice">{{ message }}</div>
     <div class="drawer-actions">
       <button type="button" class="btn-secondary" @click="emit('update:open', false)">
-        Отмена
+        {{ cancelText ?? "Отмена" }}
       </button>
       <button type="button" class="btn-danger-solid" @click="emit('confirm')">
         {{ confirmText }}

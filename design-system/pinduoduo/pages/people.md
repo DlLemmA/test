@@ -4,7 +4,8 @@ Override for `design-system/pinduoduo/MASTER.md`.
 
 ## Layout
 
-- Order: refresh bar → header → search → ledger → empty state.
+- Order: refresh bar → root topbar (brand + avatar) → header → search → ledger
+  → empty state.
 - Header: "Заказчики" plus the note "Товары, посылки и остатки по каждому
   человеку". Optional `page-head__row` holds the create action.
 - Search is a single 48px field; no filter chips.

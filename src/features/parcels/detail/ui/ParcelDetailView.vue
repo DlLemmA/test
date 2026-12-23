@@ -2,6 +2,7 @@
 import { nextTick, onMounted, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
+import ScreenNavBar from "@/app/ScreenNavBar.vue";
 import ConfirmDrawer from "@/features/shared/ui/ConfirmDrawer.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
@@ -81,6 +82,25 @@ watch(
 <template>
   <div class="page page-parcel-detail">
     <RefreshBar v-if="refreshing && phase === 'ready'" />
+    <ScreenNavBar
+      title="Посылка"
+      back-label="Посылки"
+      :back-to="{ name: 'parcels' }"
+      back-id="backToParcels"
+    >
+      <template v-if="screen.facts" #trailing>
+        <ParcelTrackCopy :track-numbers="screen.facts.trackNumbers" icon-only />
+        <button
+          type="button"
+          class="nav-action"
+          id="editParcel"
+          aria-label="Изменить"
+          @click="openEdit()"
+        >
+          <AppIcon name="pencil" />
+        </button>
+      </template>
+    </ScreenNavBar>
     <ScreenState
       v-if="phase === 'loading'"
       kind="loading"
@@ -95,18 +115,6 @@ watch(
       @action="refresh()"
     />
     <template v-else-if="screen.facts">
-      <div class="detail-topbar">
-        <RouterLink class="text-btn" id="backToParcels" :to="{ name: 'parcels' }">
-          <AppIcon name="chevronLeft" /> Все посылки
-        </RouterLink>
-        <div class="detail-topbar__actions">
-          <ParcelTrackCopy :track-numbers="screen.facts.trackNumbers" />
-          <button type="button" class="text-btn" id="editParcel" @click="openEdit()">
-            <AppIcon name="pencil" /> Изменить
-          </button>
-        </div>
-      </div>
-
       <section class="detail-hero" :data-status="screen.facts.parcel.status">
         <div class="detail-hero__date" :title="screen.facts.date.title">
           <b>{{ screen.facts.date.day }}</b>
@@ -318,18 +326,6 @@ watch(
 .page-parcel-detail {
   container: ledger / inline-size;
   gap: var(--space-1);
-  padding-top: var(--space-1);
-}
-.detail-topbar__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-/* The copy button is the root of a multi-root child component, so it carries
-   no scope attribute; :deep keeps both topbar buttons on the same rhythm. */
-.detail-topbar__actions :deep(.text-btn) {
-  min-inline-size: 44px;
-  justify-content: center;
 }
 .detail-hero__date {
   display: flex;

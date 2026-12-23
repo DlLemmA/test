@@ -14,7 +14,10 @@ Override for `design-system/pinduoduo/MASTER.md`.
 
 ## Header
 
-- `h1` "Посылки" (`text-2xl`, 700, `tracking-tighter`).
+- Root topbar: brand mark + "Pindoчет" link to `/parcels` on the left, 44px
+  avatar button ("Я") opening the account sheet on the right. No subtitle and no
+  direct "Выйти" action in the bar.
+- `h1` "Посылки" (`text-2xl`, 700, `tracking-tighter`) sits below the topbar.
 - Note: "Сначала свежие — черновики в конце" (`text-sm`, muted).
 
 ## Search and filters

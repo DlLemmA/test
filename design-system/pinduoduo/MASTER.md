@@ -31,20 +31,26 @@ Copy is Russian. Keep it short, concrete and in the product's voice
 
 ## 2. Platform and layout
 
-| Rule                    | Value                                                               |
-| ----------------------- | ------------------------------------------------------------------- |
-| Target                  | iPhone, Safari, portrait                                            |
-| App frame               | `max-width: 42rem`, centred, `height: 100dvh`                       |
-| Horizontal page padding | `16px` (`px-4`)                                                     |
-| Bottom scroll padding   | `7rem` so the dock never covers content                             |
-| Body scroll             | never; `main` is the single scroller                                |
-| Safe areas              | respect `env(safe-area-inset-*)` in header, dock, sheets and toasts |
-| Header                  | sticky, `z-header`, canvas background, hairline bottom border       |
-| Dock                    | fixed glass bar, `z-nav`, three 44px tabs                           |
+| Rule                    | Value                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------ |
+| Target                  | iPhone, Safari, portrait                                                             |
+| App frame               | `max-width: 42rem`, centred, `height: 100dvh`                                        |
+| Horizontal page padding | `16px` (`px-4`)                                                                      |
+| Bottom scroll padding   | `7rem` so the dock never covers content                                              |
+| Body scroll             | never; `main` is the single scroller                                                 |
+| Safe areas              | respect `env(safe-area-inset-*)` in top bars, dock, sheets and toasts                |
+| Root header             | `RootTopbar`: brand link + avatar opening `AccountSheet`; no direct sign-out         |
+| Nested header           | `ScreenNavBar`: sticky 44px bar with back action, centred title and trailing actions |
+| Dock                    | fixed glass bar, `z-nav`, three 44px tabs                                            |
 
 Every route renders inside `.app-shell > main.app-main > #panel-container`.
 Pages use `.page` (`flex flex-col gap-3`) and never set their own outer width
 or height.
+
+Root tabs (`/parcels`, `/people`) show the brand topbar above the scroller.
+Every nested screen renders `ScreenNavBar` at the top of its page instead of a
+global app header. Sign out lives only in the avatar account sheet and confirms
+in a destructive drawer ("Выйти из аккаунта?", actions "Остаться" / "Выйти").
 
 ## 3. Colour
 
@@ -235,8 +241,9 @@ class. Never style a bare `button` in a feature file if a primitive matches.
    what happens to it.
 5. **Search and filters stay under the header** and never scroll away from the
    list they filter.
-6. **The back path is always visible.** Detail screens use a 44px text button at
-   the top; sheets have a close button.
+6. **The back path is always visible.** Nested screens open with `ScreenNavBar`
+   (44px back action and centred title); root tabs own the brand topbar. Sheets
+   have a close button.
 7. **Empty states explain the next step** and offer the action that performs it.
 8. **Numbers align.** Money is right-aligned and tabular; weights and counts are
    tabular and use the same unit label.

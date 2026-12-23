@@ -90,6 +90,24 @@
   .text-btn:active {
     @apply bg-slate-100 text-accent-strong;
   }
+  .nav-action {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-ink-soft);
+  }
+  .nav-action:active {
+    background: var(--color-paper);
+  }
+  .nav-action .icon {
+    inline-size: 20px;
+    block-size: 20px;
+  }
 
   /* Section — quiet white sheet on a neutral canvas */
   .section {

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { nextTick, onMounted, useTemplateRef, watch } from "vue";
-import { RouterLink, useRoute, useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { byn, t } from "@/core/utils";
+import ScreenNavBar from "@/app/ScreenNavBar.vue";
 import {
   ITEM_FORMS,
   PARCEL_IN_FORMS,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
-import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
 import CustomerMark from "@/features/customers/kernel/presentation/CustomerMark.vue";
@@ -68,92 +68,102 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
 
 <template>
   <RefreshBar v-if="refreshing && phase === 'ready'" />
-  <ScreenState
-    v-if="phase === 'loading'"
-    kind="loading"
-    skeleton="detail"
-    title="Загружаем заказчика…"
-  />
-  <ScreenState
-    v-else-if="phase === 'error'"
-    kind="error"
-    message="Не удалось загрузить заказчика. Проверьте соединение и попробуйте ещё раз."
-    action-label="Повторить"
-    @action="refresh()"
-  />
-  <ScreenState v-else-if="missing" kind="empty" title="Заказчик не найден" />
-  <div v-else-if="screen.facts" class="page page-customer-detail">
-    <div class="detail-topbar">
-      <RouterLink class="text-btn" id="backToCustomers" :to="{ name: 'people' }">
-        <AppIcon name="chevronLeft" /> Все заказчики
-      </RouterLink>
-    </div>
+  <div class="page page-customer-detail">
+    <ScreenNavBar
+      title="Заказчик"
+      back-label="Заказчики"
+      :back-to="{ name: 'people' }"
+      back-id="backToCustomers"
+    />
+    <ScreenState
+      v-if="phase === 'loading'"
+      kind="loading"
+      skeleton="detail"
+      title="Загружаем заказчика…"
+    />
+    <ScreenState
+      v-else-if="phase === 'error'"
+      kind="error"
+      message="Не удалось загрузить заказчика. Проверьте соединение и попробуйте ещё раз."
+      action-label="Повторить"
+      @action="refresh()"
+    />
+    <ScreenState v-else-if="missing" kind="empty" title="Заказчик не найден" />
 
-    <section class="detail-hero" :class="{ 'is-auto-paid': screen.facts.autoPaid }">
-      <CustomerMark :customer="screen.facts.customer" variant="avatar" />
-      <div class="detail-hero__body min-w-0">
-        <div class="detail-hero__title-row">
-          <h1>{{ screen.facts.label }}</h1>
-          <span v-if="screen.facts.autoPaid" class="auto-paid-badge">Автооплата</span>
+    <template v-else-if="screen.facts">
+      <section class="detail-hero" :class="{ 'is-auto-paid': screen.facts.autoPaid }">
+        <CustomerMark :customer="screen.facts.customer" variant="avatar" />
+        <div class="detail-hero__body min-w-0">
+          <div class="detail-hero__title-row">
+            <h1>{{ screen.facts.label }}</h1>
+            <span v-if="screen.facts.autoPaid" class="auto-paid-badge">Автооплата</span>
+          </div>
+          <p class="detail-hero__next">
+            {{ screen.facts.autoPaid ? "Профиль" : "Заказчик" }}
+          </p>
+          <p class="detail-hero__facts">
+            {{ t(ITEM_FORMS, screen.facts.itemsCount) }} в
+            {{ t(PARCEL_IN_FORMS, screen.facts.parcelsCount) }}
+            <span v-if="screen.facts.broughtWeight" class="detail-hero__weight">
+              · привезено {{ screen.facts.broughtWeight }}
+            </span>
+          </p>
         </div>
-        <p class="detail-hero__next">
-          {{ screen.facts.autoPaid ? "Профиль" : "Заказчик" }}
-        </p>
-        <p class="detail-hero__facts">
-          {{ t(ITEM_FORMS, screen.facts.itemsCount) }} в
-          {{ t(PARCEL_IN_FORMS, screen.facts.parcelsCount) }}
-          <span v-if="screen.facts.broughtWeight" class="detail-hero__weight">
-            · привезено {{ screen.facts.broughtWeight }}
-          </span>
-        </p>
-      </div>
-    </section>
+      </section>
 
-    <div
-      v-if="screen.feedback.message"
-      ref="actionErrorEl"
-      class="inline-error"
-      role="alert"
-      tabindex="-1"
-    >
-      <span>{{ screen.feedback.message }}</span>
-      <button v-if="screen.feedback.retry" type="button" class="text-btn" @click="retryFeedback()">
-        Повторить
-      </button>
-    </div>
-
-    <p class="customer-summary__title">Баланс заказчика</p>
-    <div class="check-list customer-summary">
-      <div class="check-row"><span>Оплачено</span><b>{{ byn(screen.facts.balance.paid) }}</b></div>
       <div
-        class="check-row check-row--total"
-        :class="screen.facts.balance.remaining > 0 ? 'is-debt' : 'is-paid'"
+        v-if="screen.feedback.message"
+        ref="actionErrorEl"
+        class="inline-error"
+        role="alert"
+        tabindex="-1"
       >
-        <span>{{
-          screen.facts.balance.remaining > 0
-            ? screen.facts.autoPaid
-              ? "Остаток"
-              : "Долг"
-            : "Всё оплачено"
-        }}</span>
-        <b>{{ byn(Math.abs(screen.facts.balance.remaining)) }}</b>
+        <span>{{ screen.feedback.message }}</span>
+        <button
+          v-if="screen.feedback.retry"
+          type="button"
+          class="text-btn"
+          @click="retryFeedback()"
+        >
+          Повторить
+        </button>
       </div>
-    </div>
-    <p v-if="screen.facts.autoPaid" class="customer-note">
-      Автооплата — долг по покупкам не считается, показываем только потраченное
-    </p>
 
-    <div v-if="screen.facts.parcelsCount" class="customer-receipts">
-      <ParcelReceipt
-        v-for="entry in screen.facts.entries"
-        :key="entry.id"
-        :entry="entry"
-        @toggle-goods="(parcelId, event) => goodsChanged(event, parcelId)"
-        @toggle-shipping="(parcelId, event) => shippingChanged(event, parcelId)"
-        @toggle-item-payment="(parcelId, itemId, event) => itemChanged(event, parcelId, itemId)"
-      />
-    </div>
-    <div v-else class="empty">Посылок пока нет</div>
+      <p class="customer-summary__title">Баланс заказчика</p>
+      <div class="check-list customer-summary">
+        <div class="check-row">
+          <span>Оплачено</span><b>{{ byn(screen.facts.balance.paid) }}</b>
+        </div>
+        <div
+          class="check-row check-row--total"
+          :class="screen.facts.balance.remaining > 0 ? 'is-debt' : 'is-paid'"
+        >
+          <span>{{
+            screen.facts.balance.remaining > 0
+              ? screen.facts.autoPaid
+                ? "Остаток"
+                : "Долг"
+              : "Всё оплачено"
+          }}</span>
+          <b>{{ byn(Math.abs(screen.facts.balance.remaining)) }}</b>
+        </div>
+      </div>
+      <p v-if="screen.facts.autoPaid" class="customer-note">
+        Автооплата — долг по покупкам не считается, показываем только потраченное
+      </p>
+
+      <div v-if="screen.facts.parcelsCount" class="customer-receipts">
+        <ParcelReceipt
+          v-for="entry in screen.facts.entries"
+          :key="entry.id"
+          :entry="entry"
+          @toggle-goods="(parcelId, event) => goodsChanged(event, parcelId)"
+          @toggle-shipping="(parcelId, event) => shippingChanged(event, parcelId)"
+          @toggle-item-payment="(parcelId, itemId, event) => itemChanged(event, parcelId, itemId)"
+        />
+      </div>
+      <div v-else class="empty">Посылок пока нет</div>
+    </template>
   </div>
 </template>
 
@@ -161,7 +171,6 @@ function itemChanged(event: Event, parcelId: number, itemId: number): void {
 /* Customer account statement — quiet lines, no cards */
 .page-customer-detail {
   gap: var(--space-1);
-  padding-top: var(--space-1);
 }
 .customer-mark--avatar {
   inline-size: 40px;

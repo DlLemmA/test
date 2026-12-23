@@ -3,6 +3,7 @@ import { computed, nextTick, reactive, ref, useTemplateRef } from "vue";
 import type { UnwrapNestedRefs } from "vue";
 import { useRouter } from "vue-router";
 import { useMutation, useQueryCache } from "@pinia/colada";
+import ScreenNavBar from "@/app/ScreenNavBar.vue";
 import { toastState } from "@/core/state";
 import { byn, cny, t } from "@/core/utils";
 import { messageFromError } from "@/core/validation";
@@ -67,6 +68,10 @@ async function onAddBatch(): Promise<void> {
   if (!result.ok) focusKey(result.focus);
 }
 
+function cancelAdd(): void {
+  void router.push({ name: "parcels" });
+}
+
 async function saveBatch(): Promise<void> {
   if (saving.value) return;
   saveError.value = "";
@@ -108,6 +113,7 @@ async function saveBatch(): Promise<void> {
     @action="form.load()"
   />
   <form v-else ref="root" class="page page-add" novalidate @submit.prevent="saveBatch">
+    <ScreenNavBar title="Новая партия" back-label="Отмена" :back-icon="false" @back="cancelAdd" />
     <header class="page-add__hero">
       <h1>Новая партия</h1>
     </header>
