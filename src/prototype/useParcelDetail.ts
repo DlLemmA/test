@@ -46,7 +46,6 @@ export type TimelineStep = { label: string; date?: string; done: boolean };
 
 export function useParcelDetail(id: number) {
   const actionsOpen = ref(false);
-  const reassignOpen = ref(false);
   const noteOpen = ref(false);
   const noteText = ref("");
   const noteTitleId = useId();
@@ -118,6 +117,33 @@ export function useParcelDetail(id: number) {
       default:
         return "";
     }
+  });
+
+  const dateLine = computed(() => {
+    const p = parcel.value;
+    if (!p) return "";
+    if (p.shippedAt) {
+      return p.status === "shipped"
+        ? dateLong(p.shippedAt)
+        : `отправлена ${dateLong(p.shippedAt)}`;
+    }
+    return `создана ${dateLong(p.createdAt)}`;
+  });
+
+  const paidSummary = computed(() => {
+    let total = 0;
+    let paid = 0;
+    for (const customer of customers.value) {
+      const goods = goodsSummary(id, customer.id);
+      total += goods.itemCount;
+      paid += goods.paidCount;
+    }
+    return {
+      total,
+      paid,
+      allPaid: total > 0 && paid === total,
+      partial: paid > 0 && paid < total,
+    };
   });
 
   const timeline = computed<TimelineStep[]>(() => {
@@ -290,8 +316,9 @@ export function useParcelDetail(id: number) {
     statusTone,
     heroLead,
     timeline,
+    dateLine,
+    paidSummary,
     actionsOpen,
-    reassignOpen,
     noteOpen,
     noteText,
     noteTitleId,

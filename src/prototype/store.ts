@@ -5,6 +5,7 @@ import {
   dateLong,
   formatWeight,
   itemsWord,
+  money,
   paymentKey,
   pieces,
   tracksCount,
@@ -699,8 +700,10 @@ export function parcelListHint(parcelId: number): string {
       const missing = missingWeights(parcelId);
       return missing > 0 ? `Осталось взвесить ${pieces(missing)}` : "Можно завершить";
     }
-    case "done":
-      return "Завершена";
+    case "done": {
+      const debt = parcelDebt(parcelId);
+      return debt > 0 ? `Готова · долг ${money(debt)}` : "Завершена";
+    }
   }
 }
 
@@ -1042,124 +1045,6 @@ export function addCustomer(name: string, autoPaid: boolean): number {
     onAction: () => restoreDb(before),
   });
   return id;
-}
-
-export type ReassignImpact = {
-  fromName: string;
-  toName: string;
-  count: number;
-  resetsPayments: boolean;
-  paidMovedCount: number;
-  sourceShippingPaid: boolean;
-  targetShippingPaid: boolean;
-  autoPaidToUnpaid: boolean;
-  sourceAutoPaid: boolean;
-  targetAutoPaid: boolean;
-  sourceKeepsItems: boolean;
-};
-
-export function reassignImpact(
-  parcelId: number,
-  fromId: number,
-  toId: number,
-): ReassignImpact | null {
-  const parcel = parcelById(parcelId);
-  const source = customerById(fromId);
-  const target = customerById(toId);
-  if (!parcel || !source || !target || fromId === toId) return null;
-  const items = parcelCustomerItems(parcelId, fromId);
-  if (!items.length) return null;
-  const movedIds = new Set(items.map((item) => item.id));
-  const sourcePayment = source.autoPaid ? null : paymentOf(parcelId, fromId);
-  const targetPayment = target.autoPaid ? null : paymentOf(parcelId, toId);
-  const autoPaidToUnpaid = source.autoPaid && !target.autoPaid;
-  const paidMovedCount = source.autoPaid
-    ? target.autoPaid
-      ? 0
-      : items.length
-    : items.filter((item) => sourcePayment?.paidItemIds.includes(item.id)).length;
-  const sourceShippingPaid = !source.autoPaid && Boolean(sourcePayment?.shippingPaid);
-  const targetShippingPaid = !target.autoPaid && Boolean(targetPayment?.shippingPaid);
-  const sourceKeepsItems = db.items.some(
-    (item) => item.parcelId === parcelId && item.customerId === fromId && !movedIds.has(item.id),
-  );
-  return {
-    fromName: source.name,
-    toName: target.name,
-    count: items.length,
-    resetsPayments: paidMovedCount > 0 || sourceShippingPaid || targetShippingPaid,
-    paidMovedCount,
-    sourceShippingPaid,
-    targetShippingPaid,
-    autoPaidToUnpaid,
-    sourceAutoPaid: source.autoPaid,
-    targetAutoPaid: target.autoPaid,
-    sourceKeepsItems,
-  };
-}
-
-/**
- * Reassign saved items of one customer to another. Per-item payments moved
- * with the items are reset, and delivery payments of the two affected
- * customers are reset because their weight shares change. Existing paid items
- * that stay with either customer are untouched, as are all other customers.
- * An autoPaid target stays auto-paid. Callers confirm when resetsPayments is
- * true; undo restores everything through the toast action.
- */
-export function reassignParcelCustomer(parcelId: number, fromId: number, toId: number): boolean {
-  const impact = reassignImpact(parcelId, fromId, toId);
-  const source = customerById(fromId);
-  const target = customerById(toId);
-  if (!impact || !source || !target) return false;
-  const before = cloneDb();
-  const movedIds = new Set(parcelCustomerItems(parcelId, fromId).map((item) => item.id));
-  for (const item of db.items) {
-    if (item.parcelId === parcelId && item.customerId === fromId) item.customerId = toId;
-  }
-
-  const sourceKey = paymentKey(parcelId, fromId);
-  if (source.autoPaid) {
-    delete db.payments[sourceKey];
-  } else {
-    const sourcePayment = db.payments[sourceKey];
-    if (sourcePayment) {
-      sourcePayment.paidItemIds = sourcePayment.paidItemIds.filter((id) => !movedIds.has(id));
-      if (impact.sourceKeepsItems) sourcePayment.shippingPaid = false;
-      if (!impact.sourceKeepsItems) {
-        delete db.payments[sourceKey];
-      } else if (!sourcePayment.shippingPaid && sourcePayment.paidItemIds.length === 0) {
-        delete db.payments[sourceKey];
-      }
-    }
-  }
-
-  const targetKey = paymentKey(parcelId, toId);
-  if (target.autoPaid) {
-    // Auto-paid customers never carry stored unpaid flags: stays auto-paid.
-    delete db.payments[targetKey];
-  } else {
-    const targetPayment = db.payments[targetKey];
-    if (targetPayment) {
-      targetPayment.paidItemIds = targetPayment.paidItemIds.filter((id) => !movedIds.has(id));
-      if (impact.targetShippingPaid) targetPayment.shippingPaid = false;
-      if (targetPayment.paidItemIds.length === 0 && !targetPayment.shippingPaid) {
-        delete db.payments[targetKey];
-      }
-    }
-  }
-
-  const base = `Товары переданы: ${source.name} → ${target.name}`;
-  const suffix = impact.resetsPayments
-    ? " · оплаты сброшены"
-    : target.autoPaid
-      ? " · автооплата"
-      : "";
-  showToast(`${base}${suffix}`, {
-    actionLabel: "Отменить",
-    duration: 8000,
-    onAction: () => restoreDb(before),
-  });
-  return true;
 }
 
 export function updateCustomerName(customerId: number, name: string): void {

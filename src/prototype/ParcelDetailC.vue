@@ -1,37 +1,37 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
-import { Check, ChevronLeft, ChevronRight, Ellipsis, Info, Pencil } from "@lucide/vue";
+import { Check, ChevronDown, ChevronLeft, Ellipsis, Info, Pencil } from "@lucide/vue";
 import AppSheet from "./AppSheet.vue";
 import ParcelActionsSheet from "./ParcelActionsSheet.vue";
 import ParcelAttachments from "./ParcelAttachments.vue";
-import ReassignSheet from "./ReassignSheet.vue";
+import ParcelCalcFacts from "./ParcelCalcFacts.vue";
+import ParcelPaymentItem from "./ParcelPaymentItem.vue";
 import ShippingEditSheet from "./ShippingEditSheet.vue";
 import WaybillForm from "./WaybillForm.vue";
-import { cny, dateLong, itemsWord, money } from "./data";
+import { dateLong, money, type Customer } from "./data";
 import { back } from "./store";
 import { useParcelDetail } from "./useParcelDetail";
 
 const props = defineProps<{ id: number }>();
-
+type DetailTab = "pay" | "calc" | "history";
+const tab = ref<DetailTab>("pay");
 const costsOpen = ref(false);
-const showHistory = ref(false);
-const expandedItems = reactive<Record<number, boolean>>({});
+const expanded = reactive<Record<number, boolean>>({});
 
 const {
   parcel,
   next,
   debt,
-  itemsTotal,
   customers,
-  homeWeightG,
   invoiceRate,
   cleanRate,
   backLabel,
   statusTone,
   heroLead,
   timeline,
+  dateLine,
+  paidSummary,
   actionsOpen,
-  reassignOpen,
   noteOpen,
   noteText,
   noteTitleId,
@@ -41,26 +41,28 @@ const {
   runPrimary,
   openTracks,
   canEditTracks,
+  toggleItem,
   payFor,
   goodsFor,
-  itemPaid,
-  toggleItem,
   shareFor,
-  customerUnits,
   customerAmount,
   customerDebt,
   customerItems,
-  itemTracks,
-  itemWeightsLabel,
-  weightText,
   rateText,
-  itemTotalText,
-  itemBreakdownText,
-  shippingPendingText,
   statusText,
   toggle,
-  orderCny,
 } = useParcelDetail(props.id);
+
+function initial(customer: Customer): string {
+  return customer.name.trim().slice(0, 1).toUpperCase();
+}
+function goodsNote(customer: Customer): string {
+  const goods = goodsFor(customer.id);
+  return goods.partial ? `${goods.paidCount} из ${goods.itemCount}` : "";
+}
+function toggleGoods(customerId: number): void {
+  expanded[customerId] = !expanded[customerId];
+}
 
 const canEditCosts = computed(
   () =>
@@ -68,10 +70,6 @@ const canEditCosts = computed(
     next.value.action !== "tracks" &&
     next.value.action !== "ship",
 );
-
-function toggleItems(customerId: number): void {
-  expandedItems[customerId] = !expandedItems[customerId];
-}
 </script>
 
 <template>
@@ -96,292 +94,235 @@ function toggleItems(customerId: number): void {
     </header>
 
     <div v-if="parcel" class="scroll-area">
-      <div class="page-gutter with-tabbar c-detail">
-        <section class="work-panel" aria-labelledby="work-title">
-          <div class="status-line">
+      <div class="page-gutter detail-compact with-tabbar">
+        <header class="hero-card">
+          <div class="hero-status">
             <span class="status-dot" :class="statusTone" aria-hidden="true"></span>
-            <span>{{ statusText() }} · {{ dateLong(parcel.createdAt) }}</span>
+            <span>{{ statusText() }} · {{ dateLine }}</span>
           </div>
-          <h1 id="work-title" class="work-title">Посылка №{{ id }}</h1>
-          <p class="work-lead">{{ heroLead }}</p>
+          <h1 class="hero-title">Посылка №{{ id }}</h1>
+          <p class="hero-lead">{{ heroLead }}</p>
 
-          <template v-if="next.action !== 'none' && next.action !== 'waybill'">
+          <div class="hero-money">
+            <span class="hero-money__debt" :class="debt > 0 ? 'accent' : 'ok'">
+              {{ debt > 0 ? `Долг ${money(debt)}` : parcel.shippingCostBYN != null ? "Всё оплачено" : "Нет долга" }}
+            </span>
+            <span class="hero-money__meta">
+              {{
+                paidSummary.allPaid
+                  ? "Все товары оплачены"
+                  : paidSummary.partial
+                    ? `Оплачено ${paidSummary.paid} из ${paidSummary.total} товаров`
+                    : "Товары не оплачены"
+              }}
+            </span>
+          </div>
+          <p v-if="parcel.shippingCostBYN != null" class="hero-rates">
+            Доставка {{ money(parcel.shippingCostBYN) }} · {{ rateText(invoiceRate) }} по накладной ·
+            {{ rateText(cleanRate) }} по товарам
+          </p>
+
+          <div
+            v-if="next.action !== 'none' && next.action !== 'waybill'"
+            class="hero-action"
+          >
             <button type="button" class="btn btn-primary btn-full" @click="runPrimary">
               {{ next.label }}
             </button>
-            <p class="work-caption">{{ next.caption }}</p>
-          </template>
-          <div v-else-if="next.action === 'none'" class="work-done-note">
-            <Check :size="16" :stroke-width="2.5" aria-hidden="true" />
-            <span>{{ next.label }} · {{ next.caption }}</span>
           </div>
-          <button
-            v-if="canEditTracks"
-            type="button"
-            class="text-btn c-tracks-edit"
-            @click="openTracks"
-          >
-            Изменить треки
-          </button>
-        </section>
+          <div v-if="canEditTracks" class="hero-links">
+            <button type="button" class="text-btn" @click="openTracks">
+              Изменить треки
+            </button>
+          </div>
+        </header>
 
-        <section class="section" aria-labelledby="c-note-title">
-          <div class="section-head">
-            <h2 id="c-note-title" class="section-label">Заметка</h2>
+        <section class="note-compact" aria-labelledby="c-note-label">
+          <div class="note-compact__head">
+            <h2 id="c-note-label" class="section-label">Заметка</h2>
             <button type="button" class="text-btn" @click="openNote">
               <Pencil :size="14" :stroke-width="2" aria-hidden="true" />
               {{ parcel.note ? "Изменить" : "Добавить" }}
             </button>
           </div>
-          <div class="group">
-            <div class="note-row">
-              <p v-if="parcel.note" class="note-text">{{ parcel.note }}</p>
-              <p v-else class="note-empty">Без заметки</p>
-            </div>
+          <button
+            v-if="parcel.note"
+            type="button"
+            class="note-compact__body"
+            @click="openNote"
+          >
+            {{ parcel.note }}
+          </button>
+          <span v-else class="note-compact__empty">Без заметки</span>
+        </section>
+
+        <ParcelAttachments :id="id" compact />
+
+        <section
+          v-if="next.action === 'waybill'"
+          class="compact-section"
+          aria-labelledby="c-waybill-label"
+        >
+          <div class="pay-section-head">
+            <h2 id="c-waybill-label" class="section-label">Отправка</h2>
+          </div>
+          <div class="hero-card">
+            <WaybillForm :id="id" />
           </div>
         </section>
 
-        <ParcelAttachments :id="id" />
+        <div class="view-tabs" role="tablist" aria-label="Разделы посылки">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="tab === 'pay'"
+            :class="{ active: tab === 'pay' }"
+            @click="tab = 'pay'"
+          >
+            Оплаты
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="tab === 'calc'"
+            :class="{ active: tab === 'calc' }"
+            @click="tab = 'calc'"
+          >
+            Расчёт
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="tab === 'history'"
+            :class="{ active: tab === 'history' }"
+            @click="tab = 'history'"
+          >
+            История
+          </button>
+        </div>
 
-        <section v-if="next.action === 'waybill'" class="section" aria-labelledby="c-waybill-title">
-          <h2 id="c-waybill-title" class="section-label">Отправка</h2>
-          <WaybillForm :id="id" />
-        </section>
-
-        <section class="section" aria-labelledby="c-summary-title">
-          <div class="section-head">
-            <h2 id="c-summary-title" class="section-label">Расчёт</h2>
-            <button v-if="canEditCosts" type="button" class="text-btn" @click="costsOpen = true">
-              Доставка и вес
-            </button>
-          </div>
-          <div class="group">
-            <div class="c-stats">
-              <div class="c-stat">
-                <span class="c-stat__label">Товары</span>
-                <span class="c-stat__value">{{ money(itemsTotal) }}</span>
-              </div>
-              <div class="c-stat">
-                <span class="c-stat__label">Доставка</span>
-                <span class="c-stat__value">
-                  {{ parcel.shippingCostBYN != null ? money(parcel.shippingCostBYN) : "—" }}
-                </span>
-              </div>
-              <div class="c-stat">
-                <span class="c-stat__label">Долг</span>
-                <span class="c-stat__value" :class="{ 'c-stat__value--accent': debt > 0, ok: debt === 0 }">
-                  {{
-                    debt > 0
-                      ? money(debt)
-                      : parcel.shippingCostBYN != null
-                        ? "Оплачено"
-                        : "Нет долга"
-                  }}
-                </span>
-              </div>
-            </div>
-            <div class="summary-facts c-rates">
-              <div class="summary-fact">
-                <span class="summary-fact__label">Вес по накладной</span>
-                <span class="summary-fact__value">{{ weightText(parcel.weightG) }}</span>
-              </div>
-              <div class="summary-fact">
-                <span class="summary-fact__label">За кг по накладной</span>
-                <span class="summary-fact__value">{{ rateText(invoiceRate) }}</span>
-              </div>
-              <div class="summary-fact">
-                <span class="summary-fact__label">Вес товаров (дома)</span>
-                <span class="summary-fact__value">{{ weightText(homeWeightG) }}</span>
-              </div>
-              <div class="summary-fact">
-                <span class="summary-fact__label">За кг по товарам</span>
-                <span class="summary-fact__value">{{ rateText(cleanRate) }}</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section class="section" aria-labelledby="c-pay-title">
-          <h2 id="c-pay-title" class="section-label">Оплаты</h2>
-
-          <div v-for="customer in customers" :key="customer.id" class="group c-customer">
-            <div class="customer-head">
-              <span class="avatar" aria-hidden="true">{{ customer.name.slice(0, 1) }}</span>
-              <div class="customer-head__body">
-                <div class="customer-head__name">{{ customer.name }}</div>
-                <div class="customer-head__meta">
-                  {{ itemsWord(customerUnits(customer.id)) }} ·
-                  {{ money(customerAmount(customer.id)) }}
+        <div v-if="tab === 'pay'" class="compact-tabs-body" role="tabpanel" aria-label="Оплаты">
+          <div class="pay-groups">
+            <div v-for="customer in customers" :key="customer.id" class="pay-card">
+              <div class="customer-row c-customer-row">
+                <span class="avatar" aria-hidden="true">{{ initial(customer) }}</span>
+                <div class="customer-row__body">
+                  <div class="customer-row__name">{{ customer.name }}</div>
                 </div>
+                <span v-if="customer.autoPaid" class="meta-tag muted">Автооплата</span>
+                <span v-else-if="customerDebt(customer.id) > 0" class="meta-tag accent">
+                  Долг {{ money(customerDebt(customer.id)) }}
+                </span>
+                <span v-else class="meta-tag ok">Оплачено</span>
               </div>
-              <span v-if="customer.autoPaid" class="meta-tag muted">Автооплата</span>
-              <span v-else-if="customerDebt(customer.id) > 0" class="meta-tag accent">
-                Долг {{ money(customerDebt(customer.id)) }}
-              </span>
-              <span v-else class="meta-tag ok">Оплачено</span>
-            </div>
 
-            <template v-if="!customer.autoPaid">
-              <label class="check-row" :class="{ 'is-paid': goodsFor(customer.id).allPaid }">
-                <input
-                  type="checkbox"
-                  class="check-box"
-                  :indeterminate="goodsFor(customer.id).partial"
-                  :checked="goodsFor(customer.id).allPaid"
-                  :aria-label="`Товары оплачены: ${customer.name}`"
-                  @change="toggle(customer.id, 'items')"
-                />
-                <span class="check-body">
-                  <span class="check-title">Товары оплачены</span>
-                  <span class="check-note" :class="{ ok: goodsFor(customer.id).allPaid }">
-                    {{
-                      goodsFor(customer.id).allPaid
-                        ? "Оплачено"
-                        : goodsFor(customer.id).partial
-                          ? `Оплачено ${goodsFor(customer.id).paidCount} из ${goodsFor(customer.id).itemCount}`
-                          : "Ожидает оплаты"
-                    }}
-                  </span>
-                </span>
-                <span class="check-amount">{{ money(customerAmount(customer.id)) }}</span>
-              </label>
-              <label
-                class="check-row"
-                :class="{
-                  'is-paid': payFor(customer.id).shippingPaid && shareFor(customer.id) != null,
-                  locked: shareFor(customer.id) == null,
-                }"
+              <button
+                type="button"
+                class="goods-toggle"
+                :aria-expanded="expanded[customer.id] ? 'true' : 'false'"
+                @click="toggleGoods(customer.id)"
               >
-                <input
-                  type="checkbox"
-                  class="check-box"
-                  :checked="payFor(customer.id).shippingPaid && shareFor(customer.id) != null"
-                  :disabled="shareFor(customer.id) == null"
-                  :aria-label="`Доставка оплачена: ${customer.name}`"
-                  @change="toggle(customer.id, 'shipping')"
+                <span class="goods-toggle__title">Товары</span>
+                <span class="goods-toggle__action">
+                  {{ expanded[customer.id] ? "свернуть" : "развернуть" }}
+                  <ChevronDown
+                    :size="16"
+                    :stroke-width="2"
+                    class="goods-toggle__chevron"
+                    :class="{ open: expanded[customer.id] }"
+                    aria-hidden="true"
+                  />
+                </span>
+              </button>
+
+              <div v-if="expanded[customer.id]" class="c-goods-list">
+                <ParcelPaymentItem
+                  v-for="item in customerItems(customer.id)"
+                  :key="item.id"
+                  :item="item"
+                  :parcel-id="id"
+                  :disabled="customer.autoPaid"
+                  @toggle="toggleItem"
                 />
-                <span class="check-body">
-                  <span class="check-title">Доставка оплачена</span>
-                  <span
-                    class="check-note"
-                    :class="{ ok: shareFor(customer.id) != null && payFor(customer.id).shippingPaid }"
-                  >
-                    {{
-                      shareFor(customer.id) == null
-                        ? shippingPendingText()
-                        : payFor(customer.id).shippingPaid
-                          ? "Оплачено"
-                          : "Ожидает оплаты"
-                    }}
-                  </span>
-                </span>
-                <span class="check-amount">
-                  {{ shareFor(customer.id) == null ? "—" : money(shareFor(customer.id) ?? 0) }}
-                </span>
-              </label>
-            </template>
-            <div v-else class="auto-note">
-              <Info :size="16" :stroke-width="2" aria-hidden="true" />
-              <span>Автооплата: покупки заказчика не образуют долг.</span>
-            </div>
+              </div>
 
-            <button
-              type="button"
-              class="c-fold"
-              :aria-expanded="expandedItems[customer.id] ? 'true' : 'false'"
-              @click="toggleItems(customer.id)"
-            >
-              <ChevronRight
-                :size="16"
-                :stroke-width="2"
-                class="c-fold__chevron"
-                :class="{ open: expandedItems[customer.id] }"
-                aria-hidden="true"
-              />
-              {{ itemsWord(customerUnits(customer.id)) }} · {{ money(customerAmount(customer.id)) }}
-              <span class="c-fold__tail">
-                {{ expandedItems[customer.id] ? "Скрыть товары" : "Показать товары" }}
-              </span>
-            </button>
-
-            <div v-if="expandedItems[customer.id]" class="c-items">
-              <div
-                v-for="item in customerItems(customer.id)"
-                :key="item.id"
-                class="item-row paid-item"
-                :class="{ 'is-paid': itemPaid(item) }"
-              >
-                <label class="item-check" :class="{ locked: customer.autoPaid }">
+              <template v-if="!customer.autoPaid">
+                <label
+                  class="pay-check-row"
+                  :class="{ 'is-paid': goodsFor(customer.id).allPaid }"
+                >
                   <input
                     type="checkbox"
                     class="check-box"
-                    :checked="itemPaid(item)"
-                    :disabled="customer.autoPaid"
-                    :aria-label="`${itemPaid(item) ? 'Оплачено' : 'Отметить оплату'}: ${item.name}`"
-                    @change="toggleItem(item.id)"
+                    :indeterminate="goodsFor(customer.id).partial"
+                    :checked="goodsFor(customer.id).allPaid"
+                    :aria-label="`Товары оплачены: ${customer.name}`"
+                    @change="toggle(customer.id, 'items')"
                   />
-                </label>
-                <div class="paid-item__body">
-                  <div class="item-top">
-                    <span class="item-name">{{ item.name }}</span>
-                    <span class="item-amount">{{ itemTotalText(item) }}</span>
-                  </div>
-                  <div class="item-meta">
-                    {{ item.quantity }} шт × {{ cny(item.priceCNY) }} · заказ {{ cny(orderCny(item)) }}
-                    <template v-if="itemWeightsLabel(item)"> · {{ itemWeightsLabel(item) }}</template>
-                  </div>
-                  <div v-if="itemBreakdownText(item)" class="item-delivery">
-                    {{ itemBreakdownText(item) }}
-                  </div>
-                  <div v-if="itemTracks(item).length" class="track-chips">
-                    <span v-for="track in itemTracks(item)" :key="track" class="track-chip">
-                      {{ track }}
+                  <span class="pay-check-row__text">
+                    <span>
+                      <b>Товары оплачены</b>
+                      <template v-if="goodsNote(customer)"> · {{ goodsNote(customer) }}</template>
                     </span>
-                  </div>
-                  <div v-else class="track-chips">
-                    <span class="track-chip warn">Треки не заполнены</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+                  </span>
+                  <span class="pay-check-row__amount">{{ money(customerAmount(customer.id)) }}</span>
+                </label>
 
-        <section class="section" aria-labelledby="c-more-title">
-          <h2 id="c-more-title" class="section-label">История</h2>
-          <div class="group">
-            <button
-              type="button"
-              class="c-fold c-fold--top"
-              :aria-expanded="showHistory ? 'true' : 'false'"
-              @click="showHistory = !showHistory"
-            >
-              <ChevronRight
-                :size="16"
-                :stroke-width="2"
-                class="c-fold__chevron"
-                :class="{ open: showHistory }"
-                aria-hidden="true"
-              />
-              Этапы посылки
-              <span class="c-fold__tail">{{ showHistory ? "Скрыть" : "Показать" }}</span>
-            </button>
-            <div v-if="showHistory" class="c-history">
-              <div
-                v-for="step in timeline"
-                :key="step.label"
-                class="timeline-row"
-                :class="{ done: step.done }"
-              >
-                <span class="timeline-dot" aria-hidden="true">
-                  <Check v-if="step.done" :size="12" :stroke-width="3" />
-                </span>
-                <span class="timeline-label">{{ step.label }}</span>
-                <span class="timeline-date">{{ step.date ? dateLong(step.date) : "—" }}</span>
+                <label
+                  class="pay-check-row"
+                  :class="{
+                    'is-paid': payFor(customer.id).shippingPaid && shareFor(customer.id) != null,
+                    locked: shareFor(customer.id) == null,
+                  }"
+                >
+                  <input
+                    type="checkbox"
+                    class="check-box"
+                    :checked="payFor(customer.id).shippingPaid && shareFor(customer.id) != null"
+                    :disabled="shareFor(customer.id) == null"
+                    :aria-label="`Доставка оплачена: ${customer.name}`"
+                    @change="toggle(customer.id, 'shipping')"
+                  />
+                  <span class="pay-check-row__text">
+                    <span><b>Доставка оплачена</b></span>
+                  </span>
+                  <span class="pay-check-row__amount">
+                    {{ shareFor(customer.id) == null ? "—" : money(shareFor(customer.id) ?? 0) }}
+                  </span>
+                </label>
+              </template>
+              <div v-else class="auto-note">
+                <Info :size="16" :stroke-width="2" aria-hidden="true" />
+                <span>Автооплата: товары и доставка оплачиваются автоматически.</span>
               </div>
             </div>
           </div>
-        </section>
+        </div>
+
+        <div v-else-if="tab === 'calc'" class="compact-tabs-body" role="tabpanel" aria-label="Расчёт">
+          <div class="pay-card">
+            <ParcelCalcFacts :id="id" :editable="canEditCosts" @edit="costsOpen = true" />
+          </div>
+        </div>
+
+        <div v-else class="compact-tabs-body" role="tabpanel" aria-label="История">
+          <div class="pay-card c-history-list">
+            <div
+              v-for="step in timeline"
+              :key="step.label"
+              class="timeline-row"
+              :class="{ done: step.done }"
+            >
+              <span class="timeline-dot" aria-hidden="true">
+                <Check v-if="step.done" :size="12" :stroke-width="3" />
+              </span>
+              <span class="timeline-label">{{ step.label }}</span>
+              <span class="timeline-date">{{ step.date ? dateLong(step.date) : "—" }}</span>
+            </div>
+          </div>
+        </div>
+
+
       </div>
     </div>
 
@@ -399,11 +340,10 @@ function toggleItems(customerId: number): void {
       context="detail"
       @close="actionsOpen = false"
       @edit-note="openNote"
-      @reassign="reassignOpen = true"
       @deleted="onDeleted"
     />
-    <ReassignSheet :open="reassignOpen" :parcel-id="id" @close="reassignOpen = false" />
     <ShippingEditSheet :open="costsOpen" :id="id" @close="costsOpen = false" />
+
     <AppSheet :open="noteOpen" :labelledby="noteTitleId" @close="noteOpen = false">
       <h1 :id="noteTitleId" class="sheet-title">Заметка к посылке</h1>
       <p class="sheet-desc">Видна только вам. Можно отменить сразу после сохранения.</p>
@@ -429,133 +369,49 @@ function toggleItems(customerId: number): void {
 </template>
 
 <style scoped>
-.c-detail {
-  padding-top: var(--sp-4);
+.c-history-list {
+  padding: 0 var(--sp-4);
 }
-.work-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  padding: var(--sp-4);
-  border-radius: 16px;
-  background: var(--surface);
+.c-customer-row {
+  min-height: 56px;
 }
-.work-title {
-  font-size: 28px;
-  line-height: 1.12;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.work-lead {
-  font-size: 15px;
-  line-height: 1.4;
-  color: var(--text-2);
-  margin-bottom: var(--sp-2);
-}
-.work-caption {
-  font-size: 13px;
-  color: var(--text-2);
-  text-align: center;
-}
-.work-done-note {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--ok);
-}
-.c-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.c-stat {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  padding: var(--sp-3);
-  min-width: 0;
-}
-.c-stat + .c-stat {
-  border-left: 1px solid var(--sep);
-}
-.c-stat__label {
-  font-size: 13px;
-  color: var(--text-2);
-}
-.c-stat__value {
-  font-size: 15px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.c-stat__value--accent {
-  color: var(--tint-strong);
-}
-.c-stat__value.ok {
-  color: var(--ok);
-}
-.c-rates {
-  border-top: 1px solid var(--sep);
-}
-.c-customer + .c-customer {
-  margin-top: var(--sp-3);
-}
-.c-fold {
+.goods-toggle {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
   width: 100%;
-  min-height: 44px;
-  padding: 0 var(--sp-4);
+  min-height: 48px;
+  padding: var(--sp-2) var(--sp-4);
   border: 0;
   border-top: 1px solid var(--sep);
   background: transparent;
-  color: var(--text-2);
-  font-size: 13px;
-  font-weight: 600;
+  color: var(--text);
   text-align: left;
 }
-.c-fold--top {
-  border-top: 0;
-  font-size: 15px;
-  color: var(--text);
-}
-.c-fold:active {
+.goods-toggle:active {
   background: var(--fill);
 }
-.c-fold__chevron {
-  transition: transform 180ms ease;
+.goods-toggle__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.goods-toggle__action {
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text-2);
 }
-.c-tracks-edit {
-  margin-top: var(--sp-3);
-  align-self: center;
+.goods-toggle__chevron {
+  transition: transform 150ms ease;
 }
-.c-fold__chevron.open {
-  transform: rotate(90deg);
+.goods-toggle__chevron.open {
+  transform: rotate(180deg);
 }
-.c-fold__tail {
-  margin-left: auto;
-  font-weight: 500;
-  color: var(--text-3);
-  white-space: nowrap;
-}
-.c-items {
-  border-top: 1px solid var(--sep);
-}
-.c-history {
-  border-top: 1px solid var(--sep);
-  padding: 0 var(--sp-4);
-}
-.c-history .timeline-row {
-  padding-inline: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .c-fold__chevron {
-    transition: none;
-  }
+.c-goods-list .pay-item:first-child {
+  border-top: 0;
 }
 </style>

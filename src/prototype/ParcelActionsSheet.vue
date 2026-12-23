@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from "vue";
-import { ArrowLeftRight, ChevronRight, Copy, Pencil, Trash2, Undo2 } from "@lucide/vue";
+import { ChevronRight, Copy, Pencil, Trash2, Undo2 } from "@lucide/vue";
 import AppSheet from "./AppSheet.vue";
 import {
   cancelShipmentRequest,
@@ -23,7 +23,6 @@ const emit = defineEmits<{
   (e: "close"): void;
   (e: "open-parcel"): void;
   (e: "edit-note"): void;
-  (e: "reassign"): void;
   (e: "deleted"): void;
 }>();
 
@@ -63,11 +62,6 @@ function openParcel(): void {
 function editNote(): void {
   emit("close");
   emit("edit-note");
-}
-
-function openReassign(): void {
-  emit("close");
-  emit("reassign");
 }
 
 function cancelRequest(): void {
@@ -128,15 +122,6 @@ function confirmDelete(): void {
         >
           <Pencil :size="20" :stroke-width="2" aria-hidden="true" />
           Изменить заметку
-        </button>
-        <button
-          v-if="context === 'detail'"
-          type="button"
-          class="menu-row"
-          @click="openReassign"
-        >
-          <ArrowLeftRight :size="20" :stroke-width="2" aria-hidden="true" />
-          Передать товары…
         </button>
         <button
           v-if="context === 'detail' && parcel?.status === 'requested'"

@@ -14,6 +14,7 @@ import {
   filterParcels,
   markReceived,
   openAdd,
+  parcelDebt,
   parcelListHint,
   parcelNextStep,
   push,
@@ -27,8 +28,16 @@ const view = ref<View>("queue");
 const actionsOpen = ref(false);
 const actionsParcelId = ref<number | null>(null);
 
+function hasDebt(parcel: Parcel): boolean {
+  return parcel.status === "done" && parcelDebt(parcel.id) > 0;
+}
+
+function isQueueParcel(parcel: Parcel): boolean {
+  return parcelNextStep(parcel.id).action !== "none" || hasDebt(parcel);
+}
+
 const activeParcels = computed(() =>
-  filterParcels("all", "").filter((parcel) => parcelNextStep(parcel.id).action !== "none"),
+  filterParcels("all", "").filter((parcel) => isQueueParcel(parcel)),
 );
 
 const counts = computed<Record<View, number>>(() => {
@@ -47,9 +56,7 @@ const counts = computed<Record<View, number>>(() => {
 
 const visibleParcels = computed<Parcel[]>(() => {
   if (view.value === "queue") {
-    return filterParcels("all", query.value).filter(
-      (parcel) => parcelNextStep(parcel.id).action !== "none",
-    );
+    return filterParcels("all", query.value).filter((parcel) => isQueueParcel(parcel));
   }
   return filterParcels(view.value, query.value);
 });
@@ -75,6 +82,7 @@ function resetFilters(): void {
 }
 
 function actionLabel(parcel: Parcel): string {
+  if (hasDebt(parcel)) return "К оплате";
   switch (parcelNextStep(parcel.id).action) {
     case "tracks":
       return "Заполнить треки";
@@ -93,7 +101,8 @@ function actionLabel(parcel: Parcel): string {
 
 function runNext(parcel: Parcel): void {
   const action = parcelNextStep(parcel.id).action;
-  if (action === "tracks") push({ kind: "tracks", id: parcel.id });
+  if (action === "none" && hasDebt(parcel)) push({ kind: "parcel", id: parcel.id });
+  else if (action === "tracks") push({ kind: "tracks", id: parcel.id });
   else if (action === "process") push({ kind: "process", id: parcel.id });
   else if (action === "waybill") push({ kind: "parcel", id: parcel.id });
   else if (action === "ship") requestShipment(parcel.id);

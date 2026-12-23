@@ -9,7 +9,7 @@ import {
   type PhotoKind,
 } from "./store";
 
-const props = defineProps<{ id: number }>();
+const props = withDefaults(defineProps<{ id: number; compact?: boolean }>(), { compact: false });
 
 const parcel = computed(() => parcelById(props.id));
 const sheetTitleId = useId();
@@ -79,7 +79,87 @@ function removeActive(): void {
 </script>
 
 <template>
-  <section class="section attach-section" aria-labelledby="attach-label">
+  <section v-if="props.compact" class="attach-compact" aria-labelledby="attach-label">
+    <h2 id="attach-label" class="section-label">Документы</h2>
+    <div class="attach-compact__strip">
+      <button
+        v-if="parcel?.orderPhoto"
+        type="button"
+        class="compact-tile"
+        aria-label="Фото заказа — открыть действия"
+        @click="openFilled('order')"
+      >
+        <span class="compact-thumb"><img :src="parcel.orderPhoto" alt="Фото заказа" /></span>
+        <span>Фото заказа</span>
+      </button>
+      <button
+        v-else
+        type="button"
+        class="compact-tile"
+        aria-label="Добавить фото заказа"
+        @click="pick('order')"
+      >
+        <span class="compact-thumb"><Plus :size="18" :stroke-width="2" aria-hidden="true" /></span>
+        <span>Фото заказа</span>
+      </button>
+
+      <button
+        v-if="parcel?.waybillPhoto"
+        type="button"
+        class="compact-tile"
+        aria-label="Накладная — открыть действия"
+        @click="openFilled('waybill')"
+      >
+        <span class="compact-thumb"><img :src="parcel.waybillPhoto" alt="Накладная" /></span>
+        <span>Накладная</span>
+      </button>
+      <button
+        v-else
+        type="button"
+        class="compact-tile"
+        aria-label="Добавить фото накладной"
+        @click="pick('waybill')"
+      >
+        <span class="compact-thumb"><Plus :size="18" :stroke-width="2" aria-hidden="true" /></span>
+        <span>Накладная</span>
+      </button>
+
+      <button
+        v-for="(photo, index) in parcel?.inventoryPhotos ?? []"
+        :key="`${index}-${photo}`"
+        type="button"
+        class="compact-tile"
+        :aria-label="`Опись, лист ${index + 1} — открыть действия`"
+        @click="openFilled('inventory', index)"
+      >
+        <span class="compact-thumb">
+          <img :src="photo" :alt="`Опись, лист ${index + 1}`" />
+        </span>
+        <span>Опись {{ index + 1 }}</span>
+      </button>
+      <button
+        type="button"
+        class="compact-tile"
+        aria-label="Добавить лист описи"
+        @click="pick('inventory')"
+      >
+        <span class="compact-thumb"><Plus :size="18" :stroke-width="2" aria-hidden="true" /></span>
+        <span>{{ parcel?.inventoryPhotos?.length ? "Ещё лист" : "Опись" }}</span>
+      </button>
+    </div>
+
+    <input
+      ref="fileInput"
+      type="file"
+      accept="image/*"
+      class="sr-only"
+      tabindex="-1"
+      aria-hidden="true"
+      @change="onFile"
+    />
+  </section>
+
+  <section v-else class="section attach-section" aria-labelledby="attach-label">
     <div class="section-head">
       <h2 id="attach-label" class="section-label">Документы</h2>
     </div>
@@ -185,6 +265,55 @@ function removeActive(): void {
 </template>
 
 <style scoped>
+.attach-compact {
+  margin-top: var(--sp-4);
+}
+.attach-compact__strip {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.attach-compact__strip::-webkit-scrollbar {
+  display: none;
+}
+.compact-tile {
+  flex: none;
+  width: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.compact-tile:active {
+  opacity: 0.78;
+}
+.compact-thumb {
+  width: 78px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text-3);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.compact-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 .attach-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
