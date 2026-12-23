@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch 
 import { RouterLink, useRoute } from "vue-router";
 import { t } from "@/core/utils";
 import ScreenNavBar from "@/app/ScreenNavBar.vue";
-import { TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
+import { ITEM_FORMS, TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
 import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import { processFlowScanner, processFlowStore } from "../ProcessFlow";
@@ -24,7 +24,9 @@ const lastCode = ref("");
 const flashKind = ref<"found" | "unknown" | null>(null);
 const flashSeq = ref(0);
 const ticketDraft = ref("");
+const shareDrafts = ref<Record<string, string>>({});
 const weightError = ref("");
+const missingOpen = ref(false);
 const videoEl = useTemplateRef<HTMLVideoElement>("videoEl");
 const flowErrorEl = useTemplateRef<HTMLElement>("flowErrorEl");
 const weightInputEl = useTemplateRef<HTMLInputElement>("weightInputEl");
@@ -104,10 +106,8 @@ const {
   back,
   scan,
   weight,
+  weightShares,
   setLost,
-  choose,
-  ticket,
-  nextSibling,
   toggleCamera,
   toggleTorch,
   retry,
@@ -152,7 +152,9 @@ const saveLabel = computed(() =>
 
 const manualHint = computed(() => {
   if (error.value) return "Введите номер с этикетки или выберите товар из списка.";
-  if (hint.value === "Сканируйте трек-номер") return "Выберите трек из списка или введите номер.";
+  if (hint.value === "Сканируйте трек-номер") {
+    return "Наведите камеру на этикетку. Если камера недоступна — введите трек вручную.";
+  }
   return hint.value;
 });
 
@@ -160,12 +162,6 @@ const cameraHint = computed(() => {
   if (cameraOn.value) return hint.value;
   if (error.value) return hint.value;
   return cameraWanted.value ? "Включаем камеру…" : "Камера выключена";
-});
-
-const activeMatchedUnits = computed(() => {
-  const active = screen.value.activeUnit;
-  if (!active) return 0;
-  return state.value.units.filter((unit) => unit.norm === active.norm).length;
 });
 
 watch([() => state.value.step, cameraOn], ([step, cameraActive], previous) => {
@@ -183,10 +179,15 @@ watch([() => state.value.step, cameraOn], ([step, cameraActive], previous) => {
 });
 
 watch(
-  () => screen.value.activeUnit?.key,
+  () => state.value.activeNorm,
   () => {
     ticketDraft.value =
       screen.value.currentWeight != null ? String(screen.value.currentWeight) : "";
+    const drafts: Record<string, string> = {};
+    for (const entry of screen.value.activeItems) {
+      drafts[entry.key] = entry.weight != null ? String(entry.weight) : "";
+    }
+    shareDrafts.value = drafts;
     weightError.value = "";
   },
 );
@@ -197,13 +198,53 @@ function onWeightInput(event: Event): void {
   if (input.value !== digits) input.value = digits;
   ticketDraft.value = digits;
   weightError.value = "";
+  if (screen.value.splitCount <= 1) return;
+  const entries = screen.value.activeItems;
+  const next: Record<string, string> = { ...shareDrafts.value };
+  if (digits === "") {
+    for (const entry of entries) next[entry.key] = "";
+  } else {
+    const grams = Number(digits);
+    const even = Math.floor(grams / entries.length);
+    const remainder = grams - even * entries.length;
+    entries.forEach((entry, index) => {
+      next[entry.key] = String(even + (index === 0 ? remainder : 0));
+    });
+  }
+  shareDrafts.value = next;
+}
+
+function onShareInput(key: string, event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const digits = input.value.replace(/\D/gu, "");
+  if (input.value !== digits) input.value = digits;
+  const next: Record<string, string> = { ...shareDrafts.value, [key]: digits };
+  shareDrafts.value = next;
+  weightError.value = "";
+  const entries = screen.value.activeItems;
+  const any = entries.some((entry) => (next[entry.key] ?? "") !== "");
+  const total = entries.reduce((sum, entry) => sum + Number(next[entry.key] || 0), 0);
+  ticketDraft.value = any ? String(total) : "";
 }
 
 async function save(grams: number): Promise<void> {
-  const activeKey = state.value.activeKey;
-  if (!activeKey) return;
+  const activeNorm = state.value.activeNorm;
+  if (!activeNorm) return;
   weightError.value = "";
-  await weight(activeKey, grams);
+  if (screen.value.splitCount > 1) {
+    const shares: { key: string; grams: number }[] = [];
+    for (const entry of screen.value.activeItems) {
+      const draft = weightDraft(shareDrafts.value[entry.key] ?? "");
+      if (!draft.ok) {
+        weightError.value = "Укажите вес у каждого товара — целое число от 0 граммов.";
+        return;
+      }
+      shares.push({ key: entry.key, grams: draft.value });
+    }
+    await weightShares(activeNorm, shares);
+    return;
+  }
+  await weight(activeNorm, grams);
 }
 
 async function saveWeight(): Promise<void> {
@@ -217,7 +258,17 @@ async function saveWeight(): Promise<void> {
 }
 
 function skip(): void {
-  void save(0);
+  const activeNorm = state.value.activeNorm;
+  if (!activeNorm) return;
+  weightError.value = "";
+  if (screen.value.splitCount > 1) {
+    void weightShares(
+      activeNorm,
+      screen.value.activeItems.map((entry) => ({ key: entry.key, grams: 0 })),
+    );
+    return;
+  }
+  void weight(activeNorm, 0);
 }
 
 function onTrackPick(option: { track: string }): void {
@@ -228,10 +279,8 @@ function onTrackSubmit(query: string): void {
   scan(query);
 }
 
-function onLostChange(event: Event): void {
-  const item = screen.value.activeItem;
-  if (!item) return;
-  void setLost(item.id, (event.target as HTMLInputElement).checked);
+function onLostChange(norm: string, event: Event): void {
+  void setLost(norm, (event.target as HTMLInputElement).checked);
 }
 
 function backToSearch(): void {
@@ -280,9 +329,9 @@ function reload(): void {
         class="process-progress"
         role="progressbar"
         aria-label="Обработано треков"
-        :aria-valuenow="facts.units - facts.remaining"
+        :aria-valuenow="facts.processed"
         :aria-valuemin="0"
-        :aria-valuemax="facts.units"
+        :aria-valuemax="facts.tracks"
       >
         <span :style="{ width: screen.progressWidth }"></span>
       </div>
@@ -369,40 +418,45 @@ function reload(): void {
       </section>
 
       <template v-else>
-        <section
-          v-if="state.step === 'ticket' && screen.activeUnit && screen.activeItem"
-          class="section process-ticket"
-        >
+        <section v-if="state.step === 'ticket' && screen.activeNorm" class="section process-ticket">
           <div class="process-ticket__head">
-            <span class="process-pill">
-              Трек {{ screen.activeUnit.idx + 1 }} из {{ screen.itemUnitCount }}
-            </span>
-            <span class="process-customer">{{ screen.activeCustomer }}</span>
-          </div>
-          <h2>{{ screen.activeItem.name }}</h2>
-          <div class="process-code">{{ screen.activeUnit.track }}</div>
-          <p v-if="activeMatchedUnits > 1" class="process-split">
-            Вес разделится на {{ activeMatchedUnits }} трека с этим номером.
-          </p>
-
-          <div
-            v-if="screen.siblings.length > 1"
-            class="process-siblings"
-            role="group"
-            aria-label="Треки этого товара"
-          >
-            <button
-              v-for="sibling in screen.siblings"
-              :key="sibling.key"
-              type="button"
-              class="process-chip"
-              :class="sibling.cls"
-              :aria-current="sibling.key === state.activeKey ? 'true' : undefined"
-              @click="ticket(sibling.key)"
-            >
-              <span v-html="sibling.label"></span>
+            <span class="process-caption">Найден трек</span>
+            <button type="button" class="text-btn process-cancel" @click="backToSearch()">
+              Другой трек
             </button>
           </div>
+          <div class="process-code">{{ screen.activeTrack }}</div>
+
+          <ul class="process-items" aria-label="Товары этого трека">
+            <li v-for="entry in screen.activeItems" :key="entry.id" class="process-item">
+              <div class="process-item__body">
+                <b class="process-item__name">{{ entry.name }}</b>
+                <span class="process-item__meta">
+                  {{ entry.customer
+                  }}<template v-if="entry.quantity > 1"> · {{ entry.quantity }} шт</template>
+                </span>
+              </div>
+              <label v-if="screen.splitCount > 1" class="process-share">
+                <span class="sr-only">Вес для «{{ entry.name }}», г</span>
+                <input
+                  class="process-share__input"
+                  type="text"
+                  inputmode="numeric"
+                  pattern="[0-9]*"
+                  enterkeyhint="done"
+                  autocomplete="off"
+                  placeholder="0"
+                  :value="shareDrafts[entry.key] ?? ''"
+                  @input="onShareInput(entry.key, $event)"
+                />
+                <span class="process-share__unit" aria-hidden="true">г</span>
+              </label>
+            </li>
+          </ul>
+
+          <p v-if="screen.splitCount > 1" class="process-split">
+            Вес разделится на {{ t(ITEM_FORMS, screen.splitCount) }} — доли можно поправить.
+          </p>
 
           <form id="processWeightForm" class="process-weight" @submit.prevent="saveWeight()">
             <label for="processWeight">Вес этого трека, г</label>
@@ -424,52 +478,16 @@ function reload(): void {
           </form>
 
           <div class="process-actions">
-            <label class="process-lost">
-              <input type="checkbox" :checked="screen.activeLost" @change="onLostChange" />
-              <span>Потерян</span>
-            </label>
             <button type="button" class="btn-secondary process-skip" @click="skip()">
               Пропустить (0 г)
             </button>
           </div>
 
           <div class="process-footer">
-            <button
-              v-if="screen.hasSibling"
-              id="processNextSibling"
-              type="button"
-              class="btn-secondary process-next"
-              @click="nextSibling()"
-            >
-              Следующий трек <AppIcon name="arrowRight" />
-            </button>
             <button type="submit" form="processWeightForm" class="btn-primary process-save">
               <AppIcon name="check" /> {{ saveLabel }}
             </button>
           </div>
-        </section>
-
-        <section v-else-if="state.step === 'choose'" class="section process-step">
-          <h2>Трек у нескольких товаров</h2>
-          <p>
-            Выберите товар для трека
-            <b class="process-code process-code--inline">{{ state.code }}</b>.
-          </p>
-          <div class="process-choices">
-            <button
-              v-for="choice in screen.choices"
-              :key="choice.key"
-              type="button"
-              class="process-choice"
-              @click="choose(choice.key)"
-            >
-              <b>{{ choice.name }}</b>
-              <span>{{ choice.detail }}</span>
-            </button>
-          </div>
-          <button type="button" class="text-btn" @click="backToSearch()">
-            <AppIcon name="chevronLeft" /> Другой трек
-          </button>
         </section>
 
         <section v-else-if="state.step === 'unknown'" class="section process-step">
@@ -491,6 +509,41 @@ function reload(): void {
             @submit="onTrackSubmit"
           />
           <p class="process-hint">{{ manualHint }}</p>
+        </section>
+
+        <section v-if="state.step === 'scanning'" class="process-missing">
+          <button
+            type="button"
+            class="text-btn process-missing__toggle"
+            :aria-expanded="missingOpen"
+            aria-controls="processMissingList"
+            @click="missingOpen = !missingOpen"
+          >
+            {{ missingOpen ? "Скрыть потерянные треки" : "Трека нет в посылке?" }}
+          </button>
+          <div v-if="missingOpen" id="processMissingList" class="process-missing__body">
+            <p class="process-hint">
+              Отметьте треки, которых нет в посылке. Отсканированный трек уже нельзя отметить
+              потерянным.
+            </p>
+            <ul v-if="screen.lostTracks.length" class="process-items">
+              <li v-for="entry in screen.lostTracks" :key="entry.norm" class="process-item">
+                <div class="process-item__body">
+                  <b class="process-item__name process-missing__track">{{ entry.track }}</b>
+                  <span class="process-item__meta"> {{ entry.title }} · {{ entry.detail }} </span>
+                </div>
+                <label class="process-lost">
+                  <input
+                    type="checkbox"
+                    :checked="entry.lost"
+                    @change="onLostChange(entry.norm, $event)"
+                  />
+                  <span>Потерян</span>
+                </label>
+              </li>
+            </ul>
+            <p v-else class="process-hint">Нет треков, доступных для отметки.</p>
+          </div>
         </section>
       </template>
     </template>
@@ -764,10 +817,6 @@ function reload(): void {
   letter-spacing: var(--tracking-tight);
   overflow-wrap: anywhere;
 }
-.process-code--inline {
-  margin: 0;
-  font-size: inherit;
-}
 .process-ticket__head {
   display: flex;
   align-items: center;
@@ -775,21 +824,16 @@ function reload(): void {
   gap: var(--space-2);
   margin-block-end: var(--space-1);
 }
-.process-pill {
-  padding: 3px var(--space-2);
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-pill);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
-  font-size: var(--text-xs);
-  font-weight: 650;
-}
-.process-customer {
+.process-caption {
   color: var(--color-muted);
   font-size: var(--text-xs);
   font-weight: 600;
 }
-.process-ticket h2,
+.process-cancel {
+  min-block-size: 44px;
+  padding-inline: var(--space-1);
+  font-size: var(--text-sm);
+}
 .process-step h2,
 .process-done h2 {
   margin: 0;
@@ -803,35 +847,94 @@ function reload(): void {
   color: var(--color-muted);
   font-size: var(--text-sm);
 }
-.process-split {
+.process-items {
+  display: flex;
+  flex-direction: column;
   margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.process-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+}
+.process-item + .process-item {
+  border-top: 1px solid var(--color-line);
+}
+.process-item__body {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.process-item__name {
+  font-size: var(--text-base);
+  font-weight: 650;
+  line-height: 1.3;
+}
+.process-item__meta {
   color: var(--color-muted);
   font-size: var(--text-xs);
 }
-.process-siblings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
-  margin-block-end: var(--space-3);
-}
-.process-chip {
+.process-share {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
   min-block-size: 44px;
-  padding: var(--space-1-5) var(--space-2-5);
+}
+.process-share__input {
+  inline-size: 76px;
+  block-size: 44px;
+  padding: 0 var(--space-2);
   border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--color-paper);
-  color: var(--color-ink-soft);
+  color: var(--color-ink);
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+}
+.process-share__unit {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
   font-weight: 600;
 }
-.process-chip.is-current {
-  border-color: var(--color-accent);
+.process-missing {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+.process-missing__toggle {
+  min-block-size: 44px;
+  padding-inline: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.process-missing__body {
+  padding-block-start: var(--space-1);
+}
+.process-missing__body .process-hint {
+  margin-top: 0;
+  margin-bottom: var(--space-2);
+}
+.process-missing__track {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  letter-spacing: -0.02em;
+}
+.process-split {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
   background: var(--color-accent-soft);
   color: var(--color-accent-strong);
-}
-.process-chip.is-done {
-  color: var(--color-positive);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.4;
 }
 .process-weight__input {
   block-size: 64px;
@@ -853,7 +956,6 @@ function reload(): void {
 .process-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
   margin-block-start: var(--space-3);
 }
@@ -873,8 +975,7 @@ function reload(): void {
   margin: 0;
   accent-color: var(--color-negative);
 }
-.process-skip,
-.process-next {
+.process-skip {
   min-block-size: 44px;
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
@@ -898,38 +999,9 @@ function reload(): void {
   border-radius: var(--radius-lg);
   font-size: var(--text-base);
 }
-.process-next {
-  flex: 0 0 auto;
-  display: inline-flex;
-}
 .process-save {
   flex: 1 1 auto;
   display: inline-flex;
-}
-.process-choices {
-  display: grid;
-  gap: var(--space-1-5);
-  margin-block-end: var(--space-2);
-}
-.process-choice {
-  display: flex;
-  min-block-size: 52px;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-paper);
-  color: var(--color-ink);
-  text-align: start;
-}
-.process-choice b {
-  font-size: var(--text-sm);
-}
-.process-choice span {
-  color: var(--color-muted);
-  font-size: var(--text-xs);
 }
 .process-done__action {
   display: inline-flex;

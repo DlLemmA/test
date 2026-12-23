@@ -37,6 +37,7 @@ function reasons(codes: { reason: string }[]): string {
 const LATE_UPDATE_KEYS = [
   "trackNumbers",
   "weightsG",
+  "lostTracks",
   "status",
   "tracksCompletedAt",
 ] as const satisfies ReadonlyArray<keyof ParcelItemUpdateInput>;

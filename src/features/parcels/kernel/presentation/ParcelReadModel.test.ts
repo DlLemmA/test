@@ -79,9 +79,9 @@ describe("parcelReadModel", () => {
     const model = parcelReadModel(parcel("received"), items);
 
     expect([...model.missingWeightItemIds]).toEqual([1]);
-    expect(model.finishHint).toBe("Взвесьте все треки или отметьте товар потерянным");
+    expect(model.finishHint).toBe("Взвесьте все треки или отметьте трек потерянным");
     expect(model.finishBlockMessage).toBe(
-      "Нельзя завершить: не взвешены «Кати». Взвесьте треки или отметьте товар потерянным.",
+      "Нельзя завершить: не взвешены «Кати». Взвесьте треки или отметьте трек потерянным.",
     );
     expect(model.nextStep).toBe("Ждёт распределения");
   });

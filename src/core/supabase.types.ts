@@ -37,6 +37,7 @@ export type Database = {
           created_at: string;
           customer_id: number;
           id: number;
+          lost_tracks: string;
           name: string;
           parcel_id: number;
           price_byn: number;
@@ -54,6 +55,7 @@ export type Database = {
           created_at?: string;
           customer_id: number;
           id?: number;
+          lost_tracks?: string;
           name: string;
           parcel_id: number;
           price_byn: number;
@@ -71,6 +73,7 @@ export type Database = {
           created_at?: string;
           customer_id?: number;
           id?: number;
+          lost_tracks?: string;
           name?: string;
           parcel_id?: number;
           price_byn?: number;

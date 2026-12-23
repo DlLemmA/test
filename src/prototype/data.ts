@@ -16,6 +16,8 @@ export type Item = {
   priceBYN: number;
   trackNumbers: string[];
   weightsG: number[];
+  /** Parallel to trackNumbers: true when that track is missing from the parcel. */
+  lostTracks?: boolean[];
 };
 
 export type Payment = {
@@ -324,7 +326,8 @@ export function createSeedDb(): Db {
       quantity: 1,
       priceCNY: 105,
       priceBYN: 13.65,
-      trackNumbers: ["SH-77"],
+      // Shared with the first sweater piece: weighing SV-101 splits across both goods.
+      trackNumbers: ["SV-101"],
       weightsG: [],
     },
   ];
@@ -333,21 +336,109 @@ export function createSeedDb(): Db {
   // units for Миша across the ledger. Weights sum to 560 g and prices to
   // 39 BYN, so the two delivery rates stay meaningful (15 BYN delivery).
   const doneItemDefs = [
-    { id: 2001, name: "Джинсы прямые", customerId: 2, cny: 60, weight: 110, track: "DN-3001", paid: true },
-    { id: 2002, name: "Футболка белая", customerId: 2, cny: 25, weight: 40, track: "TS-3002", paid: true },
-    { id: 2003, name: "Худи оверсайз", customerId: 2, cny: 35, weight: 60, track: "HD-3003", paid: true },
-    { id: 2004, name: "Носки, 3 пары", customerId: 2, cny: 15, weight: 20, track: "NS-3004", paid: true },
-    { id: 2005, name: "Ремень кожаный", customerId: 2, cny: 20, weight: 40, track: "BL-3005", paid: false },
-    { id: 2006, name: "Шарф вязаный", customerId: 2, cny: 20, weight: 50, track: "SC-3006", paid: false },
-    { id: 2007, name: "Перчатки", customerId: 2, cny: 15, weight: 25, track: "GL-3007", paid: false },
+    {
+      id: 2001,
+      name: "Джинсы прямые",
+      customerId: 2,
+      cny: 60,
+      weight: 110,
+      track: "DN-3001",
+      paid: true,
+    },
+    {
+      id: 2002,
+      name: "Футболка белая",
+      customerId: 2,
+      cny: 25,
+      weight: 40,
+      track: "TS-3002",
+      paid: true,
+    },
+    {
+      id: 2003,
+      name: "Худи оверсайз",
+      customerId: 2,
+      cny: 35,
+      weight: 60,
+      track: "HD-3003",
+      paid: true,
+    },
+    {
+      id: 2004,
+      name: "Носки, 3 пары",
+      customerId: 2,
+      cny: 15,
+      weight: 20,
+      track: "NS-3004",
+      paid: true,
+    },
+    {
+      id: 2005,
+      name: "Ремень кожаный",
+      customerId: 2,
+      cny: 20,
+      weight: 40,
+      track: "BL-3005",
+      paid: false,
+    },
+    {
+      id: 2006,
+      name: "Шарф вязаный",
+      customerId: 2,
+      cny: 20,
+      weight: 50,
+      track: "SC-3006",
+      paid: false,
+    },
+    {
+      id: 2007,
+      name: "Перчатки",
+      customerId: 2,
+      cny: 15,
+      weight: 25,
+      track: "GL-3007",
+      paid: false,
+    },
     { id: 2008, name: "Кепка", customerId: 2, cny: 20, weight: 25, track: "CP-3008", paid: false },
-    { id: 2009, name: "Кофта на молнии", customerId: 3, cny: 20, weight: 70, track: "ZP-3009", paid: true },
+    {
+      id: 2009,
+      name: "Кофта на молнии",
+      customerId: 3,
+      cny: 20,
+      weight: 70,
+      track: "ZP-3009",
+      paid: true,
+    },
     { id: 2010, name: "Платок", customerId: 3, cny: 15, weight: 20, track: "PL-3010", paid: false },
-    { id: 2011, name: "Брюки спортивные", customerId: 3, cny: 15, weight: 50, track: "TR-3011", paid: true },
+    {
+      id: 2011,
+      name: "Брюки спортивные",
+      customerId: 3,
+      cny: 15,
+      weight: 50,
+      track: "TR-3011",
+      paid: true,
+    },
     { id: 2012, name: "Майка", customerId: 3, cny: 10, weight: 15, track: "MK-3012", paid: false },
     { id: 2013, name: "Шорты", customerId: 3, cny: 10, weight: 15, track: "SH-3013", paid: false },
-    { id: 2014, name: "Свитшот", customerId: 3, cny: 10, weight: 10, track: "SW-3014", paid: false },
-    { id: 2015, name: "Шапка-бини", customerId: 3, cny: 10, weight: 10, track: "BN-3015", paid: false },
+    {
+      id: 2014,
+      name: "Свитшот",
+      customerId: 3,
+      cny: 10,
+      weight: 10,
+      track: "SW-3014",
+      paid: false,
+    },
+    {
+      id: 2015,
+      name: "Шапка-бини",
+      customerId: 3,
+      cny: 10,
+      weight: 10,
+      track: "BN-3015",
+      paid: false,
+    },
   ];
   for (const def of doneItemDefs) {
     items.push({

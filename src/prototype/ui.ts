@@ -1,22 +1,15 @@
 import { reactive } from "vue";
 
-export type VariantKey = "detail" | "wizard" | "tracks" | "process" | "customer";
+export type VariantKey = "detail" | "wizard" | "tracks" | "customer";
 export type Variant = "A" | "B" | "C";
 
-export const VARIANT_KEYS: VariantKey[] = [
-  "detail",
-  "wizard",
-  "tracks",
-  "process",
-  "customer",
-];
+export const VARIANT_KEYS: VariantKey[] = ["detail", "wizard", "tracks", "customer"];
 
 function initialVariant(key: VariantKey): Variant {
   try {
     const params = new URLSearchParams(window.location.search);
     // Older links used one `task` parameter for both task screens.
-    const raw =
-      params.get(key) ?? (key === "tracks" || key === "process" ? params.get("task") : null);
+    const raw = params.get(key) ?? (key === "tracks" ? params.get("task") : null);
     return raw === "B" || raw === "C" ? raw : "A";
   } catch {
     return "A";
@@ -31,7 +24,6 @@ export const ui = reactive({
     detail: initialVariant("detail"),
     wizard: initialVariant("wizard"),
     tracks: initialVariant("tracks"),
-    process: initialVariant("process"),
     customer: initialVariant("customer"),
   } as Record<VariantKey, Variant>,
 });

@@ -4,7 +4,7 @@ import type { PaymentRead } from "@/features/payment/paymentFacts";
 import AppDropdownMenu from "@/features/shared/ui/AppDropdownMenu.vue";
 import AppDropdownMenuItem from "@/features/shared/ui/AppDropdownMenuItem.vue";
 import AppIcon from "@/features/shared/ui/AppIcon.vue";
-import type { Parcel } from "@/features/parcels/kernel/domain";
+import { isTrackLost, type Parcel } from "@/features/parcels/kernel/domain";
 import { unitLabel } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import { itemRowFacts } from "../../model/ItemRowFacts";
 import { copyTrack } from "../tracks/copyTrack";
@@ -115,7 +115,11 @@ function hasMeta(row: ItemRowView): boolean {
             <span class="track-code">{{ track }}</span>
             <span v-if="facts(row).showTrackWeights" class="track-weight">
               {{
-                (row.item.weightsG[idx] || 0) > 0 ? `${row.item.weightsG[idx]} г` : "вес не задан"
+                isTrackLost(row.item, idx)
+                  ? "потерян"
+                  : (row.item.weightsG[idx] || 0) > 0
+                    ? `${row.item.weightsG[idx]} г`
+                    : "вес не задан"
               }}
             </span>
           </button>

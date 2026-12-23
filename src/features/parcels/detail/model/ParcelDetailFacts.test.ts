@@ -136,9 +136,9 @@ describe("buildParcelDetailFacts", () => {
     const statement = buildParcelStatement(data(JSON.stringify([])), 1)!;
     const facts = buildParcelDetailFacts(statement, null);
 
-    expect(facts.finishHint).toBe("Взвесьте все треки или отметьте товар потерянным");
+    expect(facts.finishHint).toBe("Взвесьте все треки или отметьте трек потерянным");
     expect(facts.finishBlockMessage).toBe(
-      "Нельзя завершить: не взвешены «Товар Кати». Взвесьте треки или отметьте товар потерянным.",
+      "Нельзя завершить: не взвешены «Товар Кати». Взвесьте треки или отметьте трек потерянным.",
     );
     expect([...facts.missingWeightItemIds]).toEqual([11]);
   });

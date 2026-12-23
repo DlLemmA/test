@@ -230,6 +230,17 @@ describe("ParcelCommands", () => {
     expect(item.trackNumbers).toEqual(["TRACK-1"]);
   });
 
+  it("accepts per-track loss on a received parcel", async () => {
+    const { commands, itemId } = await draftWithItem();
+    await commands.shipParcel(1);
+    await commands.updateItem(itemId, { trackNumbers: ["TRACK-1", "TRACK-2"] });
+    await commands.receiveParcel(1, 100, 10);
+
+    const updated = await commands.updateItem(itemId, { lostTracks: [false, true] });
+
+    expect(updated.lostTracks).toEqual([false, true]);
+  });
+
   it("can clear a track confirmation from an item", async () => {
     const { commands, itemId } = await draftWithItem();
     const confirmed = await commands.updateItem(itemId, { tracksCompletedAt: "2026-01-01" });

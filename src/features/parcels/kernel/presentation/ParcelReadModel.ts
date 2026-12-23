@@ -81,8 +81,8 @@ export function parcelReadModel(
           ? `У ${t(ITEM_BARE_FORMS, shipIssue.itemIds.length)} не отмечены «Треки заполнены». Откройте товар, проверьте треки и поставьте галочку.`
           : null,
     finishBlockMessage: missingIssue
-      ? `Нельзя завершить: не взвешены ${missingNames}. Взвесьте треки или отметьте товар потерянным.`
+      ? `Нельзя завершить: не взвешены ${missingNames}. Взвесьте треки или отметьте трек потерянным.`
       : null,
-    finishHint: missingIssue ? "Взвесьте все треки или отметьте товар потерянным" : null,
+    finishHint: missingIssue ? "Взвесьте все треки или отметьте трек потерянным" : null,
   };
 }

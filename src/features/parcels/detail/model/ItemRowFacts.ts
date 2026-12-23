@@ -48,6 +48,7 @@ export interface ItemFactsInput {
   status: ParcelItemStatus;
   weightsG: readonly number[];
   trackNumbers: readonly string[];
+  lostTracks?: readonly boolean[];
 }
 
 /** Readiness ids come from the parcel read model, never from a second predicate chain. */
@@ -80,7 +81,10 @@ export function itemRowFacts(
   autoPaid: boolean,
   readiness: ItemReadinessInput = {},
 ): ItemRowFacts {
-  const lost = item.status === "lost";
+  const allTracksLost =
+    item.trackNumbers.length > 0 &&
+    item.trackNumbers.every((_, idx) => item.lostTracks?.[idx] === true);
+  const lost = item.status === "lost" || allTracksLost;
   const weightG = itemWeightG(item);
   const receiving = parcelStatus === "received";
   return {

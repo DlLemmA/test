@@ -118,15 +118,9 @@ function storeFor(items: ParcelItem[]): ReceivingStore {
       current = current.map((entry) => (entry.id === itemId ? entry.update({ weightsG }) : entry));
       return current.find((entry) => entry.id === itemId)!;
     },
-    async markLost(itemId) {
+    async saveLostTracks(itemId, lostTracks) {
       current = current.map((entry) =>
-        entry.id === itemId ? entry.update({ status: "lost" }) : entry,
-      );
-      return current.find((entry) => entry.id === itemId)!;
-    },
-    async restoreItem(itemId) {
-      current = current.map((entry) =>
-        entry.id === itemId ? entry.update({ status: "received" }) : entry,
+        entry.id === itemId ? entry.update({ lostTracks }) : entry,
       );
       return current.find((entry) => entry.id === itemId)!;
     },
@@ -283,7 +277,7 @@ describe("parcel process camera", () => {
     wrapper.unmount();
   });
 
-  it("shows a choose step for an ambiguous track and opens the selected ticket", async () => {
+  it("opens a shared track directly and explains the split without item tabs", async () => {
     const scanner = new ScriptedScanner();
     const wrapper = await mountView(scanner, [item(20, ["SAME"]), item(21, ["SAME"])]);
     await vi.waitFor(() => expect(scanner.starts).toBe(1));
@@ -291,26 +285,37 @@ describe("parcel process camera", () => {
     scanner.emit("SAME");
     await nextTick();
 
-    expect(wrapper.find(".process-step").exists()).toBe(true);
-    expect(wrapper.text()).toContain("Трек у нескольких товаров");
-    expect(wrapper.text()).toContain("SAME");
-
-    const choices = wrapper.findAll(".process-choice");
-    expect(choices).toHaveLength(2);
-    expect(choices[0]!.text()).toContain("Товар 20");
-    expect(choices[0]!.text()).toContain("Катя");
-    expect(choices[1]!.text()).toContain("Товар 21");
-
-    await choices[1]!.trigger("click");
-    await nextTick();
-
     expect(wrapper.find(".process-ticket").exists()).toBe(true);
-    expect(wrapper.text()).toContain("Товар 21");
+    expect(wrapper.find(".process-step").exists()).toBe(false);
     expect(wrapper.find(".process-code").text()).toBe("SAME");
+    expect(wrapper.text()).toContain("Товар 20");
+    expect(wrapper.text()).toContain("Товар 21");
+    expect(wrapper.text()).toContain("Вес разделится на 2 товара");
+    expect(wrapper.text()).not.toContain("Трек 1 из");
+    expect(wrapper.find(".process-siblings").exists()).toBe(false);
+    expect(wrapper.find("#processNextSibling").exists()).toBe(false);
+    expect(wrapper.findAll(".process-items .process-item")).toHaveLength(2);
+    expect(wrapper.find(".process-ticket .process-lost").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("Потерян");
+    expect(wrapper.findAll(".process-share__input")).toHaveLength(2);
+
+    await wrapper.find("#processWeight").setValue("101");
+    const shares = wrapper.findAll<HTMLInputElement>(".process-share__input");
+    expect(shares.map((input) => input.element.value)).toEqual(["51", "50"]);
+
+    await shares[0]!.setValue("60");
+    expect((wrapper.find("#processWeight").element as HTMLInputElement).value).toBe("110");
+
+    await wrapper.find("#processWeightForm").trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.find(".process-ticket").exists()).toBe(false);
+    expect(wrapper.find(".process-done").exists()).toBe(true);
+    expect(wrapper.text()).not.toContain("Следующий трек");
     wrapper.unmount();
   });
 
-  it("offers a next-sibling action and moves to the next unprocessed sibling track", async () => {
+  it("returns to the scanner after saving instead of walking sibling tracks", async () => {
     const scanner = new ScriptedScanner();
     const wrapper = await mountView(scanner, [item(20, ["TRACK-1", "TRACK-2"])]);
     await vi.waitFor(() => expect(scanner.starts).toBe(1));
@@ -319,24 +324,55 @@ describe("parcel process camera", () => {
     await nextTick();
 
     expect(wrapper.find(".process-ticket").exists()).toBe(true);
-    expect(wrapper.text()).toContain("Трек 1 из 2");
-    const next = wrapper.find("#processNextSibling");
-    expect(next.exists()).toBe(true);
-    expect(next.text()).toContain("Следующий трек");
+    expect(wrapper.text()).not.toContain("Трек 1 из 2");
+    expect(wrapper.text()).not.toContain("Следующий трек");
+    expect(wrapper.find("#processNextSibling").exists()).toBe(false);
 
-    await next.trigger("click");
+    await wrapper.find("#processWeight").setValue("100");
+    await wrapper.find("#processWeightForm").trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.find(".process-ticket").exists()).toBe(false);
+    expect(wrapper.find(".process-code").exists()).toBe(false);
+    expect(wrapper.text()).toContain("Осталось 1 трек");
+    await vi.waitFor(() => expect(scanner.starts).toBe(2));
+    expect(wrapper.find("#processCamera").attributes("style") ?? "").not.toContain("display: none");
+    wrapper.unmount();
+  });
+
+  it("marks an unscanned track lost from the pre-scan list, never from a ticket", async () => {
+    const scanner = new ScriptedScanner();
+    const wrapper = await mountView(scanner, [item(20, ["TRACK-1"]), item(21, ["TRACK-2"])]);
+    await vi.waitFor(() => expect(scanner.starts).toBe(1));
+
+    expect(wrapper.find(".process-missing__body").exists()).toBe(false);
+    expect(wrapper.text()).toContain("Трека нет в посылке?");
+    await wrapper.find(".process-missing__toggle").trigger("click");
     await nextTick();
+    expect(wrapper.text()).toContain("Скрыть потерянные треки");
 
-    expect(wrapper.find(".process-ticket").exists()).toBe(true);
-    expect(wrapper.text()).toContain("Трек 2 из 2");
-    expect(wrapper.find(".process-code").text()).toBe("TRACK-2");
-    // TRACK-1 is still unprocessed, so navigation to it remains available.
-    expect(wrapper.find("#processNextSibling").exists()).toBe(true);
+    const initialRows = wrapper.findAll(".process-missing .process-item");
+    expect(initialRows).toHaveLength(2);
+    expect(initialRows[0]!.text()).toContain("TRACK-1");
+    expect(initialRows[1]!.text()).toContain("TRACK-2");
 
-    await wrapper.find("#processNextSibling").trigger("click");
+    scanner.emit("TRACK-1");
     await nextTick();
-    expect(wrapper.text()).toContain("Трек 1 из 2");
-    expect(wrapper.find(".process-code").text()).toBe("TRACK-1");
+    expect(wrapper.find(".process-ticket .process-lost").exists()).toBe(false);
+    await wrapper.find("#processWeight").setValue("100");
+    await wrapper.find("#processWeightForm").trigger("submit");
+    await flushPromises();
+
+    const rows = wrapper.findAll(".process-missing .process-item");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.text()).toContain("TRACK-2");
+    expect(rows[0]!.text()).toContain("Товар 21");
+    expect(rows[0]!.text()).not.toContain("TRACK-1");
+
+    await rows[0]!.find(".process-lost input").setValue(true);
+    await flushPromises();
+
+    expect(wrapper.find(".process-done").exists()).toBe(true);
     wrapper.unmount();
   });
 });

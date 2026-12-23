@@ -36,15 +36,6 @@ export const VARIANT_INFO: Record<VariantKey, VariantInfo> = {
       C: "Карточки товаров с полями «Трек-номер 1…N»",
     },
   },
-  process: {
-    label: "Взвешивание",
-    names: { A: "Билет", B: "Пакетно", C: "Камера и вес" },
-    hints: {
-      A: "Один трек за раз, крупное поле веса",
-      B: "Все треки на одном экране, сохранить одной кнопкой",
-      C: "Камера-сканер сверху и крупная шкала веса",
-    },
-  },
   customer: {
     label: "Заказчик",
     names: { A: "Выписка", B: "Таблица", C: "Долг и посылки" },
@@ -65,8 +56,6 @@ export function variantKeyFor(screen: Screen, addOpen: boolean): VariantKey | nu
       return "detail";
     case "tracks":
       return "tracks";
-    case "process":
-      return "process";
     case "customer":
       return "customer";
     default:

@@ -54,6 +54,8 @@ export const parcelItemWeightsSchema = z.array(
   z.number({ error: "Вес должен быть числом" }).min(0, "Вес не может быть отрицательным"),
 );
 
+export const parcelItemLostTracksSchema = z.array(z.boolean());
+
 export const ParcelItemCreateSchema = z.object({
   parcelId: parcelItemParcelIdSchema,
   name: parcelItemNameSchema,
@@ -78,6 +80,7 @@ export const ParcelItemUpdateSchema = z.object({
   customerId: parcelItemCustomerIdSchema.optional(),
   trackNumbers: parcelItemTrackNumbersSchema.optional(),
   weightsG: parcelItemWeightsSchema.optional(),
+  lostTracks: parcelItemLostTracksSchema.optional(),
   status: z
     .enum(["ordered", "shipped", "received", "lost"], { error: "Неверный статус" })
     .optional(),
@@ -100,6 +103,8 @@ export class ParcelItem {
   readonly customerId: number;
   readonly trackNumbers: string[];
   readonly weightsG: number[];
+  /** Parallel to trackNumbers: a lost track is absent from the parcel. */
+  readonly lostTracks: boolean[];
   readonly status: ParcelItemStatus;
   readonly tracksCompletedAt?: string; // when all tracks filled (timestamp)
   readonly createdAt: string;
@@ -115,6 +120,7 @@ export class ParcelItem {
     customerId: number;
     trackNumbers: string[];
     weightsG: number[];
+    lostTracks: boolean[];
     status: ParcelItemStatus;
     tracksCompletedAt?: string;
     createdAt: string;
@@ -129,6 +135,7 @@ export class ParcelItem {
     this.customerId = data.customerId;
     this.trackNumbers = data.trackNumbers;
     this.weightsG = data.weightsG;
+    this.lostTracks = data.lostTracks;
     this.status = data.status;
     this.tracksCompletedAt = data.tracksCompletedAt;
     this.createdAt = data.createdAt;
@@ -139,6 +146,7 @@ export class ParcelItem {
       id: 0,
       trackNumbers: [],
       weightsG: [],
+      lostTracks: [],
       status: "ordered",
       ...input,
       createdAt: new Date().toISOString(),
@@ -158,6 +166,7 @@ export class ParcelItem {
       customerId: row.customerId,
       trackNumbers: JSON.parse(row.trackNumbers || "[]"),
       weightsG: JSON.parse(row.weightsG || "[]"),
+      lostTracks: JSON.parse(row.lostTracks || "[]"),
       status: row.status,
       tracksCompletedAt: row.tracksCompletedAt,
       createdAt: row.createdAt,
@@ -175,6 +184,7 @@ export class ParcelItem {
       customerId: this.customerId,
       trackNumbers: JSON.stringify(this.trackNumbers),
       weightsG: JSON.stringify(this.weightsG),
+      lostTracks: JSON.stringify(this.lostTracks),
       status: this.status,
       tracksCompletedAt: this.tracksCompletedAt,
       createdAt: this.createdAt,
@@ -193,6 +203,7 @@ export class ParcelItem {
       customerId: input.customerId ?? this.customerId,
       trackNumbers: input.trackNumbers ?? this.trackNumbers,
       weightsG: input.weightsG ?? this.weightsG,
+      lostTracks: input.lostTracks ?? this.lostTracks,
       tracksCompletedAt: input.trackNumbers
         ? undefined
         : "tracksCompletedAt" in input
@@ -226,4 +237,9 @@ export class ParcelItem {
     if (parcelStatus === "shipped" || item.trackNumbers.length > 0) return "shipped";
     return "ordered";
   }
+}
+
+/** A lost track is absent from the parcel; legacy whole-item loss is kept. */
+export function isTrackLost(item: Pick<ParcelItem, "status" | "lostTracks">, idx: number): boolean {
+  return item.status === "lost" || item.lostTracks[idx] === true;
 }

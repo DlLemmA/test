@@ -4,7 +4,7 @@
 // ============================================
 
 import type { Parcel } from "./Parcel";
-import type { ParcelItem } from "./ParcelItem";
+import { isTrackLost, type ParcelItem } from "./ParcelItem";
 
 export type ReadinessReason =
   | "wrongStatus"
@@ -55,19 +55,16 @@ export function itemsWithUnconfirmedTracks(items: readonly ParcelItem[]): Parcel
 
 export function itemWeightState(item: ParcelItem): ItemWeightState {
   const needed = item.trackNumbers.length;
-  const filled = item.weightsG.filter((weight) => weight > 0).length;
-  return {
-    filled,
-    needed,
-    ok: item.weightsG.length >= needed && item.weightsG.every((weight) => weight > 0),
-  };
+  let filled = 0;
+  for (let idx = 0; idx < needed; idx++) {
+    if (isTrackLost(item, idx) || (item.weightsG[idx] ?? 0) > 0) filled += 1;
+  }
+  return { filled, needed, ok: filled === needed };
 }
 
-/** Tracked items whose missing weights would block finishing; lost goods are exempt. */
+/** Tracked items whose missing weights would block finishing; lost tracks are exempt. */
 export function itemsWithMissingWeights(items: readonly ParcelItem[]): ParcelItem[] {
-  return items.filter(
-    (item) => item.status !== "lost" && item.trackNumbers.length > 0 && !itemWeightState(item).ok,
-  );
+  return items.filter((item) => item.trackNumbers.length > 0 && !itemWeightState(item).ok);
 }
 
 function issue(reason: ReadinessReason, itemIds: number[] = []): ReadinessIssue {

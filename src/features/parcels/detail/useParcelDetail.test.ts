@@ -206,7 +206,7 @@ describe("useParcelDetail", () => {
     const { view, stop } = mount(deps);
     await view.refresh();
 
-    expect(view.screen.facts?.finishHint).toBe("Взвесьте все треки или отметьте товар потерянным");
+    expect(view.screen.facts?.finishHint).toBe("Взвесьте все треки или отметьте трек потерянным");
     await view.markDone();
 
     expect(deps.markAsDoneParcel).not.toHaveBeenCalled();

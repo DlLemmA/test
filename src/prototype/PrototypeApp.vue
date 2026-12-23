@@ -9,8 +9,6 @@ import TracksScreen from "./TracksScreen.vue";
 import TracksB from "./TracksB.vue";
 import TracksC from "./TracksC.vue";
 import ProcessScreen from "./ProcessScreen.vue";
-import ProcessB from "./ProcessB.vue";
-import ProcessC from "./ProcessC.vue";
 import PeopleScreen from "./PeopleScreen.vue";
 import CustomerDetailScreen from "./CustomerDetailScreen.vue";
 import CustomerDetailB from "./CustomerDetailB.vue";
@@ -45,11 +43,6 @@ const tracksMap: Record<Variant, Component> = {
   B: markRaw(TracksB),
   C: markRaw(TracksC),
 };
-const processMap: Record<Variant, Component> = {
-  A: markRaw(ProcessScreen),
-  B: markRaw(ProcessB),
-  C: markRaw(ProcessC),
-};
 const customerMap: Record<Variant, Component> = {
   A: markRaw(CustomerDetailScreen),
   B: markRaw(CustomerDetailB),
@@ -69,8 +62,6 @@ function screenVariant(screen: Screen): Variant | "" {
       return ui.variants.customer;
     case "tracks":
       return ui.variants.tracks;
-    case "process":
-      return ui.variants.process;
     default:
       return "";
   }
@@ -88,7 +79,7 @@ const currentComponent = computed<Component>(() => {
     case "tracks":
       return tracksMap[ui.variants.tracks];
     case "process":
-      return processMap[ui.variants.process];
+      return markRaw(ProcessScreen);
     default:
       return markRaw(PeopleScreen);
   }

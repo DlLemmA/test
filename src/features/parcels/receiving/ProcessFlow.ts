@@ -5,6 +5,7 @@
 
 import { customerRepository } from "@/features/customers/kernel/infrastructure";
 import { parcelItemRepository, parcelRepository } from "@/features/parcels/kernel/infrastructure";
+import type { ParcelItemUpdateInput } from "@/features/parcels/kernel/domain";
 import { parcelCommands } from "@/features/shared/wiring";
 import type { ReceivingStore } from "./useReceivingFlow";
 import { cameraScanner, type Scanner } from "./adapters/scanner";
@@ -24,15 +25,13 @@ export const processFlowStore: ProcessFlowStore = {
   async saveWeights(itemId, weightsG) {
     return parcelCommands.updateItem(itemId, { weightsG });
   },
-  async markLost(itemId) {
-    return parcelCommands.updateItem(itemId, { status: "lost" });
-  },
-  async restoreItem(itemId) {
+  async saveLostTracks(itemId, lostTracks) {
     const item = await parcelItemRepository.findById(itemId);
     if (!item) throw new Error("Товар не найден");
-    const parcel = await parcelRepository.findById(item.parcelId);
-    const status = parcel?.status === "shipped" ? "shipped" : "received";
-    return parcelCommands.updateItem(itemId, { status });
+    const input: ParcelItemUpdateInput = { lostTracks };
+    // Legacy whole-item loss: restoring any track lifts the item-level flag.
+    if (item.status === "lost" && lostTracks.some((lost) => !lost)) input.status = "received";
+    return parcelCommands.updateItem(itemId, input);
   },
 };
 

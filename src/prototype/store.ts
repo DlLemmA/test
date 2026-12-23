@@ -17,6 +17,7 @@ import {
   type ParcelStatus,
   type StatusFilter,
 } from "./data";
+import { normalizeTrack, parcelTrackGroups, splitGrams } from "./receiving";
 
 export const db = reactive<Db>(createSeedDb());
 
@@ -429,11 +430,10 @@ export function missingTracks(parcelId: number): number {
   }, 0);
 }
 
+/** Distinct tracks still missing a weight; a track shared by goods counts once. */
 export function missingWeights(parcelId: number): number {
-  return itemsOfParcel(parcelId).reduce(
-    (sum, item) => sum + Math.max(0, item.quantity - item.weightsG.length),
-    0,
-  );
+  return parcelTrackGroups(itemsOfParcel(parcelId), db.customers).filter((group) => !group.done)
+    .length;
 }
 
 export function paymentOf(parcelId: number, customerId: number): Payment {
@@ -444,9 +444,7 @@ export function paymentOf(parcelId: number, customerId: number): Payment {
       shippingPaid: true,
     };
   }
-  return (
-    db.payments[paymentKey(parcelId, customerId)] ?? { paidItemIds: [], shippingPaid: false }
-  );
+  return db.payments[paymentKey(parcelId, customerId)] ?? { paidItemIds: [], shippingPaid: false };
 }
 
 export function itemIsPaid(item: Item): boolean {
@@ -960,55 +958,82 @@ export function saveTracks(
   });
 }
 
-export function saveWeight(
+/**
+ * Save the weight of one scanned track. Every unit with the same normalized
+ * track receives its share; the weight is split evenly in whole grams.
+ */
+export function saveTrackWeight(
   parcelId: number,
-  itemId: number,
-  unitIndex: number,
+  code: string,
   weightG: number,
+  shares?: readonly number[],
 ): void {
   const parcel = parcelById(parcelId);
-  const item = db.items.find((i) => i.id === itemId);
-  if (!parcel || !item) return;
+  if (!parcel) return;
+  const norm = normalizeTrack(code);
+  const units = itemsOfParcel(parcelId).flatMap((item) =>
+    item.trackNumbers.flatMap((raw, index) =>
+      raw.trim() && normalizeTrack(raw) === norm ? [{ item, index }] : [],
+    ),
+  );
+  if (!units.length) return;
   const before = cloneDb();
-  const nextWeights = [...item.weightsG];
-  nextWeights[unitIndex] = weightG;
-  item.weightsG = nextWeights;
+  const values =
+    shares && shares.length === units.length ? [...shares] : splitGrams(weightG, units.length);
+  units.forEach(({ item, index }, position) => {
+    const nextWeights = [...item.weightsG];
+    while (nextWeights.length < index) nextWeights.push(0);
+    nextWeights[index] = values[position] ?? 0;
+    item.weightsG = nextWeights;
+    // A scanned track is physically present; clear any earlier lost mark.
+    if (item.lostTracks?.[index]) {
+      const nextLost = [...item.lostTracks];
+      nextLost[index] = false;
+      item.lostTracks = nextLost;
+    }
+  });
   const finished = missingWeights(parcelId) === 0;
   if (finished && parcel.status === "received") {
     parcel.status = "done";
     parcel.completedAt = TODAY;
   }
-  showToast(finished ? `Посылка №${parcelId} обработана` : "Вес сохранён", {
+  const itemCount = new Set(units.map((unit) => unit.item.id)).size;
+  const message = finished
+    ? `Посылка №${parcelId} обработана`
+    : itemCount > 1
+      ? `Вес разделён на ${itemsWord(itemCount)}`
+      : "Вес сохранён";
+  showToast(message, {
     actionLabel: "Отменить",
     duration: finished ? 8000 : 6000,
     onAction: () => restoreDb(before),
   });
 }
 
-export function saveWeightsBatch(
-  parcelId: number,
-  entries: Array<{ itemId: number; index: number; weightG: number }>,
-): void {
-  const parcel = parcelById(parcelId);
-  if (!parcel) return;
+/** Mark one track lost/restored. A scanned or weighed track cannot be lost. */
+export function saveTrackLost(parcelId: number, code: string, lost: boolean): void {
+  const norm = normalizeTrack(code);
+  const units = itemsOfParcel(parcelId).flatMap((item) =>
+    item.trackNumbers.flatMap((raw, index) =>
+      raw.trim() && normalizeTrack(raw) === norm ? [{ item, index }] : [],
+    ),
+  );
+  if (!units.length) return;
+  if (units.some(({ item, index }) => item.weightsG[index] !== undefined)) return;
   const before = cloneDb();
-  for (const entry of entries) {
-    const item = db.items.find((i) => i.id === entry.itemId);
-    if (!item) continue;
-    const nextWeights = [...item.weightsG];
-    nextWeights[entry.index] = entry.weightG;
-    item.weightsG = nextWeights;
+  for (const { item, index } of units) {
+    const nextLost = [...(item.lostTracks ?? [])];
+    while (nextLost.length <= index) nextLost.push(false);
+    nextLost[index] = lost;
+    item.lostTracks = nextLost;
   }
-  const finished = missingWeights(parcelId) === 0;
-  if (finished && parcel.status === "received") {
-    parcel.status = "done";
-    parcel.completedAt = TODAY;
-  }
-  showToast(finished ? `Посылка №${parcelId} обработана` : "Веса сохранены", {
-    actionLabel: "Отменить",
-    duration: finished ? 8000 : 6000,
-    onAction: () => restoreDb(before),
-  });
+  showToast(
+    `Трек ${units[0]?.item.trackNumbers[units[0].index] ?? code} — ${lost ? "потерян" : "не потерян"}`,
+    {
+      actionLabel: "Отменить",
+      onAction: () => restoreDb(before),
+    },
+  );
 }
 
 export function deleteParcel(parcelId: number): void {

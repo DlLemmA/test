@@ -48,28 +48,23 @@ function fixture(items: ParcelItem[]) {
       return current.find((entry) => entry.id === itemId)!;
     },
   );
-  const markLost = vi.fn<(itemId: number) => Promise<ParcelItem>>(async (itemId) => {
-    current = current.map((entry) =>
-      entry.id === itemId ? entry.update({ status: "lost" }) : entry,
-    );
-    return current.find((entry) => entry.id === itemId)!;
-  });
-  const restoreItem = vi.fn<(itemId: number) => Promise<ParcelItem>>(async (itemId) => {
-    current = current.map((entry) =>
-      entry.id === itemId ? entry.update({ status: "received" }) : entry,
-    );
-    return current.find((entry) => entry.id === itemId)!;
-  });
+  const saveLostTracks = vi.fn<(itemId: number, lostTracks: boolean[]) => Promise<ParcelItem>>(
+    async (itemId, lostTracks) => {
+      current = current.map((entry) =>
+        entry.id === itemId ? entry.update({ lostTracks }) : entry,
+      );
+      return current.find((entry) => entry.id === itemId)!;
+    },
+  );
   const notify = vi.fn<(message: string, type: string) => void>(() => {});
   const store: ReceivingStore = {
     async load() {
       return { parcel, items: current, customers };
     },
     saveWeights,
-    markLost,
-    restoreItem,
+    saveLostTracks,
   };
-  return { store, saveWeights, markLost, restoreItem, notify };
+  return { store, saveWeights, saveLostTracks, notify };
 }
 
 function deps(
@@ -110,26 +105,44 @@ describe("receiving flow", () => {
       "TRACK-2",
     ]);
     expect(flow.screen.value.trackOptions[0]).toMatchObject({
-      key: "20:0",
+      key: "TRACK1",
       title: "Товар 20",
-      detail: "Катя · трек 1/2",
+      detail: "Катя",
     });
   });
 
-  it("saves a weight immediately and splits it across every matching unit", async () => {
+  it("saves a weight immediately and splits it across every matching item", async () => {
     const f = fixture([item(20, ["TRACK-1"]), item(21, ["track 1"])]);
     const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
     await flow.ready;
 
-    await flow.weight("20:0", 101);
+    await flow.weight("TRACK1", 101);
 
     expect(f.saveWeights.mock.calls).toEqual([
       [20, [51]],
       [21, [50]],
     ]);
     expect(flow.state.value.step).toBe("scanning");
-    expect(flow.screen.value.progressText).toContain("2 / 2 трека · 101 г");
+    expect(flow.screen.value.progressText).toContain("1 / 1 трек · 101 г");
     expect(f.notify).toHaveBeenCalledOnce();
+  });
+
+  it("saves custom per-item shares for a shared track", async () => {
+    const f = fixture([item(20, ["SAME"]), item(21, ["SAME"])]);
+    const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
+    await flow.ready;
+
+    await flow.weightShares("SAME", [
+      { key: "20:0", grams: 120 },
+      { key: "21:0", grams: 180 },
+    ]);
+
+    expect(f.saveWeights.mock.calls).toEqual([
+      [20, [120]],
+      [21, [180]],
+    ]);
+    expect(flow.facts.value.totalWeightG).toBe(300);
+    expect(flow.state.value.step).toBe("scanning");
   });
 
   it("saves affected items in parallel and notifies only after all of them settle", async () => {
@@ -155,7 +168,7 @@ describe("receiving flow", () => {
     });
     await flow.ready;
 
-    const saving = flow.weight("20:0", 100);
+    const saving = flow.weight("SAME", 100);
     await Promise.resolve();
     expect(saveWeights).toHaveBeenCalledTimes(2);
     expect(f.notify).not.toHaveBeenCalled();
@@ -167,16 +180,17 @@ describe("receiving flow", () => {
     expect(flow.state.value.step).toBe("scanning");
   });
 
-  it("saves a 0 g skip immediately and walks to the next sibling", async () => {
+  it("saves a 0 g skip immediately and returns to scanning", async () => {
     const f = fixture([item(20, ["TRACK-1", "TRACK-2"])]);
     const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
     await flow.ready;
 
-    await flow.weight("20:0", 0);
+    await flow.weight("TRACK1", 0);
 
     expect(f.saveWeights).toHaveBeenCalledWith(20, [0, 0]);
-    expect(flow.state.value.step).toBe("ticket");
-    expect(flow.state.value.activeKey).toBe("20:1");
+    expect(flow.state.value.step).toBe("scanning");
+    expect(flow.state.value.activeNorm).toBeNull();
+    expect(flow.facts.value).toMatchObject({ tracks: 2, processed: 1, remaining: 1 });
   });
 
   it("drives scanning through the scanner seam and returns to scanning after a save", async () => {
@@ -188,9 +202,9 @@ describe("receiving flow", () => {
     flow.startScanning();
     scanner.emit("track-1");
     expect(flow.state.value.step).toBe("ticket");
-    expect(flow.state.value.activeKey).toBe("20:0");
+    expect(flow.state.value.activeNorm).toBe("TRACK1");
 
-    await flow.weight("20:0", 120);
+    await flow.weight("TRACK1", 120);
     expect(f.saveWeights).toHaveBeenCalledWith(20, [120]);
     expect(scanner.stops).toBeGreaterThan(0);
     expect(flow.state.value.step).toBe("scanning");
@@ -204,26 +218,50 @@ describe("receiving flow", () => {
 
     flow.startScanning();
     scanner.emit("TRACK-1");
-    await flow.weight("20:0", 120);
+    await flow.weight("TRACK1", 120);
 
     expect(flow.facts.value.remaining).toBe(0);
     expect(flow.cameraOn.value).toBe(false);
     expect(scanner.stops).toBeGreaterThan(0);
   });
 
-  it("marks an item lost and restores it when cleared", async () => {
+  it("marks a track lost and restores it when cleared", async () => {
     const f = fixture([item(20, ["TRACK-1"])]);
     const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
     await flow.ready;
 
-    await flow.setLost(20, true);
-    expect(f.markLost).toHaveBeenCalledWith(20);
-    expect(flow.state.value.lost.has(20)).toBe(true);
+    await flow.setLost("TRACK1", true);
+    expect(f.saveLostTracks).toHaveBeenCalledWith(20, [true]);
+    expect(flow.state.value.lost.has("20:0")).toBe(true);
     expect(flow.state.value.step).toBe("scanning");
 
-    await flow.setLost(20, false);
-    expect(f.restoreItem).toHaveBeenCalledWith(20);
-    expect(flow.state.value.lost.has(20)).toBe(false);
+    await flow.setLost("TRACK1", false);
+    expect(f.saveLostTracks).toHaveBeenCalledWith(20, [false]);
+    expect(flow.state.value.lost.has("20:0")).toBe(false);
+  });
+
+  it("marks every item sharing a track lost with one checkbox", async () => {
+    const f = fixture([item(20, ["SAME"]), item(21, ["SAME"])]);
+    const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
+    await flow.ready;
+
+    expect(flow.screen.value.lostTracks).toEqual([
+      {
+        norm: "SAME",
+        track: "SAME",
+        title: "Товар 20, Товар 21",
+        detail: "Катя",
+        lost: false,
+      },
+    ]);
+
+    await flow.setLost("SAME", true);
+    expect(f.saveLostTracks.mock.calls).toEqual([
+      [20, [true]],
+      [21, [true]],
+    ]);
+    expect(flow.screen.value.lostTracks[0]?.lost).toBe(true);
+    expect(flow.facts.value.remaining).toBe(0);
   });
 
   it("returns every item id sharing the normalized track", async () => {
@@ -231,8 +269,8 @@ describe("receiving flow", () => {
     const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
     await flow.ready;
 
-    expect(flow.affectedItemIds("20:0")).toEqual([20, 21]);
-    expect(flow.affectedItemIds("22:0")).toEqual([22]);
+    expect(flow.affectedItemIds("DUP1")).toEqual([20, 21]);
+    expect(flow.affectedItemIds("OTHER")).toEqual([22]);
     expect(flow.affectedItemIds("missing")).toEqual([]);
   });
 
@@ -310,7 +348,7 @@ describe("receiving flow", () => {
     expect(onWeightFocus).toHaveBeenCalledTimes(2);
   });
 
-  it("shows unknown and duplicate codes without touching any item", async () => {
+  it("opens a shared track ticket directly without touching any item", async () => {
     const f = fixture([item(20, ["SAME"]), item(21, ["SAME"])]);
     const scanner = new ScriptedScanner();
     const flow = scanned(f, scanner);
@@ -322,12 +360,8 @@ describe("receiving flow", () => {
 
     flow.back();
     scanner.emit("same");
-    expect(flow.state.value.step).toBe("choose");
-    expect(flow.state.value.choices).toEqual(["20:0", "21:0"]);
-
-    flow.choose("21:0");
     expect(flow.state.value.step).toBe("ticket");
-    expect(flow.state.value.activeKey).toBe("21:0");
+    expect(flow.state.value.activeNorm).toBe("SAME");
     expect(f.saveWeights).not.toHaveBeenCalled();
   });
 
@@ -353,7 +387,34 @@ describe("receiving flow", () => {
     expect(flow.torchAvailable.value).toBe(false);
   });
 
-  it("derives ticket siblings, choices and progress as screen facts", async () => {
+  it("lists only unscanned or already lost tracks as possible lost", async () => {
+    const f = fixture([item(20, ["TRACK-1"]), item(21, ["TRACK-2"]), item(22, ["TRACK-3"])]);
+    const flow = useReceivingFlow(1, deps(f, new ScriptedScanner()));
+    await flow.ready;
+
+    expect(flow.screen.value.lostTracks.map((entry) => entry.track)).toEqual([
+      "TRACK-1",
+      "TRACK-2",
+      "TRACK-3",
+    ]);
+
+    await flow.weight("TRACK1", 100);
+    expect(flow.screen.value.lostTracks.map((entry) => entry.track)).toEqual([
+      "TRACK-2",
+      "TRACK-3",
+    ]);
+
+    await flow.setLost("TRACK2", true);
+    expect(flow.screen.value.lostTracks.map((entry) => entry.track)).toEqual([
+      "TRACK-2",
+      "TRACK-3",
+    ]);
+    expect(flow.screen.value.lostTracks.find((entry) => entry.track === "TRACK-2")?.lost).toBe(
+      true,
+    );
+  });
+
+  it("derives the ticket goods, split and progress as screen facts", async () => {
     const f = fixture([item(20, ["TRACK-1", "TRACK-2"]), item(21, ["DUP"]), item(22, ["DUP"])]);
     const scanner = new ScriptedScanner();
     const flow = scanned(f, scanner);
@@ -361,18 +422,29 @@ describe("receiving flow", () => {
 
     flow.startScanning();
     scanner.emit("track-2");
-    expect(flow.screen.value.activeItem?.id).toBe(20);
-    expect(flow.screen.value.activeCustomer).toBe("Катя");
-    expect(flow.screen.value.siblings.map((sibling) => sibling.key)).toEqual(["20:0", "20:1"]);
-    expect(flow.screen.value.hasSibling).toBe(true);
+    expect(flow.screen.value.activeTrack).toBe("TRACK-2");
+    expect(flow.screen.value.activeItems).toEqual([
+      {
+        id: 20,
+        name: "Товар 20",
+        customer: "Катя",
+        quantity: 1,
+        key: "20:1",
+        weight: undefined,
+      },
+    ]);
+    expect(flow.screen.value.splitCount).toBe(1);
     expect(flow.screen.value.progressWidth).toBe("0%");
-    expect(flow.screen.value.progressText).toBe("0 / 4 трека · 0 г");
+    expect(flow.screen.value.progressText).toBe("0 / 3 трека · 0 г");
+    expect(flow.screen.value.trackOptions.map((option) => option.title)).toEqual([
+      "Товар 20",
+      "Товар 20",
+      "Товар 21, Товар 22",
+    ]);
 
     flow.back();
     scanner.emit("dup");
-    expect(flow.screen.value.choices).toEqual([
-      { key: "21:0", name: "Товар 21", detail: "Катя · 1/1" },
-      { key: "22:0", name: "Товар 22", detail: "Катя · 1/1" },
-    ]);
+    expect(flow.screen.value.activeItems.map((entry) => entry.id)).toEqual([21, 22]);
+    expect(flow.screen.value.splitCount).toBe(2);
   });
 });

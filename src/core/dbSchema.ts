@@ -75,6 +75,7 @@ export interface ParcelItemRow {
   customerId: number;
   trackNumbers: string;
   weightsG: string;
+  lostTracks?: string;
   status: ParcelItemStatus;
   tracksCompletedAt?: string;
   createdAt: string;

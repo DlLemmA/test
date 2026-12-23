@@ -10,26 +10,25 @@ import { iconHtml } from "@/core/iconHtml";
 import type { Customer } from "@/features/customers/kernel/domain";
 import { customerLabel } from "@/features/customers/kernel/presentation/CustomerPresentation";
 import { Parcel, shippingInfoComplete, type ParcelItem } from "@/features/parcels/kernel/domain";
-import { TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
+import { ITEM_FORMS, TRACK_FORMS } from "@/features/parcels/kernel/presentation/ParcelPresentation";
 import {
   initialReceivingState,
-  isUnitDone,
+  isTrackDone,
   receivingFacts,
   receivingReducer,
-  unitsForTrack,
+  trackUnits,
+  unitKey,
   weightsForItem,
   type ReceivingEvent,
   type ReceivingFacts,
   type ReceivingState,
-  type ReceivingUnit,
 } from "./model/Receiving";
 import { describeCameraError, type Scanner } from "./adapters/scanner";
 
 export interface ReceivingStore {
   load(parcelId: number): Promise<{ parcel: Parcel; items: ParcelItem[]; customers: Customer[] }>;
   saveWeights(itemId: number, weightsG: number[]): Promise<ParcelItem>;
-  markLost(itemId: number): Promise<ParcelItem>;
-  restoreItem(itemId: number): Promise<ParcelItem>;
+  saveLostTracks(itemId: number, lostTracks: boolean[]): Promise<ParcelItem>;
 }
 
 export type ReceivingFlowError = { message: string; label: string };
@@ -52,21 +51,36 @@ export type TrackOption = {
   search: string;
 };
 
+export type ReceivingTicketItem = {
+  id: number;
+  name: string;
+  customer: string;
+  quantity: number;
+  /** Unit key (`itemId:idx`) whose weight field edits this good's share. */
+  key: string;
+  weight: number | undefined;
+};
+
+export type ReceivingLostTrack = {
+  norm: string;
+  track: string;
+  title: string;
+  detail: string;
+  lost: boolean;
+};
+
 /** Everything the page renders, derived from flow state plus shell-only inputs. */
 export type ReceivingScreenFacts = {
   progressText: string;
   progressWidth: string;
   hasShippingInfo: boolean;
-  activeUnit: ReceivingUnit | null;
-  activeItem: ParcelItem | null;
-  activeCustomer: string;
-  activeLost: boolean;
+  activeNorm: string | null;
+  activeTrack: string;
+  activeItems: readonly ReceivingTicketItem[];
+  lostTracks: readonly ReceivingLostTrack[];
   currentWeight: number | undefined;
+  splitCount: number;
   saveWeightLabel: string;
-  siblings: readonly { key: string; cls: string; label: string; unprocessed: boolean }[];
-  itemUnitCount: number;
-  hasSibling: boolean;
-  choices: readonly { key: string; name: string; detail: string }[];
   trackOptions: readonly TrackOption[];
 };
 
@@ -84,12 +98,10 @@ export type UseReceivingFlow = {
   startScanning(): void;
   back(): void;
   scan(code: string): void;
-  choose(key: string): void;
-  ticket(key: string): void;
-  nextSibling(): void;
-  weight(key: string, grams: number): Promise<void>;
-  setLost(itemId: number, lost: boolean): Promise<void>;
-  affectedItemIds(key: string): number[];
+  weight(norm: string, grams: number): Promise<void>;
+  weightShares(norm: string, shares: readonly { key: string; grams: number }[]): Promise<void>;
+  setLost(norm: string, lost: boolean): Promise<void>;
+  affectedItemIds(norm: string): number[];
   toggleCamera(): void;
   toggleTorch(): Promise<void>;
   close(): void;
@@ -114,81 +126,96 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     return customer ? customerLabel(customer) : "";
   }
 
+  function itemById(itemId: number): ParcelItem | undefined {
+    return state.value.items.find((entry) => entry.id === itemId);
+  }
+
+  function itemsForNorm(norm: string): ParcelItem[] {
+    const seen = new Set<number>();
+    const result: ParcelItem[] = [];
+    for (const unit of trackUnits(state.value, norm)) {
+      if (seen.has(unit.itemId)) continue;
+      const item = itemById(unit.itemId);
+      if (!item) continue;
+      seen.add(unit.itemId);
+      result.push(item);
+    }
+    return result;
+  }
+
   const screen = computed<ReceivingScreenFacts>(() => {
-    const activeUnit = state.value.activeKey
-      ? state.value.byKey.get(state.value.activeKey)
+    const activeNorm = state.value.activeNorm;
+    const activeUnits = activeNorm ? trackUnits(state.value, activeNorm) : [];
+    const activeTrack = activeUnits[0]?.track ?? "";
+    const activeItems: ReceivingTicketItem[] = [];
+    const seenItems = new Set<number>();
+    for (const unit of activeUnits) {
+      if (seenItems.has(unit.itemId)) continue;
+      const item = itemById(unit.itemId);
+      if (!item) continue;
+      seenItems.add(unit.itemId);
+      activeItems.push({
+        id: item.id,
+        name: item.name,
+        customer: customerName(item.customerId),
+        quantity: item.quantity,
+        key: unit.key,
+        weight: state.value.weights.get(unit.key),
+      });
+    }
+    const hasWeight = activeUnits.some((unit) => state.value.weights.has(unit.key));
+    const currentWeight = hasWeight
+      ? activeUnits.reduce((total, unit) => total + (state.value.weights.get(unit.key) ?? 0), 0)
       : undefined;
-    const activeItem = activeUnit
-      ? state.value.items.find((item) => item.id === activeUnit.itemId)
-      : undefined;
-    const currentWeight = activeUnit ? state.value.weights.get(activeUnit.key) : undefined;
-    const siblings = activeUnit
-      ? state.value.units
-          .filter((candidate) => candidate.itemId === activeUnit.itemId)
-          .map((candidate) => {
-            const candidateWeight = state.value.weights.get(candidate.key);
-            const unprocessed = !isUnitDone(state.value, candidate);
-            const cls =
-              candidate.key === activeUnit.key ? "is-current" : !unprocessed ? "is-done" : "";
-            return {
-              key: candidate.key,
-              cls,
-              unprocessed,
-              label: `${candidateWeight ? iconHtml.check : ""}${candidate.idx + 1}${candidateWeight ? ` · ${candidateWeight} г` : ""}`,
-            };
-          })
-      : [];
-    const itemUnitCount = activeUnit
-      ? state.value.units.filter((candidate) => candidate.itemId === activeUnit.itemId).length
-      : 0;
-    const choices = state.value.choices.flatMap((key) => {
-      const unit = state.value.byKey.get(key);
-      if (!unit) return [];
-      const item = state.value.items.find((entry) => entry.id === unit.itemId);
-      if (!item) return [];
-      const list = state.value.units.filter((candidate) => candidate.itemId === unit.itemId);
-      const weightG = state.value.weights.get(unit.key);
-      return [
-        {
-          key: unit.key,
-          name: item.name,
-          detail: `${customerName(item.customerId)} · ${unit.idx + 1}/${list.length}${weightG ? ` · ${weightG} г` : ""}`,
-        },
-      ];
-    });
-    const trackOptions = state.value.units
-      .filter((unit) => !isUnitDone(state.value, unit))
-      .map((unit) => {
-        const item = state.value.items.find((entry) => entry.id === unit.itemId);
-        const siblingsForItem = state.value.units.filter(
-          (candidate) => candidate.itemId === unit.itemId,
+
+    const lostTracks: ReceivingLostTrack[] = [];
+    for (const [norm, units] of state.value.byNorm.entries()) {
+      const first = units[0];
+      if (!first) continue;
+      // Scanned or weighed tracks are present in hand and cannot be lost.
+      if (units.some((unit) => state.value.done.has(unit.key))) continue;
+      const items = itemsForNorm(norm);
+      lostTracks.push({
+        norm,
+        track: first.track,
+        title: items.map((item) => item.name).join(", ") || "Товар",
+        detail: [...new Set(items.map((item) => customerName(item.customerId)))].join(", "),
+        lost: units.every((unit) => state.value.lost.has(unit.key)),
+      });
+    }
+
+    const trackOptions = [...state.value.byNorm.entries()]
+      .filter(([norm]) => !isTrackDone(state.value, norm))
+      .flatMap(([norm, units]) => {
+        const first = units[0];
+        if (!first) return [];
+        const items = itemsForNorm(norm);
+        const names = items.map((item) => item.name).join(", ");
+        const customers = [...new Set(items.map((item) => customerName(item.customerId)))].join(
+          ", ",
         );
-        const customer = item ? customerName(item.customerId) : "";
-        return {
-          key: unit.key,
-          track: unit.track,
-          title: item?.name ?? "Товар",
-          detail: `${customer} · трек ${unit.idx + 1}/${siblingsForItem.length}`,
-          search: `${unit.track} ${unit.norm} ${item?.name ?? ""} ${customer}`,
-        };
+        return [
+          {
+            key: norm,
+            track: first.track,
+            title: names || "Товар",
+            detail: customers,
+            search: `${first.track} ${norm} ${names} ${customers}`,
+          },
+        ];
       });
 
     return {
-      progressText: `${facts.value.units - facts.value.remaining} / ${t(TRACK_FORMS, facts.value.units)} · ${facts.value.totalWeightG} г`,
-      progressWidth: `${facts.value.units ? ((facts.value.units - facts.value.remaining) / facts.value.units) * 100 : 100}%`,
+      progressText: `${facts.value.processed} / ${t(TRACK_FORMS, facts.value.tracks)} · ${facts.value.totalWeightG} г`,
+      progressWidth: `${facts.value.tracks ? (facts.value.processed / facts.value.tracks) * 100 : 100}%`,
       hasShippingInfo: shippingInfoComplete(state.value.parcel),
-      activeUnit: activeUnit ?? null,
-      activeItem: activeItem ?? null,
-      activeCustomer: activeItem ? customerName(activeItem.customerId) : "",
-      activeLost: activeItem ? state.value.lost.has(activeItem.id) : false,
+      activeNorm,
+      activeTrack,
+      activeItems,
+      lostTracks,
       currentWeight,
-      saveWeightLabel: `${iconHtml.check} ${currentWeight ? "Перезаписать вес" : "Сохранить вес"}`,
-      siblings,
-      itemUnitCount,
-      hasSibling: siblings.some(
-        (sibling) => sibling.key !== activeUnit?.key && sibling.unprocessed,
-      ),
-      choices,
+      splitCount: activeItems.length,
+      saveWeightLabel: `${iconHtml.check} ${currentWeight != null ? "Перезаписать вес" : "Сохранить вес"}`,
       trackOptions,
     };
   });
@@ -201,7 +228,7 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
   const hint = ref("Сканируйте трек-номер");
   let closed = false;
   let retry: (() => void) | null = null;
-  let lastTicketKey: string | null = null;
+  let lastTicketNorm: string | null = null;
 
   function resetTorch(): void {
     torchAvailable.value = false;
@@ -328,14 +355,14 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     state.value = next;
     if (state.value.step === "scanning") hint.value = "Сканируйте трек-номер";
     if (state.value.step === "ticket") {
-      if (state.value.activeKey !== lastTicketKey) {
-        lastTicketKey = state.value.activeKey;
+      if (state.value.activeNorm !== lastTicketNorm) {
+        lastTicketNorm = state.value.activeNorm;
         deps.onWeightFocus();
       }
     } else {
       // Forgetting the previous ticket makes a rescan of the same track focus
       // the weight field again.
-      lastTicketKey = null;
+      lastTicketNorm = null;
     }
     syncCamera();
   }
@@ -344,8 +371,8 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     return state.value.items.find((item) => item.id === itemId)?.name ?? "Товар";
   }
 
-  function affectedItemIds(key: string): number[] {
-    return [...new Set(unitsForTrack(state.value, key).map((unit) => unit.itemId))];
+  function affectedItemIds(norm: string): number[] {
+    return [...new Set(trackUnits(state.value, norm).map((unit) => unit.itemId))];
   }
 
   async function persistWeights(
@@ -375,34 +402,84 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     }
   }
 
-  async function weight(key: string, grams: number): Promise<void> {
-    const unit = state.value.byKey.get(key);
-    if (!unit) return;
-    const itemIds = affectedItemIds(key);
-    dispatch({ type: "weight", key, grams });
+  async function syncWeights(norm: string, total: number, onSuccess?: () => void): Promise<void> {
+    const itemIds = affectedItemIds(norm);
     await persistWeights(itemIds, () => {
-      deps.notify(`${itemName(unit.itemId)} · ${unit.track} · ${grams} г сохранено`, "success");
+      const unit = trackUnits(state.value, norm)[0];
+      const track = unit?.track ?? norm;
+      const message =
+        itemIds.length > 1
+          ? `Трек ${track} · ${total} г — вес разделён на ${t(ITEM_FORMS, itemIds.length)}`
+          : `${itemName(unit?.itemId ?? 0)} · ${track} · ${total} г сохранено`;
+      deps.notify(message, "success");
+      onSuccess?.();
     });
   }
 
-  async function setLost(itemId: number, lost: boolean): Promise<void> {
-    const item = state.value.items.find((entry) => entry.id === itemId);
-    if (!item) return;
+  async function weight(norm: string, grams: number): Promise<void> {
+    const unit = trackUnits(state.value, norm)[0];
+    if (!unit) return;
+    dispatch({ type: "weight", norm, grams });
+    await syncWeights(norm, grams);
+  }
+
+  async function weightShares(
+    norm: string,
+    shares: readonly { key: string; grams: number }[],
+  ): Promise<void> {
+    const matched = trackUnits(state.value, norm);
+    if (!matched.length) return;
+    if (
+      shares.length !== matched.length ||
+      shares.some(
+        (share) =>
+          !matched.some((unit) => unit.key === share.key) ||
+          !Number.isFinite(share.grams) ||
+          share.grams < 0,
+      )
+    ) {
+      return;
+    }
+    const total = shares.reduce((sum, share) => sum + share.grams, 0);
+    dispatch({ type: "shares", norm, shares });
+    await syncWeights(norm, total);
+  }
+
+  async function setLost(norm: string, lost: boolean): Promise<void> {
+    const matched = trackUnits(state.value, norm);
+    const unit = matched[0];
+    if (!unit) return;
+    // A scanned or weighed track was physically in hand and cannot be lost.
+    if (matched.some((entry) => state.value.done.has(entry.key))) return;
+    const itemIds = affectedItemIds(norm);
+    const matchedKeys = new Set(matched.map((entry) => entry.key));
     try {
-      const saved = lost ? await deps.store.markLost(itemId) : await deps.store.restoreItem(itemId);
-      dispatch({ type: lost ? "lost" : "restore", itemId });
-      dispatch({ type: "itemSaved", item: saved });
+      const saved = await Promise.all(
+        itemIds.map((itemId) => {
+          const item = itemById(itemId);
+          if (!item) return Promise.resolve(null);
+          const lostTracks = item.trackNumbers.map((_, idx) => {
+            const key = unitKey(itemId, idx);
+            return matchedKeys.has(key) ? lost : state.value.lost.has(key);
+          });
+          return deps.store.saveLostTracks(itemId, lostTracks);
+        }),
+      );
+      dispatch({ type: lost ? "lost" : "restore", norm });
+      for (const item of saved) {
+        if (item) dispatch({ type: "itemSaved", item });
+      }
       hideError();
-      deps.notify(`${item.name} — ${lost ? "потерян" : "не потерян"}`, lost ? "warn" : "info");
+      deps.notify(`${unit.track} — ${lost ? "потерян" : "не потерян"}`, lost ? "warn" : "info");
     } catch (err) {
       console.error(err);
       showError(
         lost
-          ? "Не удалось отметить потерю. Попробуйте ещё раз."
-          : "Не удалось вернуть товар. Попробуйте ещё раз.",
+          ? "Не удалось отметить трек потерянным. Попробуйте ещё раз."
+          : "Не удалось вернуть трек. Попробуйте ещё раз.",
         "Повторить",
         () => {
-          void setLost(itemId, lost);
+          void setLost(norm, lost);
         },
       );
     }
@@ -422,18 +499,6 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     const found = state.value.step !== "unknown";
     hint.value = found ? "Трек найден" : "Трек не найден в этой посылке";
     deps.onScan(found, code);
-  }
-
-  function choose(key: string): void {
-    dispatch({ type: "choose", key });
-  }
-
-  function ticket(key: string): void {
-    dispatch({ type: "ticket", key });
-  }
-
-  function nextSibling(): void {
-    dispatch({ type: "nextSibling" });
   }
 
   function toggleCamera(): void {
@@ -484,10 +549,8 @@ export function useReceivingFlow(parcelId: number, deps: ReceivingFlowDeps): Use
     startScanning,
     back,
     scan,
-    choose,
-    ticket,
-    nextSibling,
     weight,
+    weightShares,
     setLost,
     affectedItemIds,
     toggleCamera,

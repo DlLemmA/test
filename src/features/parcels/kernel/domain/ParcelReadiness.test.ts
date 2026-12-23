@@ -25,6 +25,7 @@ function item(
     status?: "ordered" | "shipped" | "received" | "lost";
     trackNumbers?: string[];
     weightsG?: number[];
+    lostTracks?: boolean[];
     tracksCompletedAt?: string;
   } = {},
 ) {
@@ -39,6 +40,7 @@ function item(
     customerId: 1,
     trackNumbers: JSON.stringify(overrides.trackNumbers ?? ["TRACK-1"]),
     weightsG: JSON.stringify(overrides.weightsG ?? [100]),
+    lostTracks: JSON.stringify(overrides.lostTracks ?? []),
     status: overrides.status ?? "shipped",
     tracksCompletedAt: overrides.tracksCompletedAt,
     createdAt: "2026-11-23T00:00:00.000Z",
@@ -123,6 +125,23 @@ describe("item readiness facts", () => {
     expect(itemWeightState(item(2, { trackNumbers: ["A", "B"], weightsG: [100, 200] })).ok).toBe(
       true,
     );
+  });
+
+  it("exempts only the lost tracks of a partially lost item", () => {
+    const partial = item(1, {
+      trackNumbers: ["A", "B"],
+      weightsG: [100, 0],
+      lostTracks: [false, true],
+    });
+    const stillMissing = item(2, {
+      trackNumbers: ["C", "D"],
+      weightsG: [100, 0],
+      lostTracks: [false, false],
+    });
+
+    expect(itemWeightState(partial)).toMatchObject({ filled: 2, needed: 2, ok: true });
+    expect(itemWeightState(stillMissing)).toMatchObject({ filled: 1, needed: 2, ok: false });
+    expect(itemsWithMissingWeights([partial, stillMissing]).map((entry) => entry.id)).toEqual([2]);
   });
 
   it("counts tracked items that still block finishing, ignoring lost and trackless goods", () => {
