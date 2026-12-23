@@ -1,43 +1,41 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onScopeDispose, ref, useTemplateRef } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, nextTick, reactive, ref, useTemplateRef } from "vue";
+import type { UnwrapNestedRefs } from "vue";
+import { useRouter } from "vue-router";
 import { useMutation, useQueryCache } from "@pinia/colada";
-import { parcelKeys } from "@/core/queryKeys";
-import type { Customer } from "@/features/customers/kernel/domain";
-import { customerLabel } from "@/features/customers/kernel/presentation/CustomerPresentation";
 import { toastState } from "@/core/state";
-import { cny, byn, t } from "@/core/utils";
+import { byn, cny, t } from "@/core/utils";
 import { messageFromError } from "@/core/validation";
-import { reconcileBatch, type BatchItemInput, type Parcel } from "@/features/parcels/kernel/domain";
-import AppIcon from "@/features/shared/ui/AppIcon.vue";
-import ScreenState from "@/features/shared/ui/ScreenState.vue";
-import WizardSteps from "@/features/shared/ui/WizardSteps.vue";
-import type { WizardStep } from "@/features/shared/ui/wizardSteps";
-import CustomerCombo from "@/features/customers/ui/CustomerCombo.vue";
-import { previewImport, type ItemRow } from "../model/batchImport";
 import {
-  formatDateNumeric,
   ITEM_BARE_FORMS,
   UNIT_OPTIONS,
 } from "@/features/parcels/kernel/presentation/ParcelPresentation";
-import { parcelStatusInfo } from "@/features/parcels/kernel/presentation/ParcelStatusInfo";
-import {
-  batchTotalsDraft,
-  batchUiItemDraft,
-} from "@/features/parcels/kernel/presentation/detailFormDrafts";
-import { parcelAddDeps } from "../ParcelAddDeps";
+import CustomerCombo from "@/features/customers/ui/CustomerCombo.vue";
+import AppIcon from "@/features/shared/ui/AppIcon.vue";
+import AppSelect from "@/features/shared/ui/AppSelect.vue";
+import ScreenState from "@/features/shared/ui/ScreenState.vue";
+import BatchImportPreview from "./BatchImportPreview.vue";
+import { useParcelAddForm, type BatchSaveInput } from "./useParcelAddForm";
 
-const deps = parcelAddDeps();
-const route = useRoute();
+type BatchForm = UnwrapNestedRefs<ReturnType<typeof useParcelAddForm>>;
+
+const form = reactive(useParcelAddForm()) as unknown as BatchForm;
 const router = useRouter();
 const queryCache = useQueryCache();
 
+const root = useTemplateRef<HTMLFormElement>("root");
+const combo = useTemplateRef<InstanceType<typeof CustomerCombo>>("combo");
+const csvArea = useTemplateRef<HTMLTextAreaElement>("csvArea");
+const saveErrorEl = useTemplateRef<HTMLDivElement>("saveErrorEl");
+const saveError = ref("");
+
+const parcelOptions = computed(() => [
+  { value: 0, label: "Новая посылка" },
+  ...form.parcelOptions.map((option) => ({ value: option.id, label: option.label })),
+]);
+
 const { mutateAsync: saveParcelBatch, isLoading: saving } = useMutation({
-  mutation: async (input: {
-    parcelId: number;
-    items: BatchItemInput[];
-    totals: { totalCNY: number; totalBYN: number };
-  }) => {
+  mutation: async (input: BatchSaveInput) => {
     const services = await import("@/features/shared/services");
     if (input.parcelId === 0) {
       return services.createParcelBatch(input.items, input.totals);
@@ -49,340 +47,38 @@ const { mutateAsync: saveParcelBatch, isLoading: saving } = useMutation({
   },
 });
 
-type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
-
-const STEP_LABELS = ["Данные заказа", "Товары", "Проверка"] as const;
-const STEP_IDS = ["sums", "items", "review"] as const;
-
-const step = ref(1);
-const phase = ref<"loading" | "ready" | "error">("loading");
-const drafts = ref<Parcel[]>([]);
-/** 0 — create a new parcel; otherwise append the batch to this draft.
- * Defaults to the newest draft; new parcel is an explicit option. */
-const selectedParcelId = ref(0);
-const customers = ref<Customer[]>([]);
-const expectedRaw = ref("");
-const cnyRaw = ref("");
-const bynRaw = ref("");
-const expectedCount = ref<number | null>(null);
-const totalCNY = ref(0);
-const totalBYN = ref(0);
-const items = ref<BatchItemInput[]>([]);
-const selectedCustomerId = ref<number | null>(null);
-const csvText = ref("");
-const csvPreview = computed(() => (csvText.value.trim() ? previewImport(csvText.value) : null));
-const formError = ref("");
-const saveError = ref("");
-const saveErrorEl = useTemplateRef<HTMLDivElement>("saveErrorEl");
-
-const root = useTemplateRef<HTMLElement>("root");
-const stage1Form = useTemplateRef<HTMLFormElement>("stage1Form");
-const cnyInput = useTemplateRef<HTMLInputElement>("cnyInput");
-const bynInput = useTemplateRef<HTMLInputElement>("bynInput");
-const expectedInput = useTemplateRef<HTMLInputElement>("expectedInput");
-const csvTextArea = useTemplateRef<HTMLTextAreaElement>("csvTextArea");
-const combo = useTemplateRef<InstanceType<typeof CustomerCombo>>("combo");
-
-let initialized = false;
-
-const rate = computed(() => (totalCNY.value > 0 ? totalBYN.value / totalCNY.value : 0));
-const currentCNY = computed(() => items.value.reduce((sum, item) => sum + item.priceCNY, 0));
-const currentBYN = computed(() => items.value.reduce((sum, item) => sum + item.priceBYN, 0));
-const remaining = computed(() => Math.max(0, totalCNY.value - currentCNY.value));
-const progress = computed(() =>
-  Math.min(100, Math.round((currentCNY.value / (totalCNY.value || 1)) * 100)),
-);
-const rateFillStyle = computed(() => ({ transform: `scaleX(${progress.value / 100})` }));
-const steps = computed<WizardStep[]>(() =>
-  STEP_LABELS.map((label, index) => {
-    const number = index + 1;
-    return {
-      id: STEP_IDS[index]!,
-      label,
-      disabled: number > step.value,
-      title: number > step.value ? "Сначала заполните предыдущий шаг" : undefined,
-      backValue: number < step.value ? number : undefined,
-    };
-  }),
-);
-
-const review = computed(
-  () => reconcileBatch(items.value, { totalCNY: totalCNY.value, totalBYN: totalBYN.value }).review,
-);
-const countMismatch = computed(
-  () => expectedCount.value !== null && expectedCount.value !== items.value.length,
-);
-const overPaid = computed(() => review.value.kind === "overpayment");
-const hasDiff = computed(() => review.value.kind !== "balanced");
-const diffLabel = computed(() =>
-  review.value.distributed
-    ? "Комиссия (распределится по товарам)"
-    : overPaid.value
-      ? "Добавлено сверх оплаты"
-      : hasDiff.value
-        ? "Разница не распределена"
-        : "Не учтено",
-);
-const diffValue = computed(() =>
-  hasDiff.value
-    ? `${cny(review.value.absCNY)} · ${byn(review.value.absBYN)}`
-    : `${cny(0)} · ${byn(0)}`,
-);
-const notice = computed(() => {
-  const r = review.value;
-  if (r.distributed) {
-    return `Похоже на комиссию сервиса оплаты: ${cny(r.absCNY)} (${r.commissionPercent.toFixed(1)}% от суммы товаров) = ${byn(r.absBYN)}. При сохранении она будет добавлена к ценам товаров пропорционально их стоимости — каждый заказчик заплатит свою долю, а не только вы.`;
-  }
-  if (overPaid.value) {
-    return `Сумма товаров превышает оплату на ${cny(r.absCNY)} (${byn(r.absBYN)}). Проверьте цены товаров.`;
-  }
-  if (hasDiff.value) {
-    return `Разница ${cny(r.absCNY)} · ${byn(r.absBYN)} не будет добавлена к ценам товаров: проверьте суммы в обеих валютах.`;
-  }
-  return "Вся сумма распределена по товарам. Неучтённых BYN нет.";
-});
-const reviewCustomer = computed(() => {
-  const fromItem = items.value[0]?.customerId ?? selectedCustomerId.value;
-  const customer = customers.value.find((c) => c.id === fromItem);
-  return customerLabel({
-    name: customer?.name ?? "Без заказчика",
-    autoPaid: customer?.autoPaid ?? false,
-  });
-});
-const reviewSelfPay = computed(() => {
-  const fromItem = items.value[0]?.customerId ?? selectedCustomerId.value;
-  return customers.value.find((c) => c.id === fromItem)?.autoPaid ?? false;
-});
-
-const loadScope = new AbortController();
-onScopeDispose(() => loadScope.abort());
-
-async function load(): Promise<void> {
-  phase.value = "loading";
-  try {
-    const { drafts: foundDrafts, customers: foundCustomers } = await deps.loadOptions();
-    if (loadScope.signal.aborted) return;
-
-    drafts.value = foundDrafts;
-    const latestDraftId = drafts.value[0]?.id ?? 0;
-    if (!initialized) {
-      const preset = Number(route.params.parcelId);
-      selectedParcelId.value =
-        drafts.value.find((parcel) => parcel.id === preset)?.id ?? latestDraftId;
-      selectedCustomerId.value = foundCustomers[0]?.id ?? null;
-      initialized = true;
-    } else if (
-      selectedParcelId.value !== 0 &&
-      !drafts.value.some((parcel) => parcel.id === selectedParcelId.value)
-    ) {
-      selectedParcelId.value = latestDraftId;
-    }
-    customers.value = foundCustomers;
-    phase.value = "ready";
-  } catch (error) {
-    if (!loadScope.signal.aborted) phase.value = "error";
-    console.error(error);
-  }
-}
-onMounted(load);
-
-function refresh(): void {
-  void load();
-}
-
-function focusNext(selector: string): void {
-  void nextTick(() => root.value?.querySelector<HTMLElement>(selector)?.focus());
-}
-
-function navigateStep(id: string): void {
-  const next = STEP_IDS.indexOf(id as (typeof STEP_IDS)[number]) + 1;
-  if (next <= 0 || next >= step.value) return;
-  step.value = next;
-  focusNext("[data-autofocus]");
-}
-
-function setFieldError(field: Field | null, message: string | undefined): boolean {
-  const invalid = Boolean(message);
-  if (!field) return !invalid;
-  field.setCustomValidity(message ?? "");
-  field.setAttribute("aria-invalid", String(invalid));
-  return !invalid;
-}
-
-function clearFieldError(event: Event): void {
-  const field = event.target as Field | null;
-  if (!field || typeof field.setCustomValidity !== "function") return;
-  field.setCustomValidity("");
-  field.removeAttribute("aria-invalid");
-  formError.value = "";
-  saveError.value = "";
-}
-
-async function submitStep1(): Promise<void> {
-  const draft = batchTotalsDraft({
-    expected: expectedRaw.value,
-    cny: cnyRaw.value,
-    byn: bynRaw.value,
-  });
-  const fieldErrors = draft.ok ? {} : draft.fieldErrors;
-  const cnyValid = setFieldError(cnyInput.value, fieldErrors.cny);
-  const bynValid = setFieldError(bynInput.value, fieldErrors.byn);
-  const expectedValid = setFieldError(expectedInput.value, fieldErrors.expected);
-  if (!draft.ok) {
-    formError.value = draft.message;
-    const first = draft.fields[0];
-    if (first === "expected") expectedInput.value?.focus();
-    else if (first === "cny") cnyInput.value?.focus();
-    else if (first === "byn") bynInput.value?.focus();
-    else if (!cnyValid) cnyInput.value?.focus();
-    else if (!bynValid) bynInput.value?.focus();
-    else expectedInput.value?.focus();
-    return;
-  }
-
-  let selected = currentCustomer();
-  if (!selected) {
-    if (!(await combo.value?.commit())) {
-      formError.value = "Укажите заказчика для партии";
+function focusKey(key: string | undefined): void {
+  if (!key) return;
+  void nextTick(() => {
+    if (key === "customer") {
       combo.value?.focus();
       return;
     }
-    selected = currentCustomer();
-  }
-  if (!selected) {
-    formError.value = "Укажите заказчика для партии";
-    combo.value?.focus();
-    return;
-  }
-
-  formError.value = "";
-  expectedCount.value = draft.value.expectedCount;
-  totalCNY.value = draft.value.totalCNY;
-  totalBYN.value = draft.value.totalBYN;
-  step.value = 2;
-  focusNext("[data-autofocus]");
-}
-
-function currentCustomer(): Customer | null {
-  return customers.value.find((customer) => customer.id === selectedCustomerId.value) ?? null;
-}
-
-function onCustomerCreated(customer: Customer): void {
-  customers.value.push(customer);
-}
-
-async function checkCustomer(): Promise<boolean> {
-  const selected = currentCustomer();
-  if (selected) return true;
-  if (!(await combo.value?.commit())) {
-    formError.value = "Укажите заказчика для партии";
-    combo.value?.focus();
-    return false;
-  }
-  return currentCustomer() !== null;
-}
-
-function appendRows(rows: ItemRow[]): void {
-  const customerId = currentCustomer()?.id ?? selectedCustomerId.value ?? 0;
-  for (const row of rows) {
-    items.value.push({
-      ...row,
-      priceBYN: Math.round(row.priceCNY * rate.value * 100) / 100,
-      customerId,
-    });
-  }
-}
-
-async function addPlainBatch(): Promise<void> {
-  // iOS only opens the keyboard inside the tap gesture, before any await.
-  csvTextArea.value?.focus();
-  if (!(await checkCustomer())) return;
-  if (!csvText.value.trim()) {
-    formError.value = "Вставьте строки для импорта";
-    csvTextArea.value?.focus();
-    return;
-  }
-  const preview = previewImport(csvText.value);
-  if (preview.error) {
-    setFieldError(csvTextArea.value, preview.error);
-    formError.value = preview.error;
-    csvTextArea.value?.focus();
-    return;
-  }
-  appendRows(preview.rows);
-  csvText.value = "";
-  toastState.add({ message: `Добавлено в партию: ${preview.rows.length}`, type: "success" });
-  focusNext("[data-autofocus]");
-}
-
-function removeItem(index: number): void {
-  items.value.splice(index, 1);
-}
-
-function itemField(index: number, field: "name" | "price" | "qty"): Field | null {
-  return root.value?.querySelector<Field>(`[data-item-${field}="${index}"]`) ?? null;
-}
-
-function syncItemPrice(index: number): void {
-  const item = items.value[index];
-  if (!item) return;
-  item.priceBYN = Math.round(Number(item.priceCNY) * rate.value * 100) / 100;
-}
-
-function validateItemField(index: number, field: "name" | "price" | "qty"): boolean {
-  const item = items.value[index];
-  const input = itemField(index, field);
-  if (!item) return false;
-  const key = field === "price" ? "priceCNY" : field === "qty" ? "quantity" : "name";
-  const draft = batchUiItemDraft(item);
-  const valid = setFieldError(input, draft.ok ? undefined : draft.fieldErrors[key]);
-  if (valid) {
-    if (field === "price") syncItemPrice(index);
-    if (draft.ok) Object.assign(item, draft.value);
-  }
-  return valid;
-}
-
-function goToReview(): void {
-  if (items.value.length === 0) {
-    formError.value = "Добавьте хотя бы один товар в партию";
-    focusNext("#csvText");
-    return;
-  }
-  for (const [index, item] of items.value.entries()) {
-    item.name = item.name.trim();
-    if (!validateItemField(index, "name")) {
-      formError.value = "Проверьте выделенные поля";
-      itemField(index, "name")?.focus();
+    if (key === "csv") {
+      csvArea.value?.focus();
       return;
     }
-    if (!validateItemField(index, "qty")) {
-      formError.value = "Проверьте выделенные поля";
-      itemField(index, "qty")?.focus();
-      return;
-    }
-    if (!validateItemField(index, "price")) {
-      formError.value = "Проверьте выделенные поля";
-      itemField(index, "price")?.focus();
-      return;
-    }
-  }
-  formError.value = "";
-  step.value = 3;
-  focusNext("[data-autofocus]");
+    root.value?.querySelector<HTMLElement>(`[data-add-focus="${key}"]`)?.focus();
+  });
+}
+
+async function onAddBatch(): Promise<void> {
+  const result = await form.addBatch(combo.value);
+  if (!result.ok) focusKey(result.focus);
 }
 
 async function saveBatch(): Promise<void> {
   if (saving.value) return;
   saveError.value = "";
+  const validation = form.validateForSave();
+  if (!validation.ok) {
+    focusKey(validation.focus);
+    return;
+  }
   try {
-    await saveParcelBatch({
-      parcelId: selectedParcelId.value,
-      items: items.value,
-      totals: { totalCNY: totalCNY.value, totalBYN: totalBYN.value },
-    });
+    await saveParcelBatch(validation.input);
     toastState.add({
-      message: `Партия сохранена (${t(ITEM_BARE_FORMS, items.value.length)})`,
+      message: `Партия сохранена (${t(ITEM_BARE_FORMS, validation.input.items.length)})`,
       type: "success",
     });
     void router.push({ name: "parcels" });
@@ -398,561 +94,722 @@ async function saveBatch(): Promise<void> {
 </script>
 
 <template>
-  <div ref="root" class="page page-batch">
-    <ScreenState
-      v-if="phase === 'loading'"
-      kind="loading"
-      skeleton="form"
-      title="Загружаем партию…"
-    />
-    <ScreenState
-      v-else-if="phase === 'error'"
-      kind="error"
-      message="Не удалось загрузить данные для партии. Проверьте соединение и попробуйте ещё раз."
-      action-label="Повторить"
-      @action="refresh"
-    />
-    <template v-else>
-      <header class="page-head">
-        <h1>
-          {{ step === 1 ? "Новая партия" : step === 2 ? "Товары партии" : "Проверка партии" }}
-        </h1>
-      </header>
+  <ScreenState
+    v-if="form.phase === 'loading'"
+    kind="loading"
+    skeleton="form"
+    title="Загружаем партию…"
+  />
+  <ScreenState
+    v-else-if="form.phase === 'error'"
+    kind="error"
+    message="Не удалось загрузить данные для партии. Проверьте соединение и попробуйте ещё раз."
+    action-label="Повторить"
+    @action="form.load()"
+  />
+  <form v-else ref="root" class="page page-add" novalidate @submit.prevent="saveBatch">
+    <header class="page-add__hero">
+      <h1>Новая партия</h1>
+    </header>
 
-      <WizardSteps
-        :steps="steps"
-        :current="STEP_IDS[step - 1]!"
-        label="Этапы"
-        @navigate="navigateStep"
-      />
-
-      <form
-        v-if="step === 1"
-        id="stage1Form"
-        ref="stage1Form"
-        novalidate
-        aria-label="Данные заказа"
-        @submit.prevent="submitStep1"
-        @input="clearFieldError"
-        @change="clearFieldError"
-      >
-        <p v-if="formError" class="field-error" role="alert">{{ formError }}</p>
-        <CustomerCombo
-          ref="combo"
-          v-model="selectedCustomerId"
-          :customers="customers"
-          @customer-created="onCustomerCreated"
-        />
-        <div class="field">
-          <label for="addParcelSelect">Добавить в посылку</label>
-          <div class="picker">
-            <select
+    <div class="page-add__groups">
+      <section class="page-add__group" aria-labelledby="add-parcel-title">
+        <h2 id="add-parcel-title" class="page-add__section-title">Посылка</h2>
+        <div class="page-add__panel">
+          <div class="page-add__row">
+            <label for="addParcelSelect">Добавить в посылку</label>
+            <AppSelect
               id="addParcelSelect"
-              v-model.number="selectedParcelId"
-              class="picker__control"
-              name="parcelId"
-            >
-              <option :value="0">Новая посылка</option>
-              <option v-for="parcel in drafts" :key="parcel.id" :value="parcel.id">
-                Посылка №{{ parcel.id }} · {{ parcelStatusInfo(parcel.status).label }} ·
-                {{ formatDateNumeric(parcel.createdAt) }}
-              </option>
-            </select>
-            <span class="picker__caret" aria-hidden="true" />
+              v-model="form.selectedParcelId"
+              :options="parcelOptions"
+              aria-label="Добавить в посылку"
+            />
           </div>
         </div>
-        <div class="field">
-          <label for="sumCNY">Сумма заказа, CNY *</label>
-          <input
-            id="sumCNY"
-            ref="cnyInput"
-            v-model="cnyRaw"
-            name="totalCNY"
-            type="number"
-            inputmode="decimal"
-            min="0.01"
-            step="0.01"
-            required
-            data-autofocus
-            enterkeyhint="next"
-            placeholder="Например, 1000"
-          />
-        </div>
-        <div class="field">
-          <label for="sumBYN">Сумма заказа, BYN *</label>
-          <input
-            id="sumBYN"
-            ref="bynInput"
-            v-model="bynRaw"
-            name="totalBYN"
-            type="number"
-            inputmode="decimal"
-            min="0.01"
-            step="0.01"
-            required
-            enterkeyhint="next"
-            placeholder="Например, 130"
-          />
-        </div>
-        <div class="field">
-          <label for="expectedItemsCount">Ожидаемое количество товаров</label>
-          <span id="expectedItemsHint" class="small muted block mb-1">
-            Сверим с количеством добавленных товаров на шаге проверки
-          </span>
-          <input
-            id="expectedItemsCount"
-            ref="expectedInput"
-            v-model="expectedRaw"
-            name="expectedItemsCount"
-            type="number"
-            inputmode="numeric"
-            min="1"
-            step="1"
-            aria-describedby="expectedItemsHint"
-            enterkeyhint="done"
-            placeholder="Например, 12"
-          />
-        </div>
-        <div class="form-actions">
-          <button type="submit" class="btn-primary w-full">
-            <AppIcon name="arrowRight" /> Далее: товары
-          </button>
-        </div>
-      </form>
+      </section>
 
-      <template v-else-if="step === 2">
-        <p v-if="formError" class="field-error" role="alert">{{ formError }}</p>
+      <section class="page-add__group" aria-labelledby="add-sums-title">
+        <h2 id="add-sums-title" class="page-add__section-title">Суммы заказа</h2>
+        <div class="page-add__panel">
+          <div class="page-add__sums">
+            <div class="page-add__field">
+              <label for="sumCNY">Сумма, CNY <i aria-hidden="true">*</i></label>
+              <input
+                id="sumCNY"
+                v-model="form.cnyRaw"
+                data-add-focus="cny"
+                class="font-mono tabular-nums"
+                type="number"
+                inputmode="decimal"
+                min="0.01"
+                step="0.01"
+                placeholder="1000"
+                :aria-invalid="form.errors.cny ? 'true' : undefined"
+              />
+              <p v-if="form.errors.cny" class="field-error">{{ form.errors.cny }}</p>
+            </div>
+            <div class="page-add__field">
+              <label for="sumBYN">Сумма, BYN <i aria-hidden="true">*</i></label>
+              <input
+                id="sumBYN"
+                v-model="form.bynRaw"
+                data-add-focus="byn"
+                class="font-mono tabular-nums"
+                type="number"
+                inputmode="decimal"
+                min="0.01"
+                step="0.01"
+                placeholder="130"
+                :aria-invalid="form.errors.byn ? 'true' : undefined"
+              />
+              <p v-if="form.errors.byn" class="field-error">{{ form.errors.byn }}</p>
+            </div>
+          </div>
+          <div class="page-add__row page-add__row--after-sums">
+            <label for="expectedItemsCount">Ожидаемое количество товаров</label>
+            <input
+              id="expectedItemsCount"
+              v-model="form.expectedRaw"
+              data-add-focus="expected"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              step="1"
+              placeholder="Например, 12"
+              :aria-invalid="form.errors.expected ? 'true' : undefined"
+            />
+            <p v-if="form.errors.expected" class="field-error">{{ form.errors.expected }}</p>
+          </div>
+        </div>
+      </section>
 
-        <div class="batch-add">
-          <div class="batch-add__group">
-            <p class="batch-add__label">Добавить строки</p>
-            <p class="small muted">
-              Формат строки: название, количество, единица (шт/уп/пар), цена CNY. Например: «Носки 1
-              шт 22,35».
-            </p>
+      <section class="page-add__group" aria-labelledby="add-goods-title">
+        <h2 id="add-goods-title" class="page-add__section-title">Товары</h2>
+        <div class="page-add__panel">
+          <div class="page-add__paste">
             <label for="csvText">Строки товаров</label>
+            <p class="page-add__hint">
+              Название, количество, единица (шт/уп/пар), цена CNY. Например: «Носки 1 шт 22,35».
+            </p>
             <textarea
               id="csvText"
-              ref="csvTextArea"
-              v-model="csvText"
-              rows="5"
-              data-autofocus
+              ref="csvArea"
+              v-model="form.csvText"
+              data-add-focus="csv"
+              rows="4"
               autocomplete="off"
               autocapitalize="none"
               autocorrect="off"
               spellcheck="false"
-              enterkeyhint="enter"
               placeholder="Носки 1 шт 22,35&#10;Кроссовки беговые 2 уп 45.50"
+              :aria-invalid="form.errors.csv ? 'true' : undefined"
             />
-            <div v-if="csvPreview" class="import-preview" aria-live="polite">
-              <p class="import-preview__title">Проверка строк</p>
-              <ol class="import-preview__lines">
-                <li
-                  v-for="line in csvPreview.lines"
-                  :key="line.number"
-                  class="import-preview__line"
-                  :class="{ 'is-error': Boolean(line.error) }"
-                  :data-line="line.number"
-                >
-                  <span class="import-preview__num">{{ line.number }}</span>
-                  <span class="import-preview__raw">{{ line.raw }}</span>
-                  <span v-if="line.error" class="import-preview__error">
-                    Строка {{ line.number }}: {{ line.error }}
-                  </span>
-                  <span v-else-if="line.row" class="import-preview__ok">
-                    {{ line.row.name }} · {{ line.row.quantity }} × {{ cny(line.row.priceCNY) }}
-                  </span>
-                </li>
-              </ol>
-            </div>
+            <p v-if="form.errors.csv" class="field-error">{{ form.errors.csv }}</p>
+            <BatchImportPreview v-if="form.csvPreview" :preview="form.csvPreview" />
           </div>
-          <div class="form-actions">
-            <button
-              type="button"
-              class="btn-secondary w-full"
-              id="addBatchBtn"
-              @click="addPlainBatch"
-            >
+
+          <div class="page-add__customer">
+            <CustomerCombo
+              ref="combo"
+              v-model="form.selectedCustomerId"
+              :customers="form.customers"
+              label="Заказчик"
+              required
+              placeholder="Выберите заказчика"
+              @customer-created="form.onCustomerCreated"
+            />
+            <p v-if="form.errors.customer" class="field-error" role="alert">
+              {{ form.errors.customer }}
+            </p>
+            <p v-else class="page-add__hint">
+              Заказчик для новых строк; после добавления поле очистится. У каждой строки заказчика
+              можно поменять.
+            </p>
+            <button type="button" class="page-add__add" id="addBatchBtn" @click="onAddBatch">
               <AppIcon name="plus" /> Добавить партию
             </button>
           </div>
         </div>
+      </section>
 
-        <div id="batchItemsList" class="batch-items">
-          <div v-for="(item, index) in items" :key="index" class="item batch-edit-row">
-            <div class="batch-edit-row__main">
-              <label :for="`itemName${index}`" class="sr-only">Название товара</label>
-              <input
-                :id="`itemName${index}`"
-                v-model="item.name"
-                :data-item-name="index"
-                class="batch-edit-row__name"
-                type="text"
-                required
-                autocomplete="off"
-                autocapitalize="sentences"
-                spellcheck="false"
-                enterkeyhint="next"
-                placeholder="Название"
-                @input="clearFieldError"
-                @blur="validateItemField(index, 'name')"
-              />
-              <label :for="`itemQty${index}`" class="sr-only">Количество</label>
-              <input
-                :id="`itemQty${index}`"
-                v-model.number="item.quantity"
-                :data-item-qty="index"
-                class="batch-edit-row__qty"
-                type="number"
-                inputmode="numeric"
-                min="1"
-                step="1"
-                required
-                enterkeyhint="next"
-                aria-label="Количество"
-                @input="clearFieldError"
-                @blur="validateItemField(index, 'qty')"
-              />
-              <label :for="`itemUnit${index}`" class="sr-only">Единица</label>
-              <div class="picker batch-edit-row__unit">
-                <select
-                  :id="`itemUnit${index}`"
-                  v-model="item.unit"
-                  class="picker__control"
-                  enterkeyhint="next"
-                >
-                  <option v-for="option in UNIT_OPTIONS" :key="option.value" :value="option.value">
-                    {{ option.label }}
-                  </option>
-                </select>
-                <span class="picker__caret" aria-hidden="true" />
-              </div>
-              <button
-                type="button"
-                class="btn-icon btn-danger"
-                :data-remove="index"
-                :aria-label="`Удалить ${item.name}`"
-                @click="removeItem(index)"
-              >
-                <AppIcon name="trash" />
-              </button>
-            </div>
-            <div class="batch-edit-row__price">
-              <label :for="`itemPrice${index}`" class="sr-only">Цена в CNY</label>
-              <div class="batch-edit-row__price-field">
-                <input
-                  :id="`itemPrice${index}`"
-                  v-model.number="item.priceCNY"
-                  :data-item-price="index"
-                  class="batch-edit-row__price-input"
-                  type="number"
-                  inputmode="decimal"
-                  min="0.01"
-                  step="0.01"
-                  required
-                  enterkeyhint="done"
-                  placeholder="50"
-                  @input="clearFieldError"
-                  @blur="validateItemField(index, 'price')"
-                  @change="syncItemPrice(index)"
-                />
-                <span class="batch-edit-row__currency">CNY</span>
-              </div>
-              <span class="batch-edit-row__total">{{ byn(item.priceBYN) }}</span>
-            </div>
-          </div>
-          <div v-if="!items.length" class="empty">Товаров пока нет. Добавьте первый выше.</div>
-        </div>
-
-        <div class="rate-strip" aria-label="Расчёт партии">
-          <div><span>Курс</span><b>1 CNY = {{ rate.toFixed(4) }}</b></div>
-          <div><span>Цель</span><b>{{ cny(totalCNY) }}</b></div>
-          <div><span>Добавлено</span><b>{{ cny(currentCNY) }}</b></div>
-          <div><span>Остаток</span><b>{{ cny(remaining) }}</b></div>
-          <div class="rate-track" aria-hidden="true">
-            <div class="rate-fill" :style="rateFillStyle" />
-          </div>
-        </div>
-        <p class="small muted">{{ byn(currentBYN) }} из {{ byn(totalBYN) }}</p>
-
-        <div class="form-actions form-actions--final">
-          <button type="button" class="btn-primary w-full" id="checkStepBtn" @click="goToReview">
-            <AppIcon name="arrowRight" /> Далее: проверка
-          </button>
-        </div>
-      </template>
-
-      <template v-else>
-        <h1 id="checkTitle" tabindex="-1" data-autofocus class="sr-only">Проверка партии</h1>
-        <div class="check-list">
-          <div class="check-row"><span>Заказчик</span><b>{{ reviewCustomer }}</b></div>
-          <p v-if="reviewSelfPay" class="info-box">
-            Автооплата: долг по покупкам этого заказчика не считается.
+      <section class="page-add__group" aria-labelledby="add-items-title">
+        <h2 id="add-items-title" class="page-add__section-title">
+          В партии <span class="page-add__count">{{ form.items.length }}</span>
+        </h2>
+        <div class="page-add__panel">
+          <p v-if="!form.items.length" class="page-add__empty">
+            Товаров пока нет. Вставьте строки и добавьте партию выше.
           </p>
-          <div class="check-row">
-            <span>Оплачено</span><b>{{ cny(totalCNY) }} · {{ byn(totalBYN) }}</b>
+          <div id="batchItemsList">
+            <div v-for="(item, index) in form.items" :key="index" class="page-add__item">
+              <div class="page-add__item-main">
+                <input
+                  v-model="item.name"
+                  :data-add-focus="`item-name-${index}`"
+                  type="text"
+                  placeholder="Название"
+                  autocomplete="off"
+                  aria-label="Название товара"
+                  :aria-invalid="form.itemErrors[index]?.name ? 'true' : undefined"
+                  @input="form.clearItemError(index, 'name')"
+                  @blur="form.validateItemField(index, 'name')"
+                />
+                <button
+                  type="button"
+                  class="btn-icon btn-danger page-add__remove"
+                  :aria-label="`Удалить ${item.name || 'товар'}`"
+                  @click="form.removeItem(index)"
+                >
+                  <AppIcon name="trash" />
+                </button>
+              </div>
+              <div class="page-add__item-grid">
+                <div class="page-add__cell">
+                  <label :for="`itemQty${index}`">Кол-во</label>
+                  <input
+                    :id="`itemQty${index}`"
+                    v-model.number="item.quantity"
+                    :data-add-focus="`item-qty-${index}`"
+                    type="number"
+                    inputmode="numeric"
+                    min="1"
+                    step="1"
+                    @input="form.clearItemError(index, 'qty')"
+                    @blur="form.validateItemField(index, 'qty')"
+                  />
+                </div>
+                <div class="page-add__cell">
+                  <label :for="`itemUnit${index}`">Ед.</label>
+                  <AppSelect
+                    :id="`itemUnit${index}`"
+                    v-model="item.unit"
+                    :options="UNIT_OPTIONS"
+                    aria-label="Единица"
+                  />
+                </div>
+                <div class="page-add__cell">
+                  <label :for="`itemPrice${index}`">Цена, CNY</label>
+                  <input
+                    :id="`itemPrice${index}`"
+                    v-model.number="item.priceCNY"
+                    :data-add-focus="`item-price-${index}`"
+                    class="font-mono tabular-nums"
+                    type="number"
+                    inputmode="decimal"
+                    min="0.01"
+                    step="0.01"
+                    @input="
+                      form.syncItemPrice(index);
+                      form.clearItemError(index, 'price');
+                    "
+                    @blur="form.validateItemField(index, 'price')"
+                  />
+                </div>
+              </div>
+              <p v-if="form.itemErrors[index]?.name" class="field-error">
+                {{ form.itemErrors[index]?.name }}
+              </p>
+              <p v-if="form.itemErrors[index]?.qty" class="field-error">
+                {{ form.itemErrors[index]?.qty }}
+              </p>
+              <p v-if="form.itemErrors[index]?.price" class="field-error">
+                {{ form.itemErrors[index]?.price }}
+              </p>
+              <p v-if="form.itemErrors[index]?.customer" class="field-error">
+                {{ form.itemErrors[index]?.customer }}
+              </p>
+              <div class="page-add__item-meta">
+                <div class="page-add__item-customer">
+                  <AppIcon name="user" />
+                  <AppSelect
+                    v-model="item.customerId"
+                    :options="form.customerOptions"
+                    :focus-key="`item-customer-${index}`"
+                    :aria-label="`Заказчик для ${item.name || 'товара'}`"
+                  />
+                </div>
+                <span class="page-add__item-total">{{ byn(item.priceBYN) }}</span>
+              </div>
+            </div>
           </div>
-          <div class="check-row"><span>Курс</span><b>1 CNY = {{ rate.toFixed(4) }}</b></div>
-          <div class="check-row">
-            <span>Ожидалось товаров</span><b>{{ expectedCount ?? "—" }}</b>
-          </div>
-          <div class="check-row"><span>Товаров в партии</span><b>{{ items.length }}</b></div>
-          <div class="check-row">
-            <span>Сумма товаров</span><b>{{ cny(review.itemCNY) }} · {{ byn(review.itemBYN) }}</b>
-          </div>
-          <div class="check-row check-row--total">
-            <span>{{ diffLabel }}</span><b>{{ diffValue }}</b>
-          </div>
+          <p v-if="form.errors.items" class="field-error" role="alert">{{ form.errors.items }}</p>
         </div>
+      </section>
 
-        <p v-if="countMismatch" class="check-notice" id="itemsCountNotice">
-          Внимание: ожидалось {{ t(ITEM_BARE_FORMS, expectedCount!) }}, добавлено
-          {{ t(ITEM_BARE_FORMS, items.length) }}. Проверьте список товаров перед сохранением.
-        </p>
-        <p class="check-notice" :class="{ 'is-ok': !hasDiff }" id="checkNotice">{{ notice }}</p>
+      <section class="page-add__group" aria-labelledby="add-calc-title">
+        <h2 id="add-calc-title" class="page-add__section-title">Расчёт</h2>
+        <div class="page-add__panel">
+          <div class="page-add__stats">
+            <div><span>Курс</span><b>1 CNY = {{ form.rate.toFixed(4) }}</b></div>
+            <div><span>Цель</span><b>{{ cny(form.totalCNY) }}</b></div>
+            <div><span>Добавлено</span><b>{{ cny(form.currentCNY) }}</b></div>
+            <div><span>Остаток</span><b>{{ cny(form.remaining) }}</b></div>
+          </div>
+          <div class="page-add__track" aria-hidden="true">
+            <div class="page-add__fill" :style="form.rateFillStyle" />
+          </div>
+          <p class="page-add__hint">{{ byn(form.currentBYN) }} из {{ byn(form.totalBYN) }}</p>
+        </div>
+      </section>
 
-        <div v-if="saveError" ref="saveErrorEl" class="inline-error" role="alert" tabindex="-1">
-          <span>{{ saveError }}</span>
-          <button type="button" class="text-btn" @click="saveBatch">Повторить</button>
+      <section class="page-add__group" aria-labelledby="add-review-title">
+        <h2 id="add-review-title" class="page-add__section-title">Проверка</h2>
+        <div class="page-add__panel">
+          <div class="page-add__review">
+            <template v-if="form.reviewCustomers.length">
+              <div
+                v-for="customer in form.reviewCustomers"
+                :key="customer.id"
+                class="page-add__check"
+                data-customer-count
+              >
+                <span>{{ customer.name }}</span>
+                <b>{{ t(ITEM_BARE_FORMS, customer.count) }}</b>
+              </div>
+            </template>
+            <div v-else class="page-add__check">
+              <span>Заказчик</span><b>{{ form.reviewCustomer }}</b>
+            </div>
+            <p v-if="form.reviewSelfPay" class="page-add__note">
+              Автооплата: покупки заказчиков с автооплатой не образуют долг.
+            </p>
+            <div class="page-add__check">
+              <span>Оплачено</span>
+              <b>{{ cny(form.totalCNY) }} · {{ byn(form.totalBYN) }}</b>
+            </div>
+            <div class="page-add__check">
+              <span>Ожидалось товаров</span><b>{{ form.expectedCount ?? "—" }}</b>
+            </div>
+            <div class="page-add__check">
+              <span>Товаров в партии</span><b>{{ form.items.length }}</b>
+            </div>
+            <div class="page-add__check">
+              <span>Сумма товаров</span>
+              <b>{{ cny(form.review.itemCNY) }} · {{ byn(form.review.itemBYN) }}</b>
+            </div>
+            <div
+              class="page-add__check page-add__check--total"
+              :class="{ 'is-diff': form.hasDiff }"
+            >
+              <span>{{ form.diffLabel }}</span><b>{{ form.diffValue }}</b>
+            </div>
+          </div>
+          <p v-if="form.countMismatch" class="page-add__notice" id="itemsCountNotice">
+            Внимание: ожидалось {{ t(ITEM_BARE_FORMS, form.expectedCount!) }}, добавлено
+            {{ t(ITEM_BARE_FORMS, form.items.length) }}.
+          </p>
+          <p class="page-add__notice" :class="{ 'is-ok': !form.hasDiff }" id="checkNotice">
+            {{ form.notice }}
+          </p>
         </div>
-        <div class="form-actions form-actions--final">
-          <button
-            type="button"
-            class="btn-primary w-full"
-            id="saveBatchBtn"
-            :disabled="saving"
-            :aria-describedby="countMismatch ? 'checkNotice itemsCountNotice' : 'checkNotice'"
-            @click="saveBatch"
-          >
-            <AppIcon name="check" />
-            {{
-              saving
-                ? "Сохраняем…"
-                : countMismatch
-                  ? "Проверьте количество товаров"
-                  : `Сохранить партию (${items.length})`
-            }}
-          </button>
+      </section>
+    </div>
+
+    <footer class="page-add__footer">
+      <div v-if="saveError" ref="saveErrorEl" class="inline-error" role="alert" tabindex="-1">
+        <span>{{ saveError }}</span>
+        <button type="button" class="text-btn" :disabled="saving" @click="saveBatch">
+          Повторить
+        </button>
+      </div>
+      <div class="page-add__footer-row">
+        <div class="page-add__summary">
+          <span>{{ t(ITEM_BARE_FORMS, form.items.length) }} · {{ cny(form.totalCNY) }}</span>
+          <b>Остаток {{ cny(form.remaining) }}</b>
         </div>
-      </template>
-    </template>
-  </div>
+        <button
+          type="submit"
+          id="saveBatchBtn"
+          class="btn-primary page-add__save"
+          :disabled="saving"
+          :aria-describedby="form.countMismatch ? 'itemsCountNotice checkNotice' : 'checkNotice'"
+        >
+          {{ saving ? "Сохраняем…" : "Сохранить" }}
+        </button>
+      </div>
+    </footer>
+  </form>
 </template>
 
 <style scoped>
-/* Batch wizard — a ledger worksheet, not a card stack */
-.page-batch form .field + .field {
-  margin-top: var(--space-3);
+.page-add {
+  gap: var(--space-3);
+  padding-bottom: var(--space-5);
 }
-.batch-add {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-line);
+.page-add__hero {
+  padding: var(--space-2) var(--space-0-5) 0;
 }
-.batch-items {
-  margin-top: var(--space-4);
-  border-top: 1px solid var(--color-line);
+.page-add__hero h1 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tighter);
+  line-height: 1.15;
 }
-.batch-edit-row {
-  padding: var(--space-2-5) var(--space-0-5);
-  border-top: 1px solid var(--color-line);
+.page-add__groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-inline: calc(var(--space-4) * -1);
 }
-.batch-edit-row:first-child {
-  border-top: 0;
-}
-.batch-edit-row__main,
-.batch-edit-row__price {
-  display: grid;
-  align-items: center;
+.page-add__group {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
 }
-.batch-edit-row__main {
-  grid-template-columns: minmax(0, 1fr) 64px 64px auto;
-}
-.batch-edit-row__price {
-  grid-template-columns: minmax(0, 1fr) auto;
-  margin-top: var(--space-2);
-}
-.batch-edit-row__name,
-.batch-edit-row__qty,
-.batch-edit-row__price-input,
-.batch-edit-row__unit .picker__control {
-  padding-inline: var(--space-2);
-}
-.batch-edit-row__qty,
-.batch-edit-row__unit .picker__control {
-  padding-inline-end: var(--space-4);
-  font-variant-numeric: tabular-nums;
-}
-.batch-edit-row__price-field {
-  position: relative;
-}
-.batch-edit-row__price-input {
-  padding-inline-end: var(--space-8);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-.batch-edit-row__currency {
-  position: absolute;
-  inset-inline-end: var(--space-2);
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--color-muted);
-  font-size: 12px;
-  font-weight: 650;
-  pointer-events: none;
-}
-.batch-edit-row__total {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.batch-add__label {
-  margin: 0 0 var(--space-1);
-  color: var(--color-ink);
-  font-size: 14px;
-  font-weight: 650;
-}
-.import-preview {
-  margin-top: var(--space-2-5);
-  padding: var(--space-2) var(--space-2-5);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+.page-add__panel {
+  padding: var(--space-4);
+  border-top: 1px solid var(--color-line-strong);
+  border-bottom: 1px solid var(--color-line-strong);
   background: var(--color-paper);
 }
-.import-preview__title {
-  margin: 0 0 var(--space-1);
-  color: var(--color-muted);
-  font-size: 12px;
-  font-weight: 650;
-}
-.import-preview__lines {
-  list-style: none;
+.page-add__section-title {
   margin: 0;
-  padding: 0;
+  padding: 0 var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
 }
-.import-preview__line {
+.page-add__sums {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  gap: 0 var(--space-2);
-  padding: var(--space-1-5) 0;
-  border-top: 1px solid var(--color-line);
-  font-size: 12px;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2-5);
 }
-.import-preview__line:first-child {
+.page-add__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.page-add__field label {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.page-add__field label i {
+  color: var(--color-accent-strong);
+  font-style: normal;
+}
+.page-add__field input {
+  min-height: 48px;
+}
+.page-add__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: var(--space-2-5) 0;
+  border-top: 1px solid var(--color-line);
+}
+.page-add__row:first-of-type {
+  padding-top: 0;
   border-top: 0;
 }
-.import-preview__num {
+.page-add__row--after-sums {
+  padding-bottom: 0;
+  border-top: 1px solid var(--color-line);
+}
+.page-add__row label,
+.page-add__paste label {
   color: var(--color-muted);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
-.import-preview__raw {
-  overflow-wrap: anywhere;
+.page-add__row input {
+  min-height: 48px;
 }
-.import-preview__ok,
-.import-preview__error {
-  grid-column: 2;
-  font-size: var(--text-xs);
+.page-add__paste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
 }
-.import-preview__ok {
-  color: var(--color-positive);
-}
-.import-preview__error {
-  color: var(--color-negative);
-}
-.batch-add textarea {
-  min-height: 96px;
-  font-size: 16px;
+.page-add__paste textarea {
+  min-height: 104px;
   resize: vertical;
 }
-.batch-add textarea[aria-invalid="true"] {
-  border-color: var(--color-negative);
-  background: var(--color-negative-wash);
+.page-add__hint {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: 1.45;
 }
-.page-batch :is(input, select) {
+.page-add__customer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3-5);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line-strong);
+}
+.page-add__customer :deep(.field) {
+  margin: 0;
+}
+.page-add__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  width: 100%;
   min-height: 48px;
+  border: 1px solid var(--color-accent-line);
+  background: var(--color-paper);
+  color: var(--color-accent-strong);
+}
+.page-add__add:active {
+  background: var(--color-accent-soft);
+}
+.page-add__empty {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.page-add__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-line);
+}
+.page-add__item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.page-add__item:last-child {
+  padding-bottom: 0;
+}
+.page-add__item-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: var(--space-2);
+}
+.page-add__item-main input {
+  min-height: 44px;
+}
+.page-add__remove {
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+}
+.page-add__item-grid {
+  display: grid;
+  grid-template-columns: 64px 64px minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.page-add__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.page-add__cell label {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.page-add__cell input {
+  min-height: 44px;
+  padding-inline: var(--space-2);
+}
+.page-add__cell :deep(.app-select) {
+  inline-size: 100%;
+}
+.page-add__cell :deep(.app-select__trigger) {
+  min-height: 44px;
+  padding: 6px 26px 6px var(--space-2);
   font-size: 16px;
 }
-.page-batch :is(input, select)[aria-invalid="true"] {
-  border-color: var(--color-negative);
-  background: var(--color-negative-wash);
+.page-add__cell :deep(.app-select__caret) {
+  inset-inline-end: 8px;
 }
-/* Keep the coarse-pointer override after the base rule so it still wins. */
-@media (pointer: coarse) {
-  .page-batch :is(input, select) {
-    min-height: 52px;
-  }
+.page-add__item-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-1-5);
+  border-top: 1px dashed var(--color-line);
 }
-.info-box {
-  margin: var(--space-2) 0 0;
+.page-add__item-customer {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--color-muted);
+}
+.page-add__item-customer .icon {
+  inline-size: 13px;
+  block-size: 13px;
+  flex: none;
+}
+.page-add__item-customer :deep(.app-select) {
+  inline-size: auto;
+}
+.page-add__item-customer :deep(.app-select__trigger) {
+  inline-size: auto;
+  max-inline-size: 170px;
+  min-height: 44px;
+  padding: 4px 28px 4px 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.page-add__item-customer :deep(.app-select__caret) {
+  inset-inline-end: 10px;
+}
+.page-add__item-total {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.page-add__stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2-5) var(--space-4);
+}
+.page-add__stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.page-add__stats span {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+.page-add__stats b {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.page-add__track {
+  block-size: 4px;
+  margin: var(--space-3) 0 var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-line);
+}
+.page-add__fill {
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transform-origin: left center;
+  transition: transform var(--motion-enter) var(--ease-standard);
+}
+.page-add__review {
+  display: flex;
+  flex-direction: column;
+}
+.page-add__check {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-line);
+  font-size: var(--text-sm);
+}
+.page-add__check:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.page-add__check span {
+  color: var(--color-muted);
+}
+.page-add__check b {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.page-add__check--total {
+  border-top-color: var(--color-line-strong);
+  font-weight: 600;
+}
+.page-add__check--total.is-diff b {
+  color: var(--color-warning);
+}
+.page-add__note {
+  margin: 0 0 var(--space-2);
   padding: var(--space-2-5) var(--space-3);
   border-left: 3px solid var(--color-accent);
   border-radius: var(--radius-xs);
   background: var(--color-accent-wash);
   color: var(--color-ink-soft);
-  font-size: 13px;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
-.check-notice {
-  margin: var(--space-3) 0 0;
-  padding: var(--space-2-5) var(--space-3);
+.page-add__notice {
+  margin: var(--space-2-5) 0 0;
+  padding-left: var(--space-2-5);
   border-left: 3px solid var(--color-warning);
-  border-radius: var(--radius-xs);
-  background: var(--color-paper);
   color: var(--color-ink-soft);
-  font-size: 13px;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
-.check-notice.is-ok {
+.page-add__notice.is-ok {
   border-left-color: var(--color-positive);
 }
-.rate-strip {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2) var(--space-4);
-  margin-top: var(--space-4);
-  padding: 11px 0;
-  border-top: 1px solid var(--color-line);
-  border-bottom: 1px solid var(--color-line);
-}
-.rate-strip > div {
+.page-add__footer {
+  position: fixed;
+  z-index: var(--z-nav);
+  left: 50%;
+  bottom: 0;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--space-2);
+  inline-size: 100%;
+  max-inline-size: 42rem;
+  padding: var(--space-2-5) var(--space-4) calc(var(--space-2-5) + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-line-strong);
+  background: var(--color-paper);
+  box-shadow: 0 -8px 24px color-mix(in oklab, var(--color-ink) 10%, transparent);
+  transform: translateX(-50%);
 }
-.rate-strip span {
-  color: var(--color-muted);
-  font-size: 12px;
+.page-add__footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
-.rate-strip b {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+.page-add__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
 }
-.rate-track {
-  grid-column: 1 / -1;
-  height: 3px;
-  margin-top: 3px;
+.page-add__summary span {
   overflow: hidden;
-  border-radius: var(--radius-2xs);
-  background: var(--color-line);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.rate-fill {
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-accent);
-  transform-origin: left center;
+.page-add__summary b {
+  overflow: hidden;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .rate-fill {
-    transition: transform 180ms ease-out;
+.page-add__save {
+  flex: none;
+  min-width: 128px;
+  min-height: 44px;
+  padding-inline: var(--space-4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-add__fill {
+    transition: none;
   }
-}
-.btn-secondary.w-full,
-.btn-primary.w-full {
-  min-height: 48px;
 }
 </style>

@@ -25,7 +25,19 @@ import {
 
 const CREATE_KEY = "__create_customer__";
 
-const props = defineProps<{ customers: readonly Customer[] }>();
+const props = withDefaults(
+  defineProps<{
+    customers: readonly Customer[];
+    label?: string;
+    required?: boolean;
+    placeholder?: string;
+  }>(),
+  {
+    label: "Заказчик",
+    required: false,
+    placeholder: "Выберите или создайте",
+  },
+);
 const customerId = defineModel<number | null>({ required: true });
 const emit = defineEmits<{ "customer-created": [customer: Customer] }>();
 
@@ -159,12 +171,27 @@ function commit(): Promise<boolean> {
   return pendingCommit;
 }
 
-defineExpose({ commit, focus });
+/** Clear the typed value and any inline error for the next batch. */
+function reset(): void {
+  search.value = "";
+  query.value = "";
+  error.value = "";
+  open.value = false;
+}
+
+/** Typed text, so callers can distinguish an empty field from a missing pick. */
+function text(): string {
+  return search.value;
+}
+
+defineExpose({ commit, focus, text, reset });
 </script>
 
 <template>
   <div class="field customer-combo" id="customerCombo">
-    <label for="customerComboInput">Заказчик</label>
+    <label for="customerComboInput">
+      {{ props.label }}<span v-if="props.required" aria-hidden="true"> *</span>
+    </label>
     <ComboboxRoot
       v-model:open="open"
       :model-value="selectedKey"
@@ -180,8 +207,9 @@ defineExpose({ commit, focus });
           ref="input"
           :model-value="search"
           class="picker__control"
-          placeholder="Выберите или создайте"
+          :placeholder="props.placeholder"
           autocomplete="off"
+          :aria-required="props.required ? 'true' : undefined"
           :aria-invalid="error ? 'true' : undefined"
           :aria-describedby="error ? errorId : undefined"
           @update:model-value="onSearchInput"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ToastProvider } from "reka-ui";
-import { onScopeDispose, useTemplateRef, watch } from "vue";
+import { computed, onScopeDispose, useTemplateRef, watch } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
 import { authReady, authSession, signOut } from "@/core/auth";
 import { toastManager, toastState } from "@/core/state";
@@ -14,6 +14,10 @@ import Toaster from "./Toaster.vue";
 const router = useRouter();
 const route = useRoute();
 const mainContent = useTemplateRef<HTMLElement>("mainContent");
+
+// Focused task screen: the batch form frees the bottom area for its own
+// pinned action footer instead of the app dock.
+const hideNavbar = computed(() => route.name === "add");
 
 function onMainScroll(): void {
   if (mainContent.value) rememberMainScroll(route.fullPath, mainContent.value.scrollTop);
@@ -98,7 +102,7 @@ watch(authSession, (session) => {
         </div>
       </main>
 
-      <AppNavbar />
+      <AppNavbar v-if="!hideNavbar" />
     </div>
 
     <!-- Reka's viewport owns the live region; adding one here announces twice. -->
