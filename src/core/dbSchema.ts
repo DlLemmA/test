@@ -60,6 +60,7 @@ export interface ParcelRow {
   receivedAt?: string;
   completedAt?: string;
   imagePath?: string;
+  waybillImagePath?: string;
   createdAt: string;
 }
 

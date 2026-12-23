@@ -13,10 +13,11 @@ Order:
    `shipped`, the ship form for a ready `draft`, the process page for `received`,
    or the export action for a finished parcel. The row sits immediately under
    the hero so the next step is reachable without scrolling.
-5. Calculation strip and the rest of the dashboard: comment block, customer
-   goods cards with their settlement checks.
-6. Timeline and photo come after the dashboard facts; they are reference
-   material, not the work queue.
+5. Comment block, then the attachments strip ("Документы" — compact
+   `Фото заказа` and `Накладная` tiles, uploadable and editable from the
+   tile), then customer goods cards with their settlement checks.
+6. Timeline comes last, after the goods list; it is reference material, not the
+   work queue.
 
 The screen is a waybill on a desk: no dashboard tiles and no per-section cards.
 `.page-parcel-detail .section` removes the primitive border/background; sections
@@ -35,6 +36,18 @@ related things stay together and unrelated customers stay apart. It shares the
 - Next step: 14px, 650, ink.
 - Facts: 12px muted, one wrapping line.
 - Top and bottom hairline; 14px block padding.
+
+## Documents
+
+- The strip is a compact row of 78×52 tiles under a muted uppercase
+  "Документы" heading. Empty tiles show a plus on `canvas` and open the file
+  picker; filled tiles show the photo thumbnail and open a sheet to replace or
+  delete it.
+- Two slots: `Фото заказа` (`imagePath`) and `Накладная` (`waybillImagePath`).
+  Both use the private `parcel-images` bucket through signed URLs; replacing or
+  deleting a photo removes the previous object.
+- Tile labels are 12px and stay below the thumbnail, matching the prototype C
+  drawing.
 
 ## Settlement rows
 

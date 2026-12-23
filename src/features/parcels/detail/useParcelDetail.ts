@@ -65,6 +65,8 @@ export type ParcelDetailDeps = {
   setCurrentParcel(id: number | null): void;
 };
 
+export type ParcelImageKind = "order" | "waybill";
+
 export type ParcelDetailFeedback = { message: string; retry: (() => void) | null };
 
 export type ParcelDetailUi = {
@@ -123,7 +125,7 @@ export type ParcelDetailController = {
   confirmDelete(): Promise<void>;
   exportStatement(): void;
   saveParcel(input: ParcelUpdateInput): Promise<FormSaveResult>;
-  saveImagePath(path: string | null): Promise<FormSaveResult>;
+  saveImagePath(kind: ParcelImageKind, path: string | null): Promise<FormSaveResult>;
   saveComment(text: string): Promise<boolean>;
   shipParcel(boxWeightG: number, shippingCostBYN: number): Promise<FormSaveResult>;
   moveItem(itemId: number, targetParcelId: number): Promise<FormSaveResult>;
@@ -249,13 +251,29 @@ export function useParcelDetail(parcelId: number, deps: ParcelDetailDeps): Parce
     loaded.value ? buildParcelDetailFacts(loaded.value, payment.pendingPayment.value) : null,
   );
 
-  function saveImagePath(path: string | null): Promise<FormSaveResult> {
+  function saveImagePath(kind: ParcelImageKind, path: string | null): Promise<FormSaveResult> {
     const current = facts.value;
     if (!current) return Promise.resolve({ ok: false, message: "Посылка не загружена" });
+    const waybill = kind === "waybill";
     return runForm({
-      run: () => deps.updateParcel(current.parcel.id, { imagePath: path }),
-      errorCopy: "Не удалось сохранить фото. Проверьте соединение и попробуйте ещё раз.",
-      success: { message: path ? "Фото сохранено" : "Фото удалено", type: "success" },
+      run: () =>
+        deps.updateParcel(
+          current.parcel.id,
+          waybill ? { waybillImagePath: path } : { imagePath: path },
+        ),
+      errorCopy: waybill
+        ? "Не удалось сохранить накладную. Проверьте соединение и попробуйте ещё раз."
+        : "Не удалось сохранить фото. Проверьте соединение и попробуйте ещё раз.",
+      success: {
+        message: waybill
+          ? path
+            ? "Накладная сохранена"
+            : "Накладная удалена"
+          : path
+            ? "Фото сохранено"
+            : "Фото удалено",
+        type: "success",
+      },
     });
   }
 

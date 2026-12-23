@@ -236,9 +236,7 @@ test("toggling item payment keeps the detail scroll position", async ({ page }) 
   await expect(checkbox).not.toBeChecked();
 
   const main = page.locator("#main-content");
-  await main.evaluate((element) => {
-    element.scrollTop = element.scrollHeight;
-  });
+  await checkbox.scrollIntoViewIfNeeded();
   const scrollTop = await main.evaluate((element) => element.scrollTop);
   expect(scrollTop, "detail must be scrollable before the toggle").toBeGreaterThan(0);
 

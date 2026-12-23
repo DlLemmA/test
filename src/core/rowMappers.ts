@@ -85,6 +85,7 @@ export function fromCloudParcel(row: CloudRow<"parcels">): CachedParcelRow {
     receivedAt: row.received_at ?? undefined,
     completedAt: row.completed_at ?? undefined,
     imagePath: row.image_path ?? undefined,
+    waybillImagePath: row.waybill_image_path ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -102,6 +103,7 @@ export function toCloudParcel(row: ParcelRow): CloudInsert<"parcels"> {
     received_at: row.receivedAt ?? null,
     completed_at: row.completedAt ?? null,
     image_path: row.imagePath ?? null,
+    waybill_image_path: row.waybillImagePath ?? null,
     created_at: row.createdAt,
   };
 }

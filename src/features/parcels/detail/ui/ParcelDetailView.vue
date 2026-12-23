@@ -7,8 +7,8 @@ import ScreenState from "@/features/shared/ui/ScreenState.vue";
 import RefreshBar from "@/features/shared/ui/RefreshBar.vue";
 import { parcelDetailDeps } from "../ParcelDetailDeps";
 import { useParcelDetail } from "../useParcelDetail";
+import ParcelAttachments from "./ParcelAttachments.vue";
 import ParcelComment from "./ParcelComment.vue";
-import ParcelImage from "./ParcelImage.vue";
 import ParcelItems from "./items/ParcelItems.vue";
 import ParcelTimeline from "./ParcelTimeline.vue";
 import ParcelTrackCopy from "./tracks/ParcelTrackCopy.vue";
@@ -248,15 +248,14 @@ watch(
         </p>
       </div>
 
-      <ParcelTimeline :parcel="screen.facts.parcel" />
+      <ParcelComment :comment="screen.comment" :save-comment="saveComment" />
 
-      <ParcelImage
+      <ParcelAttachments
         :parcel-id="screen.facts.parcel.id"
-        :image-path="screen.facts.parcel.imagePath"
+        :order-image-path="screen.facts.parcel.imagePath"
+        :waybill-image-path="screen.facts.parcel.waybillImagePath"
         :save-image-path="saveImagePath"
       />
-
-      <ParcelComment :comment="screen.comment" :save-comment="saveComment" />
 
       <ParcelItems
         :items="screen.facts.items"
@@ -273,6 +272,8 @@ watch(
         @toggle-shipping="(customerId) => toggleShipping(customerId)"
         @toggle-item-payment="(itemId) => toggleItemPayment(itemId)"
       />
+
+      <ParcelTimeline :parcel="screen.facts.parcel" />
 
       <ParcelShipForm
         v-model:open="screen.drawer.shipOpen"

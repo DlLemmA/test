@@ -115,6 +115,7 @@ export type Database = {
           shipping_cost_byn: number | null;
           status: string;
           updated_at: string;
+          waybill_image_path: string | null;
           workspace_id: string;
         };
         Insert: {
@@ -130,6 +131,7 @@ export type Database = {
           shipping_cost_byn?: number | null;
           status?: string;
           updated_at?: string;
+          waybill_image_path?: string | null;
           workspace_id?: string;
         };
         Update: {
@@ -145,6 +147,7 @@ export type Database = {
           shipping_cost_byn?: number | null;
           status?: string;
           updated_at?: string;
+          waybill_image_path?: string | null;
           workspace_id?: string;
         };
         Relationships: [];
