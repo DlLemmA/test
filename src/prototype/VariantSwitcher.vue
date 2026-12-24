@@ -2,12 +2,7 @@
 import { computed, onBeforeUnmount, onMounted } from "vue";
 import { ChevronLeft, ChevronRight } from "@lucide/vue";
 import { nav, tabBarVisible, taskFooterVisible } from "./store";
-import {
-  activeVariant,
-  activeVariantKey,
-  cycleVariant,
-  VARIANT_INFO,
-} from "./variants";
+import { activeVariant, activeVariantKey, cycleVariant, VARIANT_INFO } from "./variants";
 
 const isDev = import.meta.env.DEV;
 const visible = computed(() => isDev && nav.signedIn && activeVariantKey.value != null);
@@ -54,12 +49,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
       <span aria-hidden="true">·</span>
       <span class="vs-name">{{ info.names[activeVariant] }}</span>
     </div>
-    <button
-      type="button"
-      class="vs-arrow"
-      aria-label="Следующий вариант"
-      @click="cycleVariant(1)"
-    >
+    <button type="button" class="vs-arrow" aria-label="Следующий вариант" @click="cycleVariant(1)">
       <ChevronRight :size="20" :stroke-width="2.2" aria-hidden="true" />
     </button>
   </div>

@@ -2,12 +2,7 @@
 import { computed, nextTick, ref, useId, watch } from "vue";
 import { ChevronRight, Copy, Pencil, Trash2, Undo2 } from "@lucide/vue";
 import AppSheet from "./AppSheet.vue";
-import {
-  cancelShipmentRequest,
-  copyParcelTracks,
-  deleteParcel,
-  parcelById,
-} from "./store";
+import { cancelShipmentRequest, copyParcelTracks, deleteParcel, parcelById } from "./store";
 
 const props = withDefaults(
   defineProps<{
@@ -114,12 +109,7 @@ function confirmDelete(): void {
           <Copy :size="20" :stroke-width="2" aria-hidden="true" />
           Скопировать трек-номера
         </button>
-        <button
-          v-if="context === 'detail'"
-          type="button"
-          class="menu-row"
-          @click="editNote"
-        >
+        <button v-if="context === 'detail'" type="button" class="menu-row" @click="editNote">
           <Pencil :size="20" :stroke-width="2" aria-hidden="true" />
           Изменить заметку
         </button>

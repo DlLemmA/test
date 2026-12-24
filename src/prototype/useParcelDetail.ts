@@ -1,14 +1,6 @@
 /* oxlint-disable unicorn/consistent-function-scoping */
 import { computed, ref, useId } from "vue";
-import {
-  dateLong,
-  formatWeight,
-  itemsWord,
-  money,
-  pieces,
-  statusLabel,
-  type Item,
-} from "./data";
+import { dateLong, formatWeight, itemsWord, money, pieces, statusLabel, type Item } from "./data";
 import {
   back,
   cleanRatePerKg,
@@ -59,7 +51,10 @@ export function useParcelDetail(id: number) {
     parcelCustomers(id).reduce(
       (sum, customer) =>
         sum +
-        parcelCustomerItems(id, customer.id).reduce((subtotal, item) => subtotal + item.quantity, 0),
+        parcelCustomerItems(id, customer.id).reduce(
+          (subtotal, item) => subtotal + item.quantity,
+          0,
+        ),
       0,
     ),
   );
@@ -123,9 +118,7 @@ export function useParcelDetail(id: number) {
     const p = parcel.value;
     if (!p) return "";
     if (p.shippedAt) {
-      return p.status === "shipped"
-        ? dateLong(p.shippedAt)
-        : `отправлена ${dateLong(p.shippedAt)}`;
+      return p.status === "shipped" ? dateLong(p.shippedAt) : `отправлена ${dateLong(p.shippedAt)}`;
     }
     return `создана ${dateLong(p.createdAt)}`;
   });

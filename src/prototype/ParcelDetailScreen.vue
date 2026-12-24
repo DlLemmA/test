@@ -109,22 +109,17 @@ const calcHint = computed(() =>
             </span>
           </div>
           <p v-if="parcel.shippingCostBYN != null" class="hero-rates">
-            Доставка {{ money(parcel.shippingCostBYN) }} · {{ rateText(invoiceRate) }} по накладной ·
-            {{ rateText(cleanRate) }} по товарам
+            Доставка {{ money(parcel.shippingCostBYN) }} · {{ rateText(invoiceRate) }} по накладной
+            · {{ rateText(cleanRate) }} по товарам
           </p>
 
-          <div
-            v-if="next.action !== 'none' && next.action !== 'waybill'"
-            class="hero-action"
-          >
+          <div v-if="next.action !== 'none' && next.action !== 'waybill'" class="hero-action">
             <button type="button" class="btn btn-primary btn-full" @click="runPrimary">
               {{ next.label }}
             </button>
           </div>
           <div v-if="canEditTracks" class="hero-links">
-            <button type="button" class="text-btn" @click="openTracks">
-              Изменить треки
-            </button>
+            <button type="button" class="text-btn" @click="openTracks">Изменить треки</button>
           </div>
         </header>
 
@@ -136,12 +131,7 @@ const calcHint = computed(() =>
               {{ parcel.note ? "Изменить" : "Добавить" }}
             </button>
           </div>
-          <button
-            v-if="parcel.note"
-            type="button"
-            class="note-compact__body"
-            @click="openNote"
-          >
+          <button v-if="parcel.note" type="button" class="note-compact__body" @click="openNote">
             {{ parcel.note }}
           </button>
           <span v-else class="note-compact__empty">Без заметки</span>

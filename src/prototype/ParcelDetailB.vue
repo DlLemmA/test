@@ -8,13 +8,7 @@ import ParcelCalcFacts from "./ParcelCalcFacts.vue";
 import ParcelPaymentItem from "./ParcelPaymentItem.vue";
 import ShippingEditSheet from "./ShippingEditSheet.vue";
 import WaybillForm from "./WaybillForm.vue";
-import {
-  dateLong,
-  itemsWord,
-  money,
-  type Customer,
-  type Item,
-} from "./data";
+import { dateLong, itemsWord, money, type Customer, type Item } from "./data";
 import { back, customerById } from "./store";
 import { useParcelDetail } from "./useParcelDetail";
 
@@ -130,7 +124,13 @@ const visibleItems = computed<Item[]>(() =>
 
           <div class="hero-money">
             <span class="hero-money__debt" :class="debt > 0 ? 'accent' : 'ok'">
-              {{ debt > 0 ? `Долг ${money(debt)}` : parcel.shippingCostBYN != null ? "Всё оплачено" : "Нет долга" }}
+              {{
+                debt > 0
+                  ? `Долг ${money(debt)}`
+                  : parcel.shippingCostBYN != null
+                    ? "Всё оплачено"
+                    : "Нет долга"
+              }}
             </span>
             <span class="hero-money__meta">
               {{
@@ -143,22 +143,17 @@ const visibleItems = computed<Item[]>(() =>
             </span>
           </div>
           <p v-if="parcel.shippingCostBYN != null" class="hero-rates">
-            Доставка {{ money(parcel.shippingCostBYN) }} · {{ rateText(invoiceRate) }} по накладной ·
-            {{ rateText(cleanRate) }} по товарам
+            Доставка {{ money(parcel.shippingCostBYN) }} · {{ rateText(invoiceRate) }} по накладной
+            · {{ rateText(cleanRate) }} по товарам
           </p>
 
-          <div
-            v-if="next.action !== 'none' && next.action !== 'waybill'"
-            class="hero-action"
-          >
+          <div v-if="next.action !== 'none' && next.action !== 'waybill'" class="hero-action">
             <button type="button" class="btn btn-primary btn-full" @click="runPrimary">
               {{ next.label }}
             </button>
           </div>
           <div v-if="canEditTracks" class="hero-links">
-            <button type="button" class="text-btn" @click="openTracks">
-              Изменить треки
-            </button>
+            <button type="button" class="text-btn" @click="openTracks">Изменить треки</button>
           </div>
         </header>
 
@@ -170,12 +165,7 @@ const visibleItems = computed<Item[]>(() =>
               {{ parcel.note ? "Изменить" : "Добавить" }}
             </button>
           </div>
-          <button
-            v-if="parcel.note"
-            type="button"
-            class="note-compact__body"
-            @click="openNote"
-          >
+          <button v-if="parcel.note" type="button" class="note-compact__body" @click="openNote">
             {{ parcel.note }}
           </button>
           <span v-else class="note-compact__empty">Без заметки</span>
@@ -271,9 +261,7 @@ const visibleItems = computed<Item[]>(() =>
 
         <section class="compact-section" aria-labelledby="b-items-label">
           <div class="pay-section-head">
-            <h2 id="b-items-label" class="section-label">
-              Товары · {{ allItems.length }}
-            </h2>
+            <h2 id="b-items-label" class="section-label">Товары · {{ allItems.length }}</h2>
             <span class="pay-section-note">
               оплачено {{ paidSummary.paid }} из {{ paidSummary.total }}
             </span>

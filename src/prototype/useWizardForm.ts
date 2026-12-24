@@ -44,9 +44,7 @@ export function useWizardForm() {
       totalQty.value !== expectedQty.value,
   );
   const differenceBYN = computed(() =>
-    round2(
-      (Number.isFinite(orderBYN.value) ? orderBYN.value : 0) - goodsBYN.value,
-    ),
+    round2((Number.isFinite(orderBYN.value) ? orderBYN.value : 0) - goodsBYN.value),
   );
 
   const dirty = computed(

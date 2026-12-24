@@ -1,14 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
-import {
-  AlertTriangle,
-  ChevronDown,
-  Info,
-  Minus,
-  Plus,
-  Trash2,
-  X,
-} from "@lucide/vue";
+import { AlertTriangle, ChevronDown, Info, Minus, Plus, Trash2, X } from "@lucide/vue";
 import ConfirmSheet from "./ConfirmSheet.vue";
 import { cny, money } from "./data";
 import { closeAdd } from "./store";
@@ -137,7 +129,12 @@ onBeforeUnmount(() => {
       <div class="sheet-grabber" aria-hidden="true"></div>
       <header class="wc-head">
         <h1 :id="titleId" class="wc-title">Новая партия</h1>
-        <button type="button" class="icon-btn subtle" aria-label="Закрыть мастер" @click="requestCancel">
+        <button
+          type="button"
+          class="icon-btn subtle"
+          aria-label="Закрыть мастер"
+          @click="requestCancel"
+        >
           <X :size="22" :stroke-width="2" />
         </button>
       </header>
@@ -248,8 +245,8 @@ onBeforeUnmount(() => {
         <div v-else-if="wizard.step === 2" class="wc-step">
           <h2 class="wc-step__title">Товары</h2>
           <p class="wc-step__lead">
-            Добавьте позиции списком. Цена указывается в CNY за штуку — BYN пересчитается по
-            курсу заказа.
+            Добавьте позиции списком. Цена указывается в CNY за штуку — BYN пересчитается по курсу
+            заказа.
           </p>
           <div class="stack gap-4">
             <div class="field">
@@ -328,7 +325,9 @@ onBeforeUnmount(() => {
         <!-- Step 3 -->
         <div v-else class="wc-step">
           <h2 class="wc-step__title">Проверка</h2>
-          <p class="wc-step__lead">Проверьте данные перед сохранением. Вкладки выше можно менять.</p>
+          <p class="wc-step__lead">
+            Проверьте данные перед сохранением. Вкладки выше можно менять.
+          </p>
           <div class="stack gap-3">
             <div v-if="mismatch" class="info-box warn">
               <AlertTriangle :size="16" :stroke-width="2" aria-hidden="true" />

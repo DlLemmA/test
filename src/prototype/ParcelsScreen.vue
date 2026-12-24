@@ -3,12 +3,7 @@ import { computed, ref } from "vue";
 import { ArrowRight, Ellipsis, Inbox, Plus, Search, X } from "@lucide/vue";
 import RootTopbar from "./RootTopbar.vue";
 import ParcelActionsSheet from "./ParcelActionsSheet.vue";
-import {
-  STATUS_FILTERS,
-  parcelListDate,
-  type Parcel,
-  type StatusFilter,
-} from "./data";
+import { STATUS_FILTERS, parcelListDate, type Parcel, type StatusFilter } from "./data";
 import {
   db,
   filterParcels,
@@ -108,7 +103,6 @@ function runNext(parcel: Parcel): void {
   else if (action === "ship") requestShipment(parcel.id);
   else if (action === "receive") markReceived(parcel.id);
 }
-
 </script>
 
 <template>
@@ -228,7 +222,12 @@ function runNext(parcel: Parcel): void {
               {{ STATUS_FILTERS.find((item) => item.id === view)?.label ?? "Все" }} ·
               {{ visibleParcels.length }}
             </p>
-            <div v-if="visibleParcels.length" class="p-list p-list--card" role="list" aria-label="Посылки">
+            <div
+              v-if="visibleParcels.length"
+              class="p-list p-list--card"
+              role="list"
+              aria-label="Посылки"
+            >
               <div v-for="parcel in visibleParcels" :key="parcel.id" class="p-row" role="listitem">
                 <button type="button" class="p-open" @click="openParcel(parcel)">
                   <span

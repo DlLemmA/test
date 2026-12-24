@@ -45,20 +45,14 @@ const shippingNote = computed(() => {
       <span class="avatar" aria-hidden="true">{{ initial }}</span>
       <div class="customer-row__body">
         <div class="customer-row__name">{{ customer.name }}</div>
-        <div class="customer-row__meta">
-          {{ itemsWord(units) }} · {{ money(amount) }}
-        </div>
+        <div class="customer-row__meta">{{ itemsWord(units) }} · {{ money(amount) }}</div>
       </div>
       <span v-if="customer.autoPaid" class="meta-tag muted">Автооплата</span>
       <span v-else-if="debt > 0" class="meta-tag accent">Долг {{ money(debt) }}</span>
       <span v-else class="meta-tag ok">Оплачено</span>
     </div>
 
-    <label
-      v-if="!customer.autoPaid"
-      class="pay-check-row"
-      :class="{ 'is-paid': goods.allPaid }"
-    >
+    <label v-if="!customer.autoPaid" class="pay-check-row" :class="{ 'is-paid': goods.allPaid }">
       <input
         type="checkbox"
         class="check-box"

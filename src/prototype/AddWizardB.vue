@@ -1,13 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
-import {
-  AlertTriangle,
-  ChevronDown,
-  Info,
-  Minus,
-  Plus,
-  Trash2,
-} from "@lucide/vue";
+import { AlertTriangle, ChevronDown, Info, Minus, Plus, Trash2 } from "@lucide/vue";
 import ConfirmSheet from "./ConfirmSheet.vue";
 import { cny, money } from "./data";
 import { closeAdd } from "./store";
@@ -103,8 +96,8 @@ void nextTick(() => scrollEl.value?.scrollTo({ top: 0 }));
         <div class="task-header">
           <h1 class="task-title">Новая партия</h1>
           <p class="task-sub">
-            Заполните заказ и добавьте товары. Проверка считается сразу — ошибки подсветятся
-            рядом с полями.
+            Заполните заказ и добавьте товары. Проверка считается сразу — ошибки подсветятся рядом с
+            полями.
           </p>
         </div>
 
@@ -238,9 +231,7 @@ void nextTick(() => scrollEl.value?.scrollTo({ top: 0 }));
 
             <p v-if="itemsError" class="field-error mt-3" role="alert">{{ itemsError }}</p>
 
-            <p class="b-subhead">
-              В партии · {{ totalQty }} шт
-            </p>
+            <p class="b-subhead">В партии · {{ totalQty }} шт</p>
             <div v-if="wizard.items.length" class="group">
               <div v-for="(item, index) in wizard.items" :key="item.id" class="wizard-item">
                 <div class="wizard-item__name-row">
@@ -313,9 +304,7 @@ void nextTick(() => scrollEl.value?.scrollTo({ top: 0 }));
                 </div>
                 <div class="g-row">
                   <span class="g-label">Товары по курсу</span>
-                  <span class="g-value">
-                    {{ cny(goodsCNY) }} · {{ money(goodsBYN) }}
-                  </span>
+                  <span class="g-value"> {{ cny(goodsCNY) }} · {{ money(goodsBYN) }} </span>
                 </div>
                 <div class="g-row">
                   <span class="g-label">Ожидалось / добавлено</span>
@@ -346,12 +335,7 @@ void nextTick(() => scrollEl.value?.scrollTo({ top: 0 }));
         <span class="b-summary__top">{{ summaryTop }}</span>
         <span class="b-summary__sub">{{ summarySub }}</span>
       </div>
-      <button
-        type="button"
-        class="btn btn-primary b-save"
-        :disabled="saving"
-        @click="onSubmit"
-      >
+      <button type="button" class="btn btn-primary b-save" :disabled="saving" @click="onSubmit">
         {{ saving ? "Сохраняем…" : "Сохранить партию" }}
       </button>
     </footer>

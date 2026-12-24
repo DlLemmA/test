@@ -117,8 +117,8 @@ function resetAll(): void {
     <div class="proto-section">
       <p class="section-label">Варианты экранов</p>
       <p class="field-hint variant-note">
-        У каждого экрана свой вариант A / B / C. Стрелки ← → переключают вариант активного
-        экрана; выбор пишется в URL.
+        У каждого экрана свой вариант A / B / C. Стрелки ← → переключают вариант активного экрана;
+        выбор пишется в URL.
       </p>
       <div class="variant-list">
         <div v-for="key in VARIANT_KEYS" :key="key" class="variant-row">

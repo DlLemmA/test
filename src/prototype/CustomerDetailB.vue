@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import {
-  ChevronLeft,
-  ChevronRight,
-  Info,
-  Pencil,
-} from "@lucide/vue";
+import { ChevronLeft, ChevronRight, Info, Pencil } from "@lucide/vue";
 import AppSheet from "./AppSheet.vue";
 import {
   dateParts,

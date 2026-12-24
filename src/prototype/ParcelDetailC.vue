@@ -105,7 +105,13 @@ const canEditCosts = computed(
 
           <div class="hero-money">
             <span class="hero-money__debt" :class="debt > 0 ? 'accent' : 'ok'">
-              {{ debt > 0 ? `Долг ${money(debt)}` : parcel.shippingCostBYN != null ? "Всё оплачено" : "Нет долга" }}
+              {{
+                debt > 0
+                  ? `Долг ${money(debt)}`
+                  : parcel.shippingCostBYN != null
+                    ? "Всё оплачено"
+                    : "Нет долга"
+              }}
             </span>
             <span class="hero-money__meta">
               {{
@@ -118,22 +124,17 @@ const canEditCosts = computed(
             </span>
           </div>
           <p v-if="parcel.shippingCostBYN != null" class="hero-rates">
-            Доставка {{ money(parcel.shippingCostBYN) }} · {{ rateText(invoiceRate) }} по накладной ·
-            {{ rateText(cleanRate) }} по товарам
+            Доставка {{ money(parcel.shippingCostBYN) }} · {{ rateText(invoiceRate) }} по накладной
+            · {{ rateText(cleanRate) }} по товарам
           </p>
 
-          <div
-            v-if="next.action !== 'none' && next.action !== 'waybill'"
-            class="hero-action"
-          >
+          <div v-if="next.action !== 'none' && next.action !== 'waybill'" class="hero-action">
             <button type="button" class="btn btn-primary btn-full" @click="runPrimary">
               {{ next.label }}
             </button>
           </div>
           <div v-if="canEditTracks" class="hero-links">
-            <button type="button" class="text-btn" @click="openTracks">
-              Изменить треки
-            </button>
+            <button type="button" class="text-btn" @click="openTracks">Изменить треки</button>
           </div>
         </header>
 
@@ -145,12 +146,7 @@ const canEditCosts = computed(
               {{ parcel.note ? "Изменить" : "Добавить" }}
             </button>
           </div>
-          <button
-            v-if="parcel.note"
-            type="button"
-            class="note-compact__body"
-            @click="openNote"
-          >
+          <button v-if="parcel.note" type="button" class="note-compact__body" @click="openNote">
             {{ parcel.note }}
           </button>
           <span v-else class="note-compact__empty">Без заметки</span>
@@ -247,10 +243,7 @@ const canEditCosts = computed(
               </div>
 
               <template v-if="!customer.autoPaid">
-                <label
-                  class="pay-check-row"
-                  :class="{ 'is-paid': goodsFor(customer.id).allPaid }"
-                >
+                <label class="pay-check-row" :class="{ 'is-paid': goodsFor(customer.id).allPaid }">
                   <input
                     type="checkbox"
                     class="check-box"
@@ -265,7 +258,9 @@ const canEditCosts = computed(
                       <template v-if="goodsNote(customer)"> · {{ goodsNote(customer) }}</template>
                     </span>
                   </span>
-                  <span class="pay-check-row__amount">{{ money(customerAmount(customer.id)) }}</span>
+                  <span class="pay-check-row__amount">{{
+                    money(customerAmount(customer.id))
+                  }}</span>
                 </label>
 
                 <label
@@ -299,7 +294,12 @@ const canEditCosts = computed(
           </div>
         </div>
 
-        <div v-else-if="tab === 'calc'" class="compact-tabs-body" role="tabpanel" aria-label="Расчёт">
+        <div
+          v-else-if="tab === 'calc'"
+          class="compact-tabs-body"
+          role="tabpanel"
+          aria-label="Расчёт"
+        >
           <div class="pay-card">
             <ParcelCalcFacts :id="id" :editable="canEditCosts" @edit="costsOpen = true" />
           </div>
@@ -321,8 +321,6 @@ const canEditCosts = computed(
             </div>
           </div>
         </div>
-
-
       </div>
     </div>
 

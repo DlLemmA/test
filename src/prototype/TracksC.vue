@@ -4,14 +4,7 @@ import { ChevronLeft, ClipboardPaste, Pencil, Search, X } from "@lucide/vue";
 import BulkEditSheet from "./BulkEditSheet.vue";
 import ConfirmSheet from "./ConfirmSheet.vue";
 import { pieces, statusLabel, tracksCount } from "./data";
-import {
-  back,
-  customerById,
-  itemsOfParcel,
-  parcelById,
-  saveTracks,
-  showToast,
-} from "./store";
+import { back, customerById, itemsOfParcel, parcelById, saveTracks, showToast } from "./store";
 
 const props = defineProps<{ id: number }>();
 
@@ -203,8 +196,8 @@ function submit(): void {
           </div>
           <h1 class="task-title mt-2">Трек-номера</h1>
           <p class="task-sub">
-            Впишите трек-номер для каждой единицы товара. Если треки уже есть в буфере —
-            вставьте списком.
+            Впишите трек-номер для каждой единицы товара. Если треки уже есть в буфере — вставьте
+            списком.
           </p>
           <div
             class="progress-track"
@@ -271,7 +264,11 @@ function submit(): void {
         </div>
 
         <div class="row gap-2 tc-toolbar">
-          <button type="button" class="btn btn-tonal btn-sm btn-compact" @click="pasteFromClipboard">
+          <button
+            type="button"
+            class="btn btn-tonal btn-sm btn-compact"
+            @click="pasteFromClipboard"
+          >
             <ClipboardPaste :size="18" :stroke-width="2" aria-hidden="true" />
             Вставить из буфера
           </button>

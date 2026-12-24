@@ -3,14 +3,7 @@ import { computed, ref } from "vue";
 import { ChevronLeft, ClipboardPaste, Search, X } from "@lucide/vue";
 import ConfirmSheet from "./ConfirmSheet.vue";
 import { pieces, statusLabel, tracksCount } from "./data";
-import {
-  back,
-  customerById,
-  itemsOfParcel,
-  parcelById,
-  saveTracks,
-  showToast,
-} from "./store";
+import { back, customerById, itemsOfParcel, parcelById, saveTracks, showToast } from "./store";
 
 const props = defineProps<{ id: number }>();
 
@@ -64,7 +57,11 @@ const textareaEl = ref<HTMLTextAreaElement | null>(null);
 const lines = computed(() => normalized(bulkText.value));
 const total = computed(() => units.value.length);
 const preview = computed(() =>
-  units.value.map((unit, index) => ({ ...unit, number: index + 1, track: lines.value[index] ?? "" })),
+  units.value.map((unit, index) => ({
+    ...unit,
+    number: index + 1,
+    track: lines.value[index] ?? "",
+  })),
 );
 const query = ref("");
 const customerFilter = ref<number | "all">("all");
@@ -104,7 +101,9 @@ const progress = computed(() =>
 );
 const overflowCount = computed(() => Math.max(0, lineCount.value - total.value));
 const missingCount = computed(() => Math.max(0, total.value - lineCount.value));
-const dirty = computed(() => normalized(bulkText.value).join("\n") !== initialNormalized.join("\n"));
+const dirty = computed(
+  () => normalized(bulkText.value).join("\n") !== initialNormalized.join("\n"),
+);
 
 function requestBack(): void {
   if (dirty.value) leaveOpen.value = true;
@@ -190,8 +189,8 @@ function submit(): void {
           </div>
           <h1 class="task-title mt-2">Треки списком</h1>
           <p class="task-sub">
-            Вставьте все трек-номера сразу — по одному в строке. Порядок строк совпадает с
-            порядком товаров и их штук.
+            Вставьте все трек-номера сразу — по одному в строке. Порядок строк совпадает с порядком
+            товаров и их штук.
           </p>
           <div
             class="progress-track"
@@ -235,7 +234,11 @@ function submit(): void {
               </p>
             </div>
             <div class="row gap-2 wrap">
-              <button type="button" class="btn btn-tonal btn-sm btn-compact" @click="pasteFromClipboard">
+              <button
+                type="button"
+                class="btn btn-tonal btn-sm btn-compact"
+                @click="pasteFromClipboard"
+              >
                 <ClipboardPaste :size="18" :stroke-width="2" aria-hidden="true" />
                 Вставить из буфера
               </button>
@@ -315,7 +318,9 @@ function submit(): void {
             </span>
             <p class="empty-title">Ничего не найдено</p>
             <p class="empty-text">Проверьте запрос или сбросьте фильтр заказчика.</p>
-            <button type="button" class="btn btn-tonal" @click="resetFilters">Сбросить фильтр</button>
+            <button type="button" class="btn btn-tonal" @click="resetFilters">
+              Сбросить фильтр
+            </button>
           </div>
         </section>
       </div>

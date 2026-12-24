@@ -214,8 +214,8 @@ function applyBulk(lines: string[]): void {
           </div>
           <h1 class="task-title mt-2">Трек-номера</h1>
           <p class="task-sub">
-            Впишите трек-номер для каждой единицы товара. Можно вставить список из буфера —
-            строки разложатся по порядку.
+            Впишите трек-номер для каждой единицы товара. Можно вставить список из буфера — строки
+            разложатся по порядку.
           </p>
           <div
             class="progress-track"
@@ -340,12 +340,7 @@ function applyBulk(lines: string[]): void {
       <button type="button" class="btn btn-primary" @click="submit">Сохранить треки</button>
     </footer>
 
-    <BulkEditSheet
-      :open="bulkOpen"
-      :id="id"
-      @close="bulkOpen = false"
-      @apply="applyBulk"
-    />
+    <BulkEditSheet :open="bulkOpen" :id="id" @close="bulkOpen = false" @apply="applyBulk" />
 
     <ConfirmSheet
       :open="leaveOpen"

@@ -4,13 +4,7 @@ import { ChevronRight, Plus, Search, Users, X } from "@lucide/vue";
 import AppSheet from "./AppSheet.vue";
 import RootTopbar from "./RootTopbar.vue";
 import { formatWeight, itemsWord, money, parcelsWord } from "./data";
-import {
-  addCustomer,
-  customerBalance,
-  db,
-  push,
-  type CustomerBalance,
-} from "./store";
+import { addCustomer, customerBalance, db, push, type CustomerBalance } from "./store";
 
 type PeopleFilter = "all" | "debt" | "paid" | "auto";
 type PeopleSort = "debt" | "name";
@@ -195,49 +189,54 @@ function submitForm(): void {
       <div class="page-gutter with-tabbar">
         <div v-if="visible.length" class="group people-list" role="list" aria-label="Заказчики">
           <div v-for="customer in visible" :key="customer.id" role="listitem">
-            <button
-              type="button"
-              class="person-row"
-              @click="openCustomer(customer.id)"
-            >
-            <span class="avatar person-avatar" aria-hidden="true">{{ initial(customer.name) }}</span>
-            <span class="person-body">
-              <span class="person-name">
-                {{ customer.name }}
-                <span v-if="customer.autoPaid" class="person-auto">автооплата</span>
+            <button type="button" class="person-row" @click="openCustomer(customer.id)">
+              <span class="avatar person-avatar" aria-hidden="true">{{
+                initial(customer.name)
+              }}</span>
+              <span class="person-body">
+                <span class="person-name">
+                  {{ customer.name }}
+                  <span v-if="customer.autoPaid" class="person-auto">автооплата</span>
+                </span>
+                <span v-if="hasPurchases(customer.id)" class="person-meta">
+                  <span class="nowrap">{{ itemsWord(balanceOf(customer.id).units) }}</span>
+                  <template v-if="balanceOf(customer.id).parcelsCount > 0">
+                    <span aria-hidden="true"> · </span>
+                    <span class="nowrap">{{
+                      parcelsWord(balanceOf(customer.id).parcelsCount)
+                    }}</span>
+                  </template>
+                  <template v-if="balanceOf(customer.id).weight > 0">
+                    <span aria-hidden="true"> · </span>
+                    <span class="nowrap">
+                      привезено {{ formatWeight(balanceOf(customer.id).weight) }}
+                    </span>
+                  </template>
+                </span>
+                <span v-else class="person-meta">Пока нет покупок</span>
+                <span
+                  v-if="hasPurchases(customer.id)"
+                  class="person-balance"
+                  :class="{
+                    accent: !customer.autoPaid && balanceOf(customer.id).debt > 0,
+                    muted: customer.autoPaid,
+                  }"
+                >
+                  {{
+                    customer.autoPaid
+                      ? "Покупки без долга"
+                      : balanceOf(customer.id).debt > 0
+                        ? `Долг ${money(balanceOf(customer.id).debt)}`
+                        : `Оплачено ${money(balanceOf(customer.id).paid)}`
+                  }}
+                </span>
               </span>
-              <span v-if="hasPurchases(customer.id)" class="person-meta">
-                <span class="nowrap">{{ itemsWord(balanceOf(customer.id).units) }}</span>
-                <template v-if="balanceOf(customer.id).parcelsCount > 0">
-                  <span aria-hidden="true"> · </span>
-                  <span class="nowrap">{{ parcelsWord(balanceOf(customer.id).parcelsCount) }}</span>
-                </template>
-                <template v-if="balanceOf(customer.id).weight > 0">
-                  <span aria-hidden="true"> · </span>
-                  <span class="nowrap">
-                    привезено {{ formatWeight(balanceOf(customer.id).weight) }}
-                  </span>
-                </template>
-              </span>
-              <span v-else class="person-meta">Пока нет покупок</span>
-              <span
-                v-if="hasPurchases(customer.id)"
-                class="person-balance"
-                :class="{
-                  accent: !customer.autoPaid && balanceOf(customer.id).debt > 0,
-                  muted: customer.autoPaid,
-                }"
-              >
-                {{
-                  customer.autoPaid
-                    ? "Покупки без долга"
-                    : balanceOf(customer.id).debt > 0
-                      ? `Долг ${money(balanceOf(customer.id).debt)}`
-                      : `Оплачено ${money(balanceOf(customer.id).paid)}`
-                }}
-              </span>
-            </span>
-            <ChevronRight :size="18" :stroke-width="2" class="person-chevron" aria-hidden="true" />
+              <ChevronRight
+                :size="18"
+                :stroke-width="2"
+                class="person-chevron"
+                aria-hidden="true"
+              />
             </button>
           </div>
         </div>
@@ -248,11 +247,7 @@ function submitForm(): void {
           </span>
           <p class="empty-title">Никого не нашли</p>
           <p class="empty-text">
-            {{
-              query
-                ? `По запросу «${query}» заказчиков нет.`
-                : "В этом фильтре заказчиков нет."
-            }}
+            {{ query ? `По запросу «${query}» заказчиков нет.` : "В этом фильтре заказчиков нет." }}
           </p>
           <button type="button" class="btn btn-tonal" @click="resetFilters">
             Сбросить фильтры
@@ -264,9 +259,7 @@ function submitForm(): void {
             <Users :size="24" :stroke-width="1.8" />
           </span>
           <p class="empty-title">Заказчиков пока нет</p>
-          <p class="empty-text">
-            Добавьте первого заказчика — он появится в списках и расчётах.
-          </p>
+          <p class="empty-text">Добавьте первого заказчика — он появится в списках и расчётах.</p>
           <button type="button" class="btn btn-primary" @click="openForm">
             <Plus :size="20" :stroke-width="2" aria-hidden="true" />
             Добавить заказчика

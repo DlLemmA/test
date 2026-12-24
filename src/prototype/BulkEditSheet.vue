@@ -10,9 +10,7 @@ const emit = defineEmits<{ (e: "close"): void; (e: "apply", lines: string[]): vo
 const titleId = useId();
 const text = ref("");
 const error = ref("");
-const total = computed(() =>
-  itemsOfParcel(props.id).reduce((sum, item) => sum + item.quantity, 0),
-);
+const total = computed(() => itemsOfParcel(props.id).reduce((sum, item) => sum + item.quantity, 0));
 
 function currentText(): string {
   return itemsOfParcel(props.id)

@@ -1,11 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Info,
-  Pencil,
-} from "@lucide/vue";
+import { ChevronLeft, ChevronRight, Info, Pencil } from "@lucide/vue";
 import AppSheet from "./AppSheet.vue";
 import {
   dateLong,
@@ -119,12 +114,8 @@ const totalCharged = computed(() => round2(balance.value.debt + balance.value.pa
               }}
             </span>
             <div class="cc-debt__meta">
-              <span class="cc-debt__meta-item">
-                Оплачено <b>{{ money(balance.paid) }}</b>
-              </span>
-              <span class="cc-debt__meta-item">
-                Начислено <b>{{ money(totalCharged) }}</b>
-              </span>
+              <span class="cc-debt__meta-item"> Оплачено <b>{{ money(balance.paid) }}</b> </span>
+              <span class="cc-debt__meta-item"> Начислено <b>{{ money(totalCharged) }}</b> </span>
             </div>
           </div>
 
@@ -151,7 +142,12 @@ const totalCharged = computed(() => round2(balance.value.debt + balance.value.pa
                       {{ statusLabel(parcel.status) }} · {{ dateLong(parcel.createdAt) }}
                     </span>
                   </span>
-                  <ChevronRight :size="18" :stroke-width="2" class="cc-chevron" aria-hidden="true" />
+                  <ChevronRight
+                    :size="18"
+                    :stroke-width="2"
+                    class="cc-chevron"
+                    aria-hidden="true"
+                  />
                 </button>
 
                 <label class="check-row" :class="{ 'is-paid': goodsFor(parcel.id).allPaid }">
@@ -223,9 +219,7 @@ const totalCharged = computed(() => round2(balance.value.debt + balance.value.pa
         </section>
 
         <section v-else aria-labelledby="cc-parcels-label">
-          <h2 id="cc-parcels-label" class="section-label">
-            Все посылки · {{ statements.length }}
-          </h2>
+          <h2 id="cc-parcels-label" class="section-label">Все посылки · {{ statements.length }}</h2>
           <div v-if="statements.length" class="group">
             <button
               v-for="parcel in statements"

@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { dateLong } from "./data";
-import {
-  cleanRatePerKg,
-  invoiceRatePerKg,
-  itemsWeightTotal,
-  parcelById,
-} from "./store";
+import { cleanRatePerKg, invoiceRatePerKg, itemsWeightTotal, parcelById } from "./store";
 
 const props = defineProps<{ id: number; editable?: boolean }>();
 const emit = defineEmits<{ (e: "edit"): void }>();
@@ -21,7 +16,9 @@ function weightText(grams: number | undefined): string {
   return grams >= 1000 ? `${(grams / 1000).toFixed(2).replace(".", ",")} кг` : `${grams} г`;
 }
 function rateText(rate: number | null): string {
-  return rate == null ? "—" : `${new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(rate)} BYN/кг`;
+  return rate == null
+    ? "—"
+    : `${new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(rate)} BYN/кг`;
 }
 </script>
 
@@ -56,12 +53,7 @@ function rateText(rate: number | null): string {
       </span>
     </div>
   </div>
-  <button
-    v-if="editable"
-    type="button"
-    class="text-btn calc-edit-btn"
-    @click="emit('edit')"
-  >
+  <button v-if="editable" type="button" class="text-btn calc-edit-btn" @click="emit('edit')">
     Доставка и вес
   </button>
 </template>

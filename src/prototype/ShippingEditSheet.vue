@@ -57,7 +57,9 @@ function submit(): void {
 <template>
   <AppSheet :open="open" labelledby="shipping-edit-title" @close="emit('close')">
     <h1 id="shipping-edit-title" class="sheet-title">Доставка и вес</h1>
-    <p class="sheet-desc">Стоимость посылки и вес по накладной. Можно отменить сразу после сохранения.</p>
+    <p class="sheet-desc">
+      Стоимость посылки и вес по накладной. Можно отменить сразу после сохранения.
+    </p>
     <form class="stack gap-4 mt-4" novalidate @submit.prevent="submit">
       <div class="field">
         <label class="field-label" :for="`se-cost-${id}`">Стоимость посылки, BYN</label>

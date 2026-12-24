@@ -28,9 +28,7 @@ const weight = computed(() => {
   const grams = itemWeight(props.item);
   return grams > 0 ? formatWeight(grams) : "вес —";
 });
-const tracks = computed(() =>
-  props.item.trackNumbers.filter((track) => track.trim().length > 0),
-);
+const tracks = computed(() => props.item.trackNumbers.filter((track) => track.trim().length > 0));
 </script>
 
 <template>

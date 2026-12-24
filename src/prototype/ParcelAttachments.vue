@@ -2,12 +2,7 @@
 import { computed, ref, useId } from "vue";
 import { Plus } from "@lucide/vue";
 import AppSheet from "./AppSheet.vue";
-import {
-  parcelById,
-  removeParcelPhoto,
-  setParcelPhoto,
-  type PhotoKind,
-} from "./store";
+import { parcelById, removeParcelPhoto, setParcelPhoto, type PhotoKind } from "./store";
 
 const props = withDefaults(defineProps<{ id: number; compact?: boolean }>(), { compact: false });
 

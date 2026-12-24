@@ -59,12 +59,7 @@ function submit(): void {
         :aria-describedby="errors.cost ? `wf-cost-error-${id}` : undefined"
         @input="clear('cost')"
       />
-      <p
-        v-if="errors.cost"
-        :id="`wf-cost-error-${id}`"
-        class="field-error"
-        role="alert"
-      >
+      <p v-if="errors.cost" :id="`wf-cost-error-${id}`" class="field-error" role="alert">
         {{ errors.cost }}
       </p>
     </div>
@@ -83,18 +78,11 @@ function submit(): void {
         :aria-describedby="errors.weight ? `wf-weight-error-${id}` : undefined"
         @input="onWeightInput"
       />
-      <p
-        v-if="errors.weight"
-        :id="`wf-weight-error-${id}`"
-        class="field-error"
-        role="alert"
-      >
+      <p v-if="errors.weight" :id="`wf-weight-error-${id}`" class="field-error" role="alert">
         {{ errors.weight }}
       </p>
     </div>
-    <p class="field-hint">
-      Данные из накладной. После сохранения посылка станет «Отправлена».
-    </p>
+    <p class="field-hint">Данные из накладной. После сохранения посылка станет «Отправлена».</p>
     <button type="submit" class="btn btn-primary btn-full">Сохранить и отправить</button>
   </form>
 </template>
