@@ -35,14 +35,15 @@ and no "next track" walk: after saving a track the screen returns to scanning.
 - The camera is an inline `4:3` night-surface section at the top of the work
   area, visible only while the flow is scanning. It never opens a dialog and
   never hides the header or dock.
-- The video is mirrored (selfie view) and `object-fit: cover`. A centred 64px
+- The rear camera feed is not mirrored and uses `object-fit: cover`. A centred 64px
   corner-frame reticle marks the aiming area; it is a guide, not a crop.
 - Hint copy sits in a night pill over the feed: "Наведите камеру на штрихкод",
   then after 12 seconds "Не вижу штрихкод — поднесите ближе или введите трек".
   When the camera is off the hint reads "Камера выключена"; a camera error keeps
   the action-specific message from `describeCameraError`.
-- The bottom bar shows the last scanned code in mono on the left and a 44px
-  toggle pill on the right: "Остановить камеру" / "Включить камеру".
+- The bottom bar keeps the camera controls on the right: a 44px toggle pill
+  "Остановить камеру" / "Включить камеру" and, when supported, the torch button.
+  It does not show the last scanned code.
 - When the rear camera exposes a torch, a 44px round flashlight button sits
   beside the toggle, with `aria-pressed` for its on state. It is hidden when
   the camera does not support torch.

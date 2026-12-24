@@ -214,7 +214,6 @@ describe("parcel process camera", () => {
     expect(wrapper.find(".process-ticket").exists()).toBe(true);
     expect(wrapper.find(".process-code").text()).toBe("TRACK-1");
     expect(wrapper.find("#processCamera").attributes("style")).toContain("display: none");
-    expect(wrapper.find("#processLastCode").text()).toBe("TRACK-1");
     expect(wrapper.find("#processFlash").classes()).toContain("is-found");
     expect(lastOscillatorHz()).toBe(880);
     wrapper.unmount();

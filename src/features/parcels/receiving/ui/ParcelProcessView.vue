@@ -20,7 +20,6 @@ const phase = ref<"loading" | "ready" | "error">("loading");
 const notice = ref("");
 const noticeType = ref<"success" | "info" | "warn" | "error">("info");
 const announcement = ref("");
-const lastCode = ref("");
 const flashKind = ref<"found" | "unknown" | null>(null);
 const flashSeq = ref(0);
 const ticketDraft = ref("");
@@ -68,7 +67,6 @@ const flow = useReceivingFlow(parcelId, {
   notify: (message, type) => showNotice(message, type),
   video: () => videoEl.value,
   onScan(found, code) {
-    lastCode.value = code;
     flashScan(found);
     scanAudio.play(found);
     if (typeof navigator.vibrate === "function") {
@@ -373,7 +371,6 @@ function reload(): void {
           {{ cameraHint }}
         </p>
         <div class="process-camera__bar">
-          <span id="processLastCode" class="process-camera__last">{{ lastCode }}</span>
           <div class="process-camera__actions">
             <button
               v-if="torchAvailable"
@@ -636,8 +633,6 @@ function reload(): void {
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
-  /* Selfie view: the worker aims the phone at the parcel in front of them. */
-  transform: scaleX(-1);
 }
 .process-reticle {
   --reticle-corner: 64px;
@@ -683,18 +678,6 @@ function reload(): void {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-}
-.process-camera__last {
-  min-inline-size: 0;
-  overflow: hidden;
-  color: var(--color-accent-soft);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.process-camera__last:empty {
-  display: none;
 }
 .process-camera__actions {
   display: flex;
